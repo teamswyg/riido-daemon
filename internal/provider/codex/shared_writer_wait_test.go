@@ -68,6 +68,92 @@ func TestSharedWriterObservedExecutionEndsReconnectGrace(t *testing.T) {
 	}
 }
 
+func TestSharedWriterReconnectCancellation(t *testing.T) {
+	for _, stage := range []string{"cleanup", "resume", "backoff", "queue_read"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				d, io := sharedPendingFixture(t)
+				d.startSharedOwner = func(context.Context, agentbridge.StartRequest, string, string) error { return errSharedOwnerConnect }
+				_, _, _ = d.OnRaw(t.Context(), makeResponse(5, map[string]any{"data": []any{map[string]any{"id": "mine", "clientUserMessageId": d.shared.clientID}}}), io)
+				pending := assertSharedMethod(t, io, "thread/queue/delete")
+				response := map[string]any{"deleted": true}
+				if stage != "cleanup" {
+					_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(pending["id"].(float64)), response), io)
+					pending = assertSharedMethod(t, io, "thread/resume")
+					response = map[string]any{"thread": map[string]any{"id": "native"}}
+					if stage != "resume" {
+						_, _, _ = d.OnRaw(t.Context(), agentbridge.RawEvent{Type: "error", Payload: map[string]any{
+							"id": int64(pending["id"].(float64)), "error": map[string]any{"message": "thread native already has an active writer"},
+						}}, io)
+						pending = nil
+						if stage == "queue_read" {
+							time.Sleep(10 * time.Second)
+							_, _, _ = d.OnPoll(t.Context(), io)
+							pending = assertSharedMethod(t, io, "thread/turns/list")
+							_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(pending["id"].(float64)), map[string]any{"data": []any{}}), io)
+							pending = assertSharedMethod(t, io, "thread/queue/list")
+							response = map[string]any{"data": []any{}}
+						}
+					}
+				}
+				wait, err := d.OnTerminate(t.Context(), io)
+				if err != nil || wait != (stage == "cleanup") {
+					t.Fatalf("cleanup wait=%v err=%v", wait, err)
+				}
+				if pending != nil {
+					_, _, err = d.OnRaw(t.Context(), makeResponse(int64(pending["id"].(float64)), response), io)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				time.Sleep(20 * time.Second)
+				_, _, _ = d.OnPoll(t.Context(), io)
+				if len(io.writes) != 0 || d.ConsumeIdleGrace() {
+					t.Fatal("cancelled request was restarted or retained idle grace")
+				}
+			})
+		})
+	}
+}
+
+func TestSharedWriterReconnectBackoffIsCappedAndAnnouncedOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, _ := sharedPendingFixture(t)
+		for i, delay := range []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 10 * time.Second, 10 * time.Second, 10 * time.Second} {
+			events := d.waitSharedReconnect()
+			if (i == 0 && len(events) != 1) || (i > 0 && len(events) != 0) {
+				t.Fatal("wait notice missing or repeated")
+			}
+			if got := time.Until(d.shared.retryAt); got != delay {
+				t.Fatalf("attempt %d delay=%s", i, got)
+			}
+			time.Sleep(delay)
+		}
+	})
+}
+
+func TestSharedWriterCancelledContextRejectsDelayedResume(t *testing.T) {
+	d, io := sharedPendingFixture(t)
+	d.startSharedOwner = func(context.Context, agentbridge.StartRequest, string, string) error { return errSharedOwnerConnect }
+	_, _, _ = d.OnRaw(t.Context(), makeResponse(5, map[string]any{"data": []any{map[string]any{"id": "mine", "clientUserMessageId": d.shared.clientID}}}), io)
+	deletion := assertSharedMethod(t, io, "thread/queue/delete")
+	_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(deletion["id"].(float64)), map[string]any{"deleted": true}), io)
+	resume := assertSharedMethod(t, io, "thread/resume")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	events, _, err := d.OnRaw(ctx, makeResponse(int64(resume["id"].(float64)), map[string]any{"thread": map[string]any{"id": "native"}}), io)
+	if err != nil || len(events) != 1 || events[0].Kind != agentbridge.EventResult || events[0].Result.Status != agentbridge.ResultCancelled {
+		t.Fatalf("delayed resume lost cancellation: %+v %v", events, err)
+	}
+	if d.shared == nil || !d.shared.done || d.ConsumeIdleGrace() || d.owned.clientID != "" {
+		t.Fatal("cancelled resume started a turn or transferred request ownership")
+	}
+	_, _, err = d.OnPoll(t.Context(), io)
+	if err != nil || len(io.writes) != 0 {
+		t.Fatal("cancelled request resumed polling", err)
+	}
+}
+
 func TestSharedWriterRepeatedOutagesAfterExternalChat(t *testing.T) {
 	for _, releaseOwner := range []bool{false, true} {
 		t.Run(map[bool]string{false: "control_restored", true: "writer_released"}[releaseOwner], func(t *testing.T) {
@@ -172,91 +258,5 @@ func TestSharedWriterRepeatedOutagesAfterExternalChat(t *testing.T) {
 				}
 			})
 		})
-	}
-}
-
-func TestSharedWriterReconnectCancellation(t *testing.T) {
-	for _, stage := range []string{"cleanup", "resume", "backoff", "queue_read"} {
-		t.Run(stage, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				d, io := sharedPendingFixture(t)
-				d.startSharedOwner = func(context.Context, agentbridge.StartRequest, string, string) error { return errSharedOwnerConnect }
-				_, _, _ = d.OnRaw(t.Context(), makeResponse(5, map[string]any{"data": []any{map[string]any{"id": "mine", "clientUserMessageId": d.shared.clientID}}}), io)
-				pending := assertSharedMethod(t, io, "thread/queue/delete")
-				response := map[string]any{"deleted": true}
-				if stage != "cleanup" {
-					_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(pending["id"].(float64)), response), io)
-					pending = assertSharedMethod(t, io, "thread/resume")
-					response = map[string]any{"thread": map[string]any{"id": "native"}}
-					if stage != "resume" {
-						_, _, _ = d.OnRaw(t.Context(), agentbridge.RawEvent{Type: "error", Payload: map[string]any{
-							"id": int64(pending["id"].(float64)), "error": map[string]any{"message": "thread native already has an active writer"},
-						}}, io)
-						pending = nil
-						if stage == "queue_read" {
-							time.Sleep(10 * time.Second)
-							_, _, _ = d.OnPoll(t.Context(), io)
-							pending = assertSharedMethod(t, io, "thread/turns/list")
-							_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(pending["id"].(float64)), map[string]any{"data": []any{}}), io)
-							pending = assertSharedMethod(t, io, "thread/queue/list")
-							response = map[string]any{"data": []any{}}
-						}
-					}
-				}
-				wait, err := d.OnTerminate(t.Context(), io)
-				if err != nil || wait != (stage == "cleanup") {
-					t.Fatalf("cleanup wait=%v err=%v", wait, err)
-				}
-				if pending != nil {
-					_, _, err = d.OnRaw(t.Context(), makeResponse(int64(pending["id"].(float64)), response), io)
-					if err != nil {
-						t.Fatal(err)
-					}
-				}
-				time.Sleep(20 * time.Second)
-				_, _, _ = d.OnPoll(t.Context(), io)
-				if len(io.writes) != 0 || d.ConsumeIdleGrace() {
-					t.Fatal("cancelled request was restarted or retained idle grace")
-				}
-			})
-		})
-	}
-}
-
-func TestSharedWriterReconnectBackoffIsCappedAndAnnouncedOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		d, _ := sharedPendingFixture(t)
-		for i, delay := range []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 10 * time.Second, 10 * time.Second, 10 * time.Second} {
-			events := d.waitSharedReconnect()
-			if (i == 0 && len(events) != 1) || (i > 0 && len(events) != 0) {
-				t.Fatal("wait notice missing or repeated")
-			}
-			if got := time.Until(d.shared.retryAt); got != delay {
-				t.Fatalf("attempt %d delay=%s", i, got)
-			}
-			time.Sleep(delay)
-		}
-	})
-}
-
-func TestSharedWriterCancelledContextRejectsDelayedResume(t *testing.T) {
-	d, io := sharedPendingFixture(t)
-	d.startSharedOwner = func(context.Context, agentbridge.StartRequest, string, string) error { return errSharedOwnerConnect }
-	_, _, _ = d.OnRaw(t.Context(), makeResponse(5, map[string]any{"data": []any{map[string]any{"id": "mine", "clientUserMessageId": d.shared.clientID}}}), io)
-	deletion := assertSharedMethod(t, io, "thread/queue/delete")
-	_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(deletion["id"].(float64)), map[string]any{"deleted": true}), io)
-	resume := assertSharedMethod(t, io, "thread/resume")
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	events, _, err := d.OnRaw(ctx, makeResponse(int64(resume["id"].(float64)), map[string]any{"thread": map[string]any{"id": "native"}}), io)
-	if err != nil || len(events) != 1 || events[0].Kind != agentbridge.EventResult || events[0].Result.Status != agentbridge.ResultCancelled {
-		t.Fatalf("delayed resume lost cancellation: %+v %v", events, err)
-	}
-	if d.shared == nil || !d.shared.done || d.ConsumeIdleGrace() || d.owned.clientID != "" {
-		t.Fatal("cancelled resume started a turn or transferred request ownership")
-	}
-	_, _, err = d.OnPoll(t.Context(), io)
-	if err != nil || len(io.writes) != 0 {
-		t.Fatal("cancelled request resumed polling", err)
 	}
 }
