@@ -59,7 +59,7 @@ type terminalMetadataTransport struct {
 
 func (transport terminalMetadataTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Body != nil {
-		defer req.Body.Close()
+		defer func() { _ = req.Body.Close() }()
 	}
 	recorder := httptest.NewRecorder()
 	transport.handler.ServeHTTP(recorder, req)
