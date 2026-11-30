@@ -189,3 +189,41 @@ func TestSharedWriterReconnectBackoffIsCappedAndAnnouncedOnce(t *testing.T) {
 		}
 	})
 }
+
+func TestSharedWriterCancelledReconnectRejectsDelayedResume(t *testing.T) {
+	for _, stop := range []string{"context", "terminate"} {
+		t.Run(stop, func(t *testing.T) {
+			d, io := sharedPendingFixture(t)
+			d.startSharedOwner = func(context.Context, agentbridge.StartRequest, string, string) error { return errSharedOwnerConnect }
+			_, _, _ = d.OnRaw(t.Context(), makeResponse(5, map[string]any{"data": []any{map[string]any{"id": "mine", "clientUserMessageId": d.shared.clientID}}}), io)
+			deletion := assertSharedMethod(t, io, "thread/queue/delete")
+			_, _, _ = d.OnRaw(t.Context(), makeResponse(int64(deletion["id"].(float64)), map[string]any{"deleted": true}), io)
+			resume := assertSharedMethod(t, io, "thread/resume")
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if stop == "context" {
+				cancel()
+			} else if wait, err := d.OnTerminate(ctx, io); err != nil || wait {
+				t.Fatalf("unexpected cancellation cleanup: wait=%v err=%v", wait, err)
+			}
+			reply := makeResponse(int64(resume["id"].(float64)), map[string]any{"thread": map[string]any{"id": "native"}})
+			events, commands, err := d.OnRaw(ctx, reply, io)
+			if err != nil || len(commands) != 0 || len(events) != 1 || events[0].Kind != agentbridge.EventResult || events[0].Result.Status != agentbridge.ResultCancelled {
+				t.Fatalf("delayed resume lost cancellation: %+v %v", events, err)
+			}
+			if d.shared == nil || !d.shared.done || d.owned.clientID != "" || d.ConsumeIdleGrace() {
+				t.Fatal("cancelled resume stayed active, transferred ownership or retained connection-wait grace")
+			}
+			// Session cleanup can use a fresh context after cancellation.
+			// Neither polling nor a repeated acknowledgement may restart work.
+			events, commands, err = d.OnPoll(t.Context(), io)
+			if err != nil || len(events) != 0 || len(commands) != 0 || len(io.writes) != 0 {
+				t.Fatalf("cancelled request resumed polling: %+v %v", events, err)
+			}
+			events, commands, err = d.OnRaw(t.Context(), reply, io)
+			if err != nil || len(events) != 0 || len(commands) != 0 || len(io.writes) != 0 {
+				t.Fatalf("repeated resume restarted cancelled work: %+v %v", events, err)
+			}
+		})
+	}
+}
