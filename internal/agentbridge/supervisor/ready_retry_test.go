@@ -3,6 +3,7 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -100,6 +101,9 @@ func TestPendingReadyRetryBudgetExhaustionNeverDispatches(t *testing.T) {
 	result := expectTaskResult(t, reporter.reporterProbe, "Ready exhaustion lost pending claim")
 	if reporter.count() != 3 || p.count() != 0 || result.Status != agentbridge.ResultFailed {
 		t.Fatalf("calls=%d starts=%d result=%+v", reporter.count(), p.count(), result)
+	}
+	if !strings.Contains(result.Error, "attempts=3") {
+		t.Fatalf("Ready retry attempts missing from terminal result: %s", result.Error)
 	}
 }
 

@@ -16,7 +16,8 @@
     "lease": "original claim runtime retains assignment heartbeat ownership; target native runtime does not renew the same execution under another lease",
     "outcome": "dispatch is started, never recovered; first-attempt protocol completion stays dispatched/confirmed; only successful retry/handoff is recovered, and neither establishes host semantic completion",
     "cancellation": "task cancellation and deadline win during probe/admission/backoff/switch; admission context is distinct from the admitted execution context; cancellation watchers retain the original claim context and only the supervisor can cancel a matching current claim, never a replacement sharing its task ID",
-    "model_rejection": "Codex model_not_found or unsupported_model errors and the exact ChatGPT-account unsupported-model diagnostic terminate as blocked/check-provider; generic 400/auth/transport failures are not inferred to be model rejection; no automatic replay or fallback after process start"
+    "model_rejection": "Codex model_not_found or unsupported_model errors and the exact ChatGPT-account unsupported-model diagnostic terminate as blocked/check-provider; generic 400/auth/transport failures are not inferred to be model rejection; no automatic replay or fallback after process start",
+    "ready_failure_diagnostics": "RIID-8849: Ready failures retain a safe phase (assignment lookup, Ready report, acknowledgement validation) and bounded cause classification, HTTP status and validated correlation ID when available, plus the supervisor attempt count in the terminal error. Raw URLs, response bodies, lease tokens, credentials and arbitrary error text are never rendered. Retry eligibility, three-attempt/30-second limits, cancellation, identity/lease validation and Ready-before-dispatch remain unchanged. Unknown causes stay unknown; diagnostic evidence does not establish the historical underlying failure."
   },
   "never_automatic": [
     "replay of any dispatched failure or unknown outcome",
@@ -44,7 +45,8 @@
     "Ready HTTP retry exhaustion then restored connectivity dispatches once",
     "Ready acknowledgement loss, cancellation, stop, drift, finite retry and obsolete completion fences",
     "obsolete cancellation watch completion cannot cancel a replacement claim with the same execution ID",
-    "Codex unsupported model errors are blocked, native transient retries stay warnings, and ordinary auth/transport errors are not model rejections"
+    "Codex unsupported model errors are blocked, native transient retries stay warnings, and ordinary auth/transport errors are not model rejections",
+    "Ready terminal diagnostics distinguish lookup authority, HTTP status, transport, decode, acknowledgement identity/lease and cancellation without leaking raw errors or changing retry/admission gates"
   ],
   "limits": [
     "deterministic fixture validation does not prove current real provider accounts or model quality",

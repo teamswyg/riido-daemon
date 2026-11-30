@@ -36,7 +36,7 @@ func (d *idleDeliveryDriver) OnIdleRecoveryRaw(agentbridge.RawEvent) (agentbridg
 
 func (d *idleDeliveryDriver) EndIdleRecovery() { d.ended++ }
 
-func startIdleDelivery(t *testing.T, driver *idleDeliveryDriver, hardTimeout time.Duration) (*sessionRunner, <-chan struct{}) {
+func startIdleDelivery(t *testing.T, driver *idleDeliveryDriver, hardTimeout time.Duration) (*sessionRunner, <-chan struct{}, context.CancelFunc) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	r := &sessionRunner{
@@ -61,7 +61,7 @@ func startIdleDelivery(t *testing.T, driver *idleDeliveryDriver, hardTimeout tim
 		close(delivered)
 	}()
 	synctest.Wait()
-	return r, delivered
+	return r, delivered, cancel
 }
 
 func TestBlockedDeliveryRetainsEventAcrossIdleGraceAndRecovery(t *testing.T) {
@@ -69,7 +69,7 @@ func TestBlockedDeliveryRetainsEventAcrossIdleGraceAndRecovery(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				driver := &idleDeliveryDriver{grace: mode == "grace"}
-				r, delivered := startIdleDelivery(t, driver, 0)
+				r, delivered, _ := startIdleDelivery(t, driver, 0)
 				time.Sleep(time.Second)
 				synctest.Wait()
 				wantReads := 1
@@ -99,7 +99,7 @@ func TestBlockedDeliveryRetainsEventAcrossIdleGraceAndRecovery(t *testing.T) {
 func TestIdleRecoveryDeadlinePreemptsBlockedDelivery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		driver := &idleDeliveryDriver{}
-		r, delivered := startIdleDelivery(t, driver, 0)
+		r, delivered, _ := startIdleDelivery(t, driver, 0)
 		time.Sleep(time.Second)
 		synctest.Wait()
 		if driver.reads != 1 {
@@ -114,11 +114,11 @@ func TestIdleRecoveryDeadlinePreemptsBlockedDelivery(t *testing.T) {
 }
 
 func TestCancellationAndHardDeadlinePreemptBlockedIdleRecovery(t *testing.T) {
-	for _, mode := range []string{"cancel", "hard"} {
+	for _, mode := range []string{"cancel", "context", "hard"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				driver := &idleDeliveryDriver{}
-				r, delivered := startIdleDelivery(t, driver, 2*time.Second)
+				r, delivered, cancel := startIdleDelivery(t, driver, 2*time.Second)
 				time.Sleep(time.Second)
 				synctest.Wait()
 				if driver.reads != 1 {
@@ -128,6 +128,9 @@ func TestCancellationAndHardDeadlinePreemptBlockedIdleRecovery(t *testing.T) {
 				if mode == "cancel" {
 					wantStatus, wantError = agentbridge.ResultCancelled, "cancelled"
 					r.sess.cancel <- cancelRequest{ctx: t.Context()}
+				} else if mode == "context" {
+					wantStatus, wantError = agentbridge.ResultCancelled, context.Canceled.Error()
+					cancel()
 				} else {
 					time.Sleep(time.Second)
 				}
