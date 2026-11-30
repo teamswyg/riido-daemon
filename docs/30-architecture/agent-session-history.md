@@ -20,6 +20,12 @@ are not stored in this index. Existing run IR remains the execution history.
 Resumed sessions and the repository preparation they reuse start from the scrubbed
 child environment (RIID-5900), so the device credential never reaches a native session.
 
+When an authorized Git checkout fails, the session binding records that the
+provider started in an isolated directory. A reply can reopen that directory
+after daemon restart. The workspace, task, agent, runtime and repository grant
+must still match. A session originally started with a checkout still requires
+its retained repository.
+
 A known resumed session reuses its original working directory (and therefore its
 native CLI project history/config home), while each new run keeps its own event,
 output and verification artifacts. Host execution checks take a fresh baseline
@@ -29,8 +35,14 @@ with a diagnostic. There is no fallback to a fresh session for a known broken
 binding. Operator archive cleanup remains authoritative: an expired directory
 may be removed and the next resume then reports the missing history.
 
-A native session can have only one supervisor-owned turn at a time, including
-verification and terminal delivery. Bindings survive daemon restart. Older sessions without an index retain the
+A native session can have only one supervisor-owned execution at a time, including
+preparation and verification. After a terminal result and a sealed positive local
+quiescence proof, terminal delivery no longer reserves the session or claim
+capacity. Pending history and result reports retain their original identity and
+continue retrying; releasing local occupancy does not acknowledge their delivery.
+Active, unknown, uncovered, and pending local work remain reserved. Local proof
+does not prove remote or descendant termination, and provider admission checks
+still apply. Bindings survive daemon restart. Older sessions without an index retain the
 legacy workspace selection, with an explicit warning that continuity could not
 be verified. Existing nonempty assignment clones are reused only when resuming
 and their repository grant is confirmed by a binding; an unindexed Git resume
@@ -66,6 +78,21 @@ Return the matching JSON-RPC ID with Codex's `accept`, `decline`, or `cancel`
 action. Unsupported forms and uncorrelated requests are cancelled explicitly.
 Cancellation and existing hard and idle deadlines continue to bound the wait.
 
+### RIID-8811: Deny one MCP tool without cancelling the owned turn
+
+A supported native MCP confirmation advertises `ContinueAfterRejection` because
+its correlated `decline` response rejects that tool while leaving Codex able to
+finish the remaining work. After successfully writing that rejection, resume the
+same running session and publish the rejection reason. Resolver errors and missing
+resolvers also deny the tool; errors retain their original cause instead of being
+reported as unavailable human approval. None of these paths grants permission.
+Cancellation, provider exit and hard-timeout decisions still take precedence.
+Unknown adapters, rejection build/write failures and ordinary policy-blocked tools
+retain terminal blocking. Screenshots are optional in the quality workflow: an
+agent must skip an attachment requiring new access instead of requesting access
+and waiting before finishing the task and saving its body. Native rejection
+continuation does not bypass or remove a pending approval wait.
+
 ## Evidence
 
 Hermetic tests cover two follow-ups across adapter reconstruction, retained
@@ -83,6 +110,8 @@ RIID-5820: 실행 시작 시 선택한 로컬 binding을 한 번만 캡처한다
 Locally retained claims wait for the original lease-scoped Ready acknowledgement before preparation or provider admission. This pending state is not resumable execution evidence: a fresh daemon still skips active assignments without a durable native session. Cancellation, stop and runtime drift invalidate that local claim, and an activation from its old context cannot alter a replacement with the same execution ID.
 
 Cancellation watches preserve the original claim context across asynchronous delivery. They directly cancel only that captured context. The supervisor checks that the same claim still owns an execution ID before routing provider cancellation. A delayed cancellation from an old claim cannot stop or mutate a replacement sharing that ID; current-claim cancellation still interrupts preparation and running sessions. Hermetic obsolete-watch and pending-preparation regressions cover this boundary.
+
+The watch records the control-plane reason in the captured context before publishing its mailbox message. A provider or activation that observes cancellation before that message is processed can use the original reason.
 
 ## Response timing boundary · RIID-5821
 

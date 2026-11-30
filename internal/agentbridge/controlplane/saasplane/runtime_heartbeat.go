@@ -2,7 +2,9 @@ package saasplane
 
 import (
 	"context"
+	"errors"
 	"net/url"
+	"sync"
 
 	assignmentcontract "github.com/teamswyg/riido-contracts/assignment"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/controlplane"
@@ -16,19 +18,24 @@ func (p *Plane) Heartbeat(ctx context.Context, hb controlplane.RuntimeHeartbeat)
 }
 
 func (p *Plane) dynamicHeartbeat(ctx context.Context, hb controlplane.RuntimeHeartbeat) error {
-	if err := p.refreshRegisteredRuntimeSnapshot(ctx, hb); err != nil {
-		return err
-	}
 	assignmentsByAgent, err := p.activeAssignmentsForRuntimeHeartbeat(ctx, hb.RuntimeID, hb.RunningTaskIDs)
 	if err != nil {
 		return err
 	}
+	var requests sync.WaitGroup
+	leaseErrors := make(chan error, len(assignmentsByAgent))
 	for agentID, assignmentIDs := range assignmentsByAgent {
-		if err := p.postHeartbeatForAgent(ctx, agentID, hb, assignmentIDs); err != nil {
-			return err
-		}
+		requests.Go(func() {
+			leaseErrors <- p.postHeartbeatForAgent(ctx, agentID, hb, assignmentIDs)
+		})
 	}
-	return nil
+	requests.Wait()
+	close(leaseErrors)
+	var leaseErr error
+	for err := range leaseErrors {
+		leaseErr = errors.Join(leaseErr, err)
+	}
+	return errors.Join(leaseErr, p.refreshRegisteredRuntimeSnapshot(ctx, hb))
 }
 
 func (p *Plane) staticHeartbeat(ctx context.Context, hb controlplane.RuntimeHeartbeat) error {

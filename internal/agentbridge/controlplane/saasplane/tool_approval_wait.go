@@ -2,7 +2,9 @@ package saasplane
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/url"
 
 	assignmentcontract "github.com/teamswyg/riido-contracts/assignment"
@@ -14,6 +16,7 @@ func (p *Plane) waitToolApproval(
 	assignment assignmentcontract.Assignment,
 	approvalID string,
 ) (agentbridge.ToolApprovalResolution, error) {
+	consecutiveWaitFailures := 0
 	for {
 		var out assignmentcontract.ToolApprovalWaitResponse
 		err := p.postJSON(ctx, toolApprovalWaitPath(assignment, approvalID), assignmentcontract.ToolApprovalWaitRequest{
@@ -21,13 +24,29 @@ func (p *Plane) waitToolApproval(
 			WaitMs:       pollWaitMilliseconds(p.cfg.LongPollWait),
 		}, &out)
 		if err != nil {
+			if ctx.Err() == nil && consecutiveWaitFailures < jsonRequestMaxAttempts-1 && recoverableToolApprovalWaitError(err) {
+				consecutiveWaitFailures++
+				if waitErr := waitJSONRetry(ctx, consecutiveWaitFailures); waitErr != nil {
+					return agentbridge.ToolApprovalResolution{}, waitErr
+				}
+				continue
+			}
 			return agentbridge.ToolApprovalResolution{}, err
 		}
 		resolution, done, err := toolApprovalWaitResolution(ctx, out)
 		if err != nil || done {
 			return resolution, err
 		}
+		consecutiveWaitFailures = 0
 	}
+}
+
+func recoverableToolApprovalWaitError(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var dnsErr *net.DNSError
+	return errors.As(err, &dnsErr) && (dnsErr.IsNotFound || dnsErr.IsTemporary)
 }
 
 func toolApprovalWaitPath(assignment assignmentcontract.Assignment, approvalID string) string {
