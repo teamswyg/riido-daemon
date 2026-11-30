@@ -13,13 +13,20 @@ import (
 
 func newTerminalMetadataPlane(t *testing.T, agent AgentBinding) (*fakeAssignmentServer, *Plane) {
 	t.Helper()
-	fake := newFakeAssignmentHandler(t)
+	// Exercise the claim and completion HTTP handlers without opening a listener.
+	fake := &fakeAssignmentServer{
+		t:                   t,
+		assignmentsByAgent:  map[string][]assignmentcontract.Assignment{},
+		assignmentsByID:     map[string]assignmentcontract.Assignment{},
+		requestCounts:       map[string]int{},
+		pollRequestsByAgent: map[string][]assignmentcontract.PollRequest{},
+	}
 	plane, err := New(Config{
 		BaseURL:    "http://saasplane.invalid",
 		DaemonID:   "daemon-1",
 		DeviceID:   "device-1",
 		Agents:     []AgentBinding{agent},
-		HTTPClient: &http.Client{Transport: terminalMetadataTransport{handler: http.HandlerFunc(fake.handle)}},
+		HTTPClient: &http.Client{Transport: terminalMetadataTransport{http.HandlerFunc(fake.handle)}},
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -28,7 +35,6 @@ func newTerminalMetadataPlane(t *testing.T, agent AgentBinding) (*fakeAssignment
 	return fake, plane
 }
 
-// Exercise request encoding and response decoding without opening a listener.
 type terminalMetadataTransport struct {
 	handler http.Handler
 }

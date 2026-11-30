@@ -67,7 +67,7 @@
       "items": [
         "stdout/stderr channels block when full; text/log/warning chunks are not dropped, overwritten, or reordered.",
         "The session applies observed progress and commits its terminal result independently of observer delivery. A terminal result is authoritative on `Result()` and mirrored on `Events()` when space is available.",
-        "Ordinary session events retain bounded delivery. While observer delivery is blocked, idle expiry uses the same provider grace and bounded recovery policy as the session loop. Grace or recovery does not acknowledge the pending event: delivery retries until accepted or the run terminates. Cancellation, hard deadlines and recovery deadlines still preempt delivery. Codex protocol diagnostics are local-only and never wait for the observer. Under pressure the session counts omitted diagnostics and records one summary in the journal or daemon log.",
+        "Ordinary session events retain bounded delivery. Codex protocol diagnostics are local-only and never wait for the observer. Under pressure the session counts omitted diagnostics and records one summary in the journal or daemon log.",
         "runtime actor and supervisor mailbox sends are bounded sends; caller context owns deadline / cancellation.",
         "callers must drain `Events()` until close. Result-only callers must discard-drain.",
         "The supervisor drains and journals provider events independently of best-effort remote progress HTTP. Cancel that display lane at critical boundaries or completion; superseded display groups never change the complete session result. Critical ownership, approval and terminal ACK retries remain ordered.",
