@@ -49,7 +49,7 @@ func (a *Actor) prepareAssignmentCheckout(ctx context.Context, dir string, req *
 		var message string
 		switch {
 		case errors.As(err, &diagnostic):
-			message = diagnostic.reason
+			message = diagnostic.Error()
 		case errors.Is(err, errAssignmentGitUnavailable):
 			message = "Git is not installed on the daemon device."
 		default:
