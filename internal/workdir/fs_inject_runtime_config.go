@@ -27,13 +27,14 @@ func (a *FSAdapter) InjectRuntimeConfig(ws Workspace, cfg RuntimeConfig) error {
 	if err != nil {
 		return err
 	}
-	if err := writeNativeConfigArtifact(ws, plan.PrimaryInstructionFile, []byte(renderRuntimeConfig(cfg))); err != nil {
+	managedSHA, err := writePrimaryRuntimeInstructions(ws, plan, []byte(renderRuntimeConfig(cfg)))
+	if err != nil {
 		return err
 	}
 	if err := writeProviderNativeConfigArtifacts(ws, plan); err != nil {
 		return err
 	}
-	manifest, err := renderNativeConfigManifest(plan, cfg)
+	manifest, err := renderNativeConfigManifest(plan, cfg, managedSHA)
 	if err != nil {
 		return err
 	}

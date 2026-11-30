@@ -12,7 +12,12 @@ import (
 
 func sharedFixture(t *testing.T) (*protocolDriver, *recordingIO) {
 	t.Helper()
-	driver, _ := NewProtocolDriver(agentbridge.StartRequest{TaskID: "run", ResumeSessionID: "native", Cwd: "/work", Prompt: "continue"})
+	return sharedFixtureWithPrompt(t, "continue")
+}
+
+func sharedFixtureWithPrompt(t *testing.T, prompt string) (*protocolDriver, *recordingIO) {
+	t.Helper()
+	driver, _ := NewProtocolDriver(agentbridge.StartRequest{TaskID: "run", ResumeSessionID: "native", Cwd: "/work", Prompt: prompt})
 	d := driver.(*protocolDriver)
 	d.startSharedOwner = func(context.Context, agentbridge.StartRequest, string, string) error { return nil }
 	io := newRecordingIO()

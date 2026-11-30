@@ -7,6 +7,7 @@
   "blocks": [
     {"kind": "paragraph", "text": "The executable SSOT for provider native config file plans is `internal/workdir/native_config_plan.riido.json` (`riido-native-config-plan.v1`). `go generate ./internal/workdir` compiles it through `tools/riidogen/templates/native_config_plan.go.gotmpl` into `internal/workdir/native_config_plan_gen.go`."},
     {"kind": "paragraph", "text": "`riido-native-config-manifest.v1` is the current evidence for provider-native config materialization. The same manifest content is written under `workdir/.riido/native-config-manifest.json` and `native-config/.riido/native-config-manifest.json`."},
+    {"kind": "paragraph", "text": "Repository primary instructions are never replaced by runtime settings. Existing regular files, directories, and symlinks (including dangling links) remain untouched. Runtime instructions are still recorded in native-config and delivered by supervisor in the current task prompt. A retained workdir without matching run-owned evidence is preserved; header text alone never proves ownership. This does not restore files overwritten by earlier daemon versions."},
     {"kind": "table", "columns": ["Field", "Meaning"], "rows": [
       ["`schema_version`", "Always `riido-native-config-manifest.v1`."],
       ["`provider_kind`", "Provider family such as `claude`, `codex`, `openclaw`, `cursor`, or fallback."],
@@ -19,7 +20,8 @@
       ["`hook_files`", "Provider-native hook script files referenced by settings."],
       ["`telemetry_contract_placement`", "Where the SaaS source placed the telemetry contract."],
       ["`workflow`", "Runtime config workflow branch; defaults to `default`."],
-      ["`generated_files`", "Deterministically materialized relative file paths, including the manifest itself."]
+      ["`generated_files`", "Deterministically materialized paths in native-config, including the manifest. Workdir receives the same artifacts except that repository-owned primary instructions are preserved."],
+      ["`managed_primary_instruction_sha256`", "Present only when C6 created or safely refreshed the workdir primary instruction file. Re-injection may update that file only if this run-owned native-config manifest names the same primary path and its recorded digest still matches the regular file. Absence, missing evidence, symlinks, or edits require preservation."]
     ]},
     {"kind": "table", "columns": ["Provider", "Generated files", "Meaning"], "rows": [
       ["Claude", "`CLAUDE.md`, `.claude/settings.json`, `.riido/hooks/claude-audit-hook.sh`, `.riido/native-config-manifest.json`", "Claude command hook files may materialize only when C7 allows the `claude:command-hooks:audit` surface; otherwise hook mode falls back to `instruction-only`."],

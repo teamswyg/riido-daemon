@@ -12,6 +12,8 @@ C6 owns the injection mechanism. Policy bundles decide what must exist; Workspac
 - `.riido/native-config-manifest.json` using `riido-native-config-manifest.v1`.
 - `.riido/` run metadata such as task, policy bundle lock, and native config lock.
 
+C6 must preserve repository-owned primary instruction files and symlinks. The runtime copy and its version remain under native-config. Supervisor delivers the runtime section in the current task prompt even when the workdir primary file is preserved; this creates no config-home overlay, permission grant, or new hook surface.
+
 If SaaS task source provides `riido_telemetry_contract`, supervisor injects the hard rule independently of provider prompt placement. Telemetry contract changes participate in `NativeConfigVersion` input hashes.
 
 SaaS agent presentation fields such as thumbnail URL and description belong to public contracts and control-plane; daemon does not inject those values into native config.

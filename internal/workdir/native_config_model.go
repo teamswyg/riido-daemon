@@ -37,6 +37,7 @@ type NativeConfigManifest struct {
 	TelemetryContractPlacement string   `json:"telemetry_contract_placement,omitempty"`
 	Workflow                   string   `json:"workflow"`
 	GeneratedFiles             []string `json:"generated_files"`
+	ManagedPrimarySHA256       string   `json:"managed_primary_instruction_sha256,omitempty"`
 }
 
 // NativeConfigVersionInput is the C6 execution-context fingerprint input.

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-func renderNativeConfigManifest(plan ProviderNativeConfigPlan, cfg RuntimeConfig) ([]byte, error) {
+func renderNativeConfigManifest(plan ProviderNativeConfigPlan, cfg RuntimeConfig, managedSHA string) ([]byte, error) {
 	manifest := NativeConfigManifest{
 		SchemaVersion:              NativeConfigManifestSchemaVersion,
 		ProviderKind:               plan.ProviderKind,
@@ -20,6 +20,7 @@ func renderNativeConfigManifest(plan ProviderNativeConfigPlan, cfg RuntimeConfig
 		TelemetryContractPlacement: strings.TrimSpace(cfg.TelemetryContractPlacement),
 		Workflow:                   nativeConfigWorkflow(cfg.Workflow),
 		GeneratedFiles:             plan.GeneratedFiles(),
+		ManagedPrimarySHA256:       managedSHA,
 	}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
