@@ -8,6 +8,8 @@ The executable SSOT for provider native config file plans is `internal/workdir/n
 
 `riido-native-config-manifest.v1` is the current evidence for provider-native config materialization. The same manifest content is written under `workdir/.riido/native-config-manifest.json` and `native-config/.riido/native-config-manifest.json`.
 
+Repository primary instructions are never replaced by runtime settings. Existing regular files, directories, and symlinks (including dangling links) remain untouched. Runtime instructions are still recorded in native-config and delivered by supervisor in the current task prompt. A retained workdir without matching run-owned evidence is preserved; header text alone never proves ownership. This does not restore files overwritten by earlier daemon versions.
+
 | Field | Meaning |
 | --- | --- |
 | `schema_version` | Always `riido-native-config-manifest.v1`. |
@@ -21,7 +23,8 @@ The executable SSOT for provider native config file plans is `internal/workdir/n
 | `hook_files` | Provider-native hook script files referenced by settings. |
 | `telemetry_contract_placement` | Where the SaaS source placed the telemetry contract. |
 | `workflow` | Runtime config workflow branch; defaults to `default`. |
-| `generated_files` | Deterministically materialized relative file paths, including the manifest itself. |
+| `generated_files` | Deterministically materialized paths in native-config, including the manifest. Workdir receives the same artifacts except that repository-owned primary instructions are preserved. |
+| `managed_primary_instruction_sha256` | Present only when C6 created or safely refreshed the workdir primary instruction file. Re-injection may update that file only if this run-owned native-config manifest names the same primary path and its recorded digest still matches the regular file. Absence, missing evidence, symlinks, or edits require preservation. |
 
 | Provider | Generated files | Meaning |
 | --- | --- | --- |

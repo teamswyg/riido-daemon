@@ -5,6 +5,10 @@ import (
 	"strings"
 )
 
+// Instructions is the runtime section delivered in the current task
+// prompt as well as recorded in native-config evidence.
+func (cfg RuntimeConfig) Instructions() string { return renderRuntimeConfig(cfg) }
+
 func renderRuntimeConfig(cfg RuntimeConfig) string {
 	var b strings.Builder
 	b.WriteString("# Runtime configuration\n\n")

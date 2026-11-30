@@ -1,6 +1,8 @@
 package supervisor
 
 import (
+	"strings"
+
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/bridge"
 	"github.com/teamswyg/riido-daemon/internal/workdir"
@@ -30,7 +32,7 @@ func (a *Actor) resolveNativeWorkspaceConfig(req *bridge.TaskRequest) (resolvedN
 }
 
 func (a *Actor) injectWorkspaceRuntimeConfig(ws workdir.Workspace, req *bridge.TaskRequest, protocolKind string, native resolvedNativeWorkspaceConfig) error {
-	return a.cfg.Workdir.InjectRuntimeConfig(ws, workdir.RuntimeConfig{
+	cfg := workdir.RuntimeConfig{
 		Provider:                   string(req.Provider),
 		ProtocolKind:               protocolKind,
 		TelemetryContractPlacement: req.Metadata[agentbridge.MetadataTelemetryContract],
@@ -39,5 +41,15 @@ func (a *Actor) injectWorkspaceRuntimeConfig(ws workdir.Workspace, req *bridge.T
 		Identity:                   runtimeIdentity(req.Metadata),
 		HardRules:                  runtimeHardRules(req.Metadata),
 		Workflow:                   req.Metadata[MetadataWorkflow],
-	})
+	}
+	if err := a.cfg.Workdir.InjectRuntimeConfig(ws, cfg); err != nil {
+		return err
+	}
+	section := "The following configuration applies to this run. Repository instructions still apply.\n\n" + cfg.Instructions()
+	// A shared native session accepts task input but cannot replace the owner's
+	// system instructions. Keep runtime configuration in this task's input.
+	if !strings.Contains(req.Prompt, section) {
+		req.Prompt = strings.TrimSpace(req.Prompt) + "\n\n" + section
+	}
+	return nil
 }

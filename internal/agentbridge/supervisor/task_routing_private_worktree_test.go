@@ -141,7 +141,8 @@ func TestSupervisorStartsCodexAfterAuthenticatedPrivateBranchCheckout(t *testing
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		t.Fatalf("Codex did not start inside its assigned workspace: %q (%v)", cmd.Dir, err)
 	}
-	if cmd.Executable != "codex" || start.Cwd != cmd.Dir || start.Prompt != prompt || fixture.authenticated.Load() == 0 {
+	wantPrompt := prompt + "\n\nThe following configuration applies to this run. Repository instructions still apply.\n\n# Runtime configuration\n\n## Workflow\n\nworkflow: default\n"
+	if cmd.Executable != "codex" || start.Cwd != cmd.Dir || start.Prompt != wantPrompt || fixture.authenticated.Load() == 0 {
 		t.Fatal("Codex startup lost the checkout, authentication, or reference-folder prompt context")
 	}
 	content, err := os.ReadFile(filepath.Join(cmd.Dir, "README.md"))

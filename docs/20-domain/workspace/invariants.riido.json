@@ -49,7 +49,7 @@
     {"name":"archive-write","file":"internal/workdir/fs_archive.go","contains":"writeJSONAtomic(filepath.Join(ws.Root, \"archive.json\"), record)"},
     {"name":"cleanup-active-dirty","file":"internal/workdir/cleanup.go","contains":"Runs without"},
     {"name":"cleanup-expired-only","file":"internal/workdir/cleanup_archived_test.go","contains":"assertRunKept(t, activeRun)"},
-    {"name":"native-config-inject","file":"internal/workdir/fs_inject_runtime_config.go","contains":"writeNativeConfigArtifact(ws, plan.PrimaryInstructionFile"},
+    {"name":"native-config-inject","file":"internal/workdir/fs_inject_runtime_config.go","contains":"writePrimaryRuntimeInstructions(ws, plan"},
     {"name":"native-config-plan-ir","file":"internal/workdir/native_config_plan.riido.json","contains":"\"schema_version\": \"riido-native-config-plan.v1\""},
     {"name":"native-config-version","file":"internal/workdir/native_config_version.go","contains":"sha256-hex NativeConfigVersion"},
     {"name":"native-config-version-test","file":"internal/workdir/native_config_version_test.go","contains":"version must change for policy"},
