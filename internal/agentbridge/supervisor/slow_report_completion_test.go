@@ -91,7 +91,7 @@ func TestBlockedProgressKeepsTimeoutsAndCancellation(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			hardTimeout, semanticIdle := 750*time.Millisecond, time.Duration(0)
 			if mode == "idle" {
-				hardTimeout, semanticIdle = 5*time.Second, 100*time.Millisecond
+				hardTimeout, semanticIdle = 5*time.Second, 750*time.Millisecond
 			}
 			reporter, _, source := startBlockedProgressRun(t, hardTimeout, semanticIdle)
 			want := agentbridge.ResultTimeout

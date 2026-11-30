@@ -41,14 +41,14 @@ func testNativeStdioOwner(t *testing.T, release bool) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
+	companion := newNativeSharedCompanion()
 	var modelCalls atomic.Int32
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		modelCalls.Add(1)
-		_, _ = io.Copy(io.Discard, r.Body)
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, nativeSharedModelResponse)
+		companion.respond(w, r)
 	}))
 	defer model.Close()
+	defer companion.unblock()
 	home := t.TempDir()
 	config := fmt.Sprintf("thread_unload_delay_secs = 0\nmodel_provider = 'fixture'\nmodel = 'gpt-5'\n[model_providers.fixture]\nname = 'fixture'\nbase_url = '%s/v1'\nwire_api = 'responses'\nrequires_openai_auth = false\n", model.URL)
 	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
@@ -105,6 +105,7 @@ func testNativeStdioOwner(t *testing.T, release bool) {
 	// The original Riido request must remain alive until Codex releases its lock.
 	released := make(chan error, 1)
 	if release {
+		companion.start(t, ctx, client, home, req.ResumeSessionID)
 		timer := time.AfterFunc(5*time.Second, func() {
 			_, err := client.request("thread/unsubscribe", map[string]any{"threadId": req.ResumeSessionID})
 			released <- err
@@ -119,6 +120,7 @@ func testNativeStdioOwner(t *testing.T, release bool) {
 		if result.Status != agentbridge.ResultCompleted || result.SessionID != req.ResumeSessionID || strings.TrimSpace(result.Output) != "OK" {
 			t.Fatalf("original request did not automatically complete after thread release: %+v", result)
 		}
+		companion.complete(t, ctx, client)
 	} else if result.Status != agentbridge.ResultTimeout || !strings.Contains(result.Error, "hard timeout") || result.SessionID != req.ResumeSessionID {
 		t.Fatalf("retained owner must remain bounded by the hard deadline: %+v", result)
 	}
@@ -132,7 +134,11 @@ func testNativeStdioOwner(t *testing.T, release bool) {
 	if release {
 		want = 2
 	}
-	if err != nil || len(history["data"].([]any)) != want || int(modelCalls.Load()) != want {
+	wantCalls := want
+	if release {
+		wantCalls++ // The companion completed once without restarting its owner.
+	}
+	if err != nil || len(history["data"].([]any)) != want || int(modelCalls.Load()) != wantCalls {
 		t.Fatalf("request duplicated or missing: turns=%v modelCalls=%d err=%v", history, modelCalls.Load(), err)
 	}
 }
