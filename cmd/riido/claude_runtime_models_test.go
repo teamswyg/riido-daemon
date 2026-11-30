@@ -22,7 +22,16 @@ func TestParseClaudeRuntimeModelHelpUsesCliAliases(t *testing.T) {
 }
 
 func TestClaudeRuntimeModelsIncludeBuiltInAliases(t *testing.T) {
-	assertClaudeModelIDs(t, claudeRuntimeModels(), []string{"claude-fable-5", "fable", "haiku", "opus", "sonnet"})
+	models := daemonRuntimeModels("claude")
+	assertClaudeModelIDs(t, models, []string{"claude-fable-5", "fable", "haiku", "opus", "sonnet"})
+	assertClaudeBaselineModels(t, models)
+}
+
+func TestParseClaudeRuntimeModelHelpKeepsAliasesOmittedFromExamples(t *testing.T) {
+	models := parseClaudeRuntimeModelHelp([]byte(`  --model <model>  Model alias (e.g. 'sonnet' or 'opus').
+  -n, --name <name>  Set a display name`))
+	assertClaudeModelIDs(t, models, []string{"haiku", "opus", "sonnet"})
+	assertClaudeBaselineModels(t, models)
 }
 
 func TestParseClaudeRuntimeModelHelpRequiresModelOption(t *testing.T) {
@@ -39,5 +48,24 @@ func assertClaudeModelIDs(t *testing.T, models []runtimeactor.RuntimeModel, want
 	}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("model IDs = %v, want %v", ids, want)
+	}
+}
+
+func assertClaudeBaselineModels(t *testing.T, models []runtimeactor.RuntimeModel) {
+	t.Helper()
+	want := map[string]string{"opus": "Opus", "sonnet": "Sonnet", "haiku": "Haiku"}
+	for _, model := range models {
+		if label, ok := want[model.ModelID]; ok {
+			if model.Label != label {
+				t.Errorf("model %q label = %q, want %q", model.ModelID, model.Label, label)
+			}
+			delete(want, model.ModelID)
+		}
+		if model.IsDefault {
+			t.Errorf("model %q marked default without an observed provider default", model.ModelID)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("missing baseline models: %v", want)
 	}
 }
