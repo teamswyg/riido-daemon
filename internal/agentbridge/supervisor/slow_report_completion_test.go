@@ -86,7 +86,7 @@ func startBlockedProgressRun(t *testing.T, hardTimeout, semanticIdle time.Durati
 	return reporter, child, source
 }
 
-func TestBlockedProgressKeepsTimeoutsAndCancellation(t *testing.T) {
+func TestBlockedProgressKeepsHardTimeoutAndCancellation(t *testing.T) {
 	for _, mode := range []string{"timeout", "cancel", "idle"} {
 		t.Run(mode, func(t *testing.T) {
 			hardTimeout, semanticIdle := 750*time.Millisecond, time.Duration(0)

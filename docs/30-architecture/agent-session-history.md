@@ -171,14 +171,6 @@ ordinary watchdog; late read responses cannot affect the run. Cancellation and
 the hard deadline retain priority. No recovery starts a new turn or repeats a
 tool call, and the original execution claim still owns result publication.
 
-When observer delivery is blocked, idle expiry uses the same provider grace and
-bounded recovery policy as the ordinary session loop. Granting grace or starting
-a recovery read does not acknowledge the pending event: delivery keeps waiting
-until the observer accepts it or cancellation, the hard deadline, or the recovery
-deadline terminates the run. Recovery completion preserves the provider's final
-answer and session identity. An actual timeout remains a failed assignment with
-timeout diagnostics, even if partial output contains a clarification question.
-
 RIID-6203 regression evidence: `owned_idle_continuation_test.go` reproduces a
 still-running turn killed at the first idle deadline and a completion lost while
 reading. The same suite covers bounded continuation, identity rejection and the

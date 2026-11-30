@@ -147,7 +147,13 @@ func TestPlaneCompleteTaskPreservesIdleRecoveryOutcome(t *testing.T) {
 
 func newTerminalMetadataTestPlane(t *testing.T, agent AgentBinding) (*Plane, *fakeAssignmentServer) {
 	t.Helper()
-	fake := newFakeAssignmentHandler(t)
+	fake := &fakeAssignmentServer{
+		t:                   t,
+		assignmentsByAgent:  map[string][]assignmentcontract.Assignment{},
+		assignmentsByID:     map[string]assignmentcontract.Assignment{},
+		requestCounts:       map[string]int{},
+		pollRequestsByAgent: map[string][]assignmentcontract.PollRequest{},
+	}
 	plane, err := New(Config{
 		BaseURL:    "http://saasplane.invalid",
 		DaemonID:   "daemon-1",
@@ -162,7 +168,7 @@ func newTerminalMetadataTestPlane(t *testing.T, agent AgentBinding) (*Plane, *fa
 	return plane, fake
 }
 
-// Run the real request encoding and fake API handlers without opening a listener.
+// Run request encoding and API handlers in memory without opening a listener.
 type terminalMetadataHandlerTransport struct {
 	handler http.Handler
 }
