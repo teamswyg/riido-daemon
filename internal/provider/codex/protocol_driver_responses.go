@@ -30,7 +30,7 @@ func (d *protocolDriver) handleResponse(ctx context.Context, raw agentbridge.Raw
 	case codexMethodThreadStart, codexMethodThreadResume:
 		if d.shared != nil && d.shared.reconnecting {
 			if ctx.Err() != nil || d.shared.stopping {
-				//nolint:nilerr // Cancellation is represented by the terminal result, not a protocol failure.
+				d.shared.done = true
 				return []agentbridge.Event{{Kind: agentbridge.EventResult, Result: agentbridge.Result{Status: agentbridge.ResultCancelled}}}, nil, nil
 			}
 			d.owned.clientID = d.shared.clientID
