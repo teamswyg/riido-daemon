@@ -49,6 +49,7 @@ func (a *Actor) handleSubmit(
 		}
 	}()
 	startReq := submitStartRequest(msg, capView, a.cfg.RuntimeID, launchEnv, a.cfg.Models, a.cfg.LaunchEnv != nil, a.cfg.ContextCLIExecutable)
+	startReq.Prompt = appendExecutionBudgetInstructions(startReq.Prompt, submitHardTimeout(msg, a.cfg.HardTimeout))
 	spawn, err := adapter.BuildStart(startReq)
 	if err != nil {
 		return nil, submitBuildStartError(adapter, err)
