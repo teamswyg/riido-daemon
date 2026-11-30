@@ -60,7 +60,8 @@
     {"name": "claude-control-response", "file": "internal/provider/claude/provider_input.go", "contains": "control_response"},
     {"name": "codex-json-rpc-envelope", "file": "internal/provider/codex/command.go", "contains": "codex --sandbox danger-full-access app-server --listen"},
     {"name": "openclaw-local-json", "file": "internal/provider/openclaw/command_args.go", "contains": "--json"},
-    {"name": "cursor-workspace-trust", "file": "internal/provider/cursor/command_workspace.go", "contains": "\"--workspace\", cwd"}
+    {"name": "cursor-workspace-trust", "file": "internal/provider/cursor/command_workspace.go", "contains": "\"--workspace\", cwd"},
+    {"name": "runtimeactor-execution-budget-guidance", "file": "internal/agentbridge/runtimeactor/actor_submit.go", "contains": "appendExecutionBudgetInstructions"}
   ],
   "assertions": [
     "RuntimeActor owns one runtime capability boundary and does not own polling, persistence, concrete provider parsing, workdir preparation, or server transport.",
