@@ -40,6 +40,14 @@ func TestFailedPullCheckoutKeepsIsolatedSessionAcrossRestart(t *testing.T) {
 	if !first.AssignmentCheckoutUnavailable || !strings.Contains(first.Prompt, "GitHub tools") || !strings.Contains(first.ProviderNeutralPrompt, "GitHub tools") || strings.Contains(first.Prompt, "fixture-secret") {
 		t.Fatal("missing or unsafe checkout guidance")
 	}
+	for _, prompt := range []string{first.Prompt, first.ProviderNeutralPrompt} {
+		if !strings.Contains(prompt, "Git authentication is required") || !strings.Contains(prompt, "gh auth setup-git --hostname github.com") || !strings.Contains(prompt, "git ls-remote") {
+			t.Fatal("isolated checkout fallback lost the authentication cause or recovery action")
+		}
+		if strings.Contains(prompt, "fixture-secret") {
+			t.Fatal("raw credential-helper output reached the provider prompt")
+		}
+	}
 	if _, err := os.Stat(filepath.Join(first.Cwd, ".git")); !os.IsNotExist(err) {
 		t.Fatalf("partial PR checkout remained: %v", err)
 	}
