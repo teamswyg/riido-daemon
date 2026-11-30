@@ -171,6 +171,18 @@ ordinary watchdog; late read responses cannot affect the run. Cancellation and
 the hard deadline retain priority. No recovery starts a new turn or repeats a
 tool call, and the original execution claim still owns result publication.
 
+Assignment-boundary regression coverage uses a claimed fictional assignment,
+the runtime actor and the real Codex protocol with an in-memory process and HTTP
+transport. Semantic activity, a recovered completed answer and bounded running
+turn recovery must preserve successful completion under the original claim.
+Genuine idle must publish one failed assignment with result status `timeout`,
+failure category `provider_timeout` and the `semantic idle timeout` diagnostic.
+Repeating terminal delivery after acknowledgement must not publish another
+terminal event. A blocked progress reporter must not delay idle termination.
+The assignment runtime fixture and focused checks live together in
+`terminal_metadata_test.go`; blocked progress reporting is covered in
+`slow_report_completion_test.go`.
+
 RIID-6203 regression evidence: `owned_idle_continuation_test.go` reproduces a
 still-running turn killed at the first idle deadline and a completion lost while
 reading. The same suite covers bounded continuation, identity rejection and the
