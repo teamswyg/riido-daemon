@@ -132,6 +132,19 @@ func TestPlaneCompleteTaskPreservesIdleRecoveryOutcome(t *testing.T) {
 			message:   "semantic idle timeout",
 			category:  "provider_timeout",
 		},
+		{
+			name: "timeout with partial clarification",
+			result: agentbridge.Result{
+				Status:           agentbridge.ResultTimeout,
+				SessionID:        "orchard-session",
+				Output:           "what should I do first?",
+				ExecutionContext: &assignmentcontract.ExecutionContext{DiagnosticCode: "run_timeout", NextAction: "review_result"},
+			},
+			state:     assignmentcontract.AssignmentFailed,
+			eventType: assignmentcontract.EventAssignmentFailed,
+			message:   "what should I do first?",
+			category:  "provider_timeout",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plane, fake, executionID := newTerminalMetadataAssignment(t)

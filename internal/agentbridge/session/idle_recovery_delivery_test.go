@@ -114,7 +114,7 @@ func TestIdleRecoveryDeliveryStillTerminates(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				r, _ := newIdleDeliveryRunner(t, ctx, false)
+				r, driver := newIdleDeliveryRunner(t, ctx, false)
 				if mode == "recovery" {
 					r.hardTimer.Stop()
 					r.hardC = nil
@@ -127,6 +127,9 @@ func TestIdleRecoveryDeliveryStillTerminates(t *testing.T) {
 				synctest.Wait()
 				time.Sleep(time.Second)
 				synctest.Wait()
+				if driver.reads != 1 || r.state.Terminal {
+					t.Fatalf("expected bounded recovery before termination: reads=%d result=%+v", driver.reads, r.state.Result)
+				}
 				wantStatus, wantError := agentbridge.ResultTimeout, "semantic idle timeout"
 				switch mode {
 				case "cancel":
