@@ -11,26 +11,9 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
-func newTerminalMetadataAssignment(t *testing.T) (*Plane, *fakeAssignmentServer, string) {
+func newTerminalMetadataPlane(t *testing.T, agent AgentBinding) (*fakeAssignmentServer, *Plane) {
 	t.Helper()
-	// Exercise the assignment HTTP handlers without opening a network listener.
-	fake := &fakeAssignmentServer{
-		t:                   t,
-		assignmentsByAgent:  map[string][]assignmentcontract.Assignment{},
-		assignmentsByID:     map[string]assignmentcontract.Assignment{},
-		requestCounts:       map[string]int{},
-		pollRequestsByAgent: map[string][]assignmentcontract.PollRequest{},
-	}
-	agent := AgentBinding{AgentID: "orchard-agent", RuntimeProvider: "codex"}
-	fake.enqueue(assignmentcontract.Assignment{
-		ID:              "orchard-assignment",
-		TaskID:          "orchard-task",
-		AgentID:         agent.AgentID,
-		RuntimeProvider: "codex",
-		Prompt:          "Review the orchard inventory",
-		State:           assignmentcontract.AssignmentQueued,
-		LeaseToken:      "fictional-lease",
-	})
+	fake := newFakeAssignmentHandler(t)
 	plane, err := New(Config{
 		BaseURL:    "http://saasplane.invalid",
 		DaemonID:   "daemon-1",
@@ -42,24 +25,17 @@ func newTerminalMetadataAssignment(t *testing.T) (*Plane, *fakeAssignmentServer,
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(plane.Close)
-
-	req, err := plane.ClaimTask(t.Context(), RuntimeIDForAgent("daemon-1", agent))
-	if err != nil {
-		t.Fatalf("ClaimTask: %v", err)
-	}
-	if req == nil {
-		t.Fatal("ClaimTask returned no assignment")
-	}
-	return plane, fake, req.ID
+	return fake, plane
 }
 
+// Exercise request encoding and response decoding without opening a listener.
 type terminalMetadataTransport struct {
 	handler http.Handler
 }
 
 func (transport terminalMetadataTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Body != nil {
-		defer func() { _ = req.Body.Close() }()
+		defer req.Body.Close()
 	}
 	recorder := httptest.NewRecorder()
 	transport.handler.ServeHTTP(recorder, req)
@@ -67,8 +43,24 @@ func (transport terminalMetadataTransport) RoundTrip(req *http.Request) (*http.R
 }
 
 func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
-	plane, fake, executionID := newTerminalMetadataAssignment(t)
-	if err := plane.CompleteTask(context.Background(), executionID, agentbridge.Result{
+	fake, plane := newTerminalMetadataPlane(t, AgentBinding{AgentID: "orchard-agent", RuntimeProvider: "codex"})
+	fake.enqueue(assignmentcontract.Assignment{
+		ID:              "asn-blocked",
+		TaskID:          "task-blocked",
+		AgentID:         "orchard-agent",
+		RuntimeProvider: "codex",
+		Prompt:          "remove generated files",
+		State:           assignmentcontract.AssignmentQueued,
+		LeaseToken:      "lease-blocked",
+	})
+	req, err := plane.ClaimTask(context.Background(), "daemon-1:codex")
+	if err != nil {
+		t.Fatalf("ClaimTask: %v", err)
+	}
+	if req == nil {
+		t.Fatal("ClaimTask returned no assignment")
+	}
+	if err := plane.CompleteTask(context.Background(), req.ID, agentbridge.Result{
 		Status: agentbridge.ResultBlocked,
 		Error:  "approval_timeout: no headless approval path",
 	}); err != nil {
@@ -147,8 +139,21 @@ func TestPlaneCompleteTaskPreservesIdleRecoveryOutcome(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			plane, fake, executionID := newTerminalMetadataAssignment(t)
-			if err := plane.CompleteTask(t.Context(), executionID, tc.result); err != nil {
+			agent := AgentBinding{AgentID: "orchard-agent", RuntimeProvider: "codex"}
+			fake, plane := newTerminalMetadataPlane(t, agent)
+			fake.enqueue(assignmentcontract.Assignment{
+				ID: "orchard-assignment", TaskID: "orchard-task", AgentID: agent.AgentID,
+				RuntimeProvider: "codex", Prompt: "Review the orchard inventory",
+				State: assignmentcontract.AssignmentQueued, LeaseToken: "fictional-lease",
+			})
+			req, err := plane.ClaimTask(t.Context(), RuntimeIDForAgent("daemon-1", agent))
+			if err != nil {
+				t.Fatalf("ClaimTask: %v", err)
+			}
+			if req == nil {
+				t.Fatal("ClaimTask returned no assignment")
+			}
+			if err := plane.CompleteTask(t.Context(), req.ID, tc.result); err != nil {
 				t.Fatal(err)
 			}
 			fake.mu.Lock()
