@@ -47,14 +47,14 @@ func testNativeSharedOwnerFollowup(t *testing.T, loseAcknowledgement, ownerExits
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
+	companion := newNativeSharedCompanion()
 	var modelCalls atomic.Int32
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		modelCalls.Add(1)
-		_, _ = io.Copy(io.Discard, r.Body)
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, nativeSharedModelResponse)
+		companion.respond(w, r)
 	}))
 	defer model.Close()
+	defer companion.unblock()
 	home := t.TempDir()
 	config := fmt.Sprintf("model_provider = 'fixture'\nmodel = 'gpt-5'\n[model_providers.fixture]\nname = 'fixture'\nbase_url = '%s/v1'\nwire_api = 'responses'\nrequires_openai_auth = false\n", model.URL)
 	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
@@ -105,6 +105,9 @@ func testNativeSharedOwnerFollowup(t *testing.T, loseAcknowledgement, ownerExits
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+	if connectionFailures > 0 {
+		companion.start(t, ctx, client, home, req.ResumeSessionID)
+	}
 	spawn, err := BuildStart(req, StartOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +154,17 @@ func testNativeSharedOwnerFollowup(t *testing.T, loseAcknowledgement, ownerExits
 	if result.Status != agentbridge.ResultCompleted || result.SessionID != req.ResumeSessionID || strings.TrimSpace(result.Output) != "OK" {
 		t.Fatalf("queued follow-up did not complete on same native thread: %+v", result)
 	}
-	if modelCalls.Load() != 2 {
+	wantCalls := int32(2)
+	if companion.threadID != "" {
+		// Keep the other conversation active until the recovered request has
+		// finished and its detached observer has torn down.
+		companion.complete(t, ctx, client)
+		wantCalls++
+		if connectionFailures != 0 {
+			t.Fatal("follow-up did not exercise both connection failures")
+		}
+	}
+	if modelCalls.Load() != wantCalls {
 		t.Fatalf("follow-up duplicated: %d model requests", modelCalls.Load())
 	}
 	if ownerExits {
@@ -169,6 +182,125 @@ func testNativeSharedOwnerFollowup(t *testing.T, loseAcknowledgement, ownerExits
 	history, err := client.request("thread/turns/list", map[string]any{"threadId": req.ResumeSessionID, "itemsView": "full"})
 	if err != nil || len(history["data"].([]any)) != 2 {
 		t.Fatalf("follow-up duplicated or missing: %v %v", history, err)
+	}
+}
+
+// A held model response keeps a second conversation genuinely executing while
+// the first conversation reconnects. Both threads belong to the same owner.
+type nativeSharedCompanion struct {
+	started  chan struct{}
+	release  chan struct{}
+	once     sync.Once
+	threadID string
+	turnID   string
+}
+
+type nativeSharedRequester interface {
+	request(string, map[string]any) (map[string]any, error)
+}
+
+const nativeSharedCompanionPrompt = "Keep the companion conversation running."
+
+func newNativeSharedCompanion() *nativeSharedCompanion {
+	return &nativeSharedCompanion{started: make(chan struct{}, 1), release: make(chan struct{})}
+}
+
+func (c *nativeSharedCompanion) unblock() { c.once.Do(func() { close(c.release) }) }
+
+func (c *nativeSharedCompanion) respond(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	isCompanion := strings.Contains(string(body), nativeSharedCompanionPrompt)
+	if isCompanion {
+		select {
+		case c.started <- struct{}{}:
+		default:
+		}
+		select {
+		case <-c.release:
+		case <-r.Context().Done():
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	response := nativeSharedModelResponse
+	if isCompanion {
+		response = strings.ReplaceAll(response, "OK", "COMPANION")
+	}
+	_, _ = io.WriteString(w, response)
+}
+
+func (c *nativeSharedCompanion) start(t *testing.T, ctx context.Context, client nativeSharedRequester, cwd, originalID string) {
+	t.Helper()
+	created, err := client.request("thread/start", map[string]any{"cwd": cwd, "approvalPolicy": "on-request", "sandbox": "read-only", "persistExtendedHistory": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.threadID = stringField(mapField(created, "thread"), "id")
+	if c.threadID == "" || c.threadID == originalID {
+		t.Fatal("companion must use a distinct native thread")
+	}
+	started, err := client.request("turn/start", map[string]any{"threadId": c.threadID, "input": []map[string]any{{"type": "text", "text": nativeSharedCompanionPrompt}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.turnID = stringField(mapField(started, "turn"), "id")
+	if c.turnID == "" {
+		t.Fatal("no companion turn ID")
+	}
+	select {
+	case <-c.started:
+	case <-ctx.Done():
+		t.Fatal("companion model request did not start", ctx.Err())
+	}
+	c.assertActive(t, client)
+}
+
+func (c *nativeSharedCompanion) turn(t *testing.T, client nativeSharedRequester) map[string]any {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		history, err := client.request("thread/turns/list", map[string]any{"threadId": c.threadID, "itemsView": "full"})
+		turns, _ := history["data"].([]any)
+		if err != nil || len(turns) > 1 || time.Now().After(deadline) {
+			t.Fatalf("companion turn duplicated, missing or owner unavailable: %v %v", history, err)
+		}
+		if len(turns) == 1 {
+			turn, _ := turns[0].(map[string]any)
+			if stringField(turn, "id") != c.turnID {
+				t.Fatalf("companion turn identity changed: %v", turn)
+			}
+			return turn
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (c *nativeSharedCompanion) assertActive(t *testing.T, client nativeSharedRequester) {
+	t.Helper()
+	turn := c.turn(t, client)
+	// Disk-backed reads may provisionally label a running turn interrupted;
+	// a completion timestamp is authoritative. complete verifies final status.
+	if turn["completedAt"] != nil {
+		t.Fatalf("companion was interrupted during reconnect: %v", turn)
+	}
+}
+
+func (c *nativeSharedCompanion) complete(t *testing.T, ctx context.Context, client nativeSharedRequester) {
+	t.Helper()
+	c.assertActive(t, client)
+	c.unblock()
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		turn := c.turn(t, client)
+		if sharedTurnFinished(turn) {
+			items, _ := turn["items"].([]any)
+			if stringField(turn, "status") != "completed" || strings.TrimSpace(finalAnswer(items)) != "COMPANION" {
+				t.Fatalf("companion did not complete normally: %v", turn)
+			}
+			return
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			t.Fatal("companion did not finish after reconnect", ctx.Err())
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 

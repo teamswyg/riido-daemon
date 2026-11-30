@@ -180,8 +180,8 @@ func privateWorktreeRequest() bridge.TaskRequest {
 		Prompt:                   "fix private repo",
 		AllowExperimentalRuntime: true,
 		Worktree: &assignmentcontract.AssignmentWorktree{
-			RepositoryFullName: "teamswyg/private-repo",
-			RepositoryURL:      "https://github.com/teamswyg/private-repo",
+			RepositoryFullName: "fixture/private-repo",
+			RepositoryURL:      "https://github.com/fixture/private-repo",
 			BranchName:         "main",
 			IsPrivate:          true,
 		},
