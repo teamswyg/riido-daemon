@@ -95,6 +95,11 @@ func TestIdleRecoveryRetainsPendingObserverEvent(t *testing.T) {
 					t.Fatal("pending event was not retried")
 				}
 				<-done
+				select {
+				case ev := <-r.sess.events:
+					t.Fatalf("pending event delivered more than once: %+v", ev)
+				default:
+				}
 				if r.state.Terminal {
 					t.Fatalf("delivery terminated the session: %+v", r.state.Result)
 				}
@@ -104,7 +109,7 @@ func TestIdleRecoveryRetainsPendingObserverEvent(t *testing.T) {
 }
 
 func TestIdleRecoveryDeliveryStillTerminates(t *testing.T) {
-	for _, mode := range []string{"recovery", "hard", "cancel"} {
+	for _, mode := range []string{"recovery", "hard", "cancel", "session cancel"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
@@ -127,6 +132,9 @@ func TestIdleRecoveryDeliveryStillTerminates(t *testing.T) {
 				case "cancel":
 					wantStatus, wantError = agentbridge.ResultCancelled, "context canceled"
 					cancel()
+				case "session cancel":
+					wantStatus, wantError = agentbridge.ResultCancelled, "context canceled"
+					r.sess.cancel <- cancelRequest{ctx: t.Context(), cause: context.Canceled}
 				case "hard":
 					wantError = "hard timeout"
 					time.Sleep(time.Second)
