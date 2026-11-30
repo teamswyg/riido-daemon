@@ -3,6 +3,7 @@ package saasplane
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	assignmentcontract "github.com/teamswyg/riido-contracts/assignment"
@@ -12,7 +13,7 @@ import (
 
 func newTerminalMetadataAssignment(t *testing.T) (*Plane, *fakeAssignmentServer, string) {
 	t.Helper()
-	// Exercise polling and terminal event handlers without opening a listener.
+	// Exercise the assignment HTTP handlers without opening a network listener.
 	fake := &fakeAssignmentServer{
 		t:                   t,
 		assignmentsByAgent:  map[string][]assignmentcontract.Assignment{},
@@ -35,7 +36,7 @@ func newTerminalMetadataAssignment(t *testing.T) (*Plane, *fakeAssignmentServer,
 		DaemonID:   "daemon-1",
 		DeviceID:   "device-1",
 		Agents:     []AgentBinding{agent},
-		HTTPClient: &http.Client{Transport: staleCandidateHandlerTransport{handler: http.HandlerFunc(fake.handle)}},
+		HTTPClient: &http.Client{Transport: terminalMetadataTransport{handler: http.HandlerFunc(fake.handle)}},
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -51,6 +52,19 @@ func newTerminalMetadataAssignment(t *testing.T) (*Plane, *fakeAssignmentServer,
 	return plane, fake, req.ID
 }
 
+type terminalMetadataTransport struct {
+	handler http.Handler
+}
+
+func (transport terminalMetadataTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Body != nil {
+		defer req.Body.Close()
+	}
+	recorder := httptest.NewRecorder()
+	transport.handler.ServeHTTP(recorder, req)
+	return recorder.Result(), nil
+}
+
 func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
 	plane, fake, executionID := newTerminalMetadataAssignment(t)
 	if err := plane.CompleteTask(context.Background(), executionID, agentbridge.Result{
@@ -60,7 +74,12 @@ func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
 		t.Fatalf("CompleteTask: %v", err)
 	}
 
-	last := fake.events[len(fake.events)-1]
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if len(fake.events) != 1 {
+		t.Fatalf("expected one terminal event, got %+v", fake.events)
+	}
+	last := fake.events[0]
 	if last.EventType != assignmentcontract.EventAssignmentFailed ||
 		last.State != assignmentcontract.AssignmentFailed ||
 		last.Message != "approval_timeout: no headless approval path" {

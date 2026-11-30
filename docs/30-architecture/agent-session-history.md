@@ -171,16 +171,6 @@ ordinary watchdog; late read responses cannot affect the run. Cancellation and
 the hard deadline retain priority. No recovery starts a new turn or repeats a
 tool call, and the original execution claim still owns result publication.
 
-When the observer event buffer is full, an idle grace grant or the start of an
-idle recovery read must retain the pending event and retry its delivery. The
-same provider idle policy applies in the actor loop and during delivery. A
-recovery deadline, hard deadline or cancellation can still terminate that wait.
-Focused coverage lives in `session/idle_recovery_delivery_test.go`,
-`supervisor/slow_report_completion_test.go` and
-`controlplane/saasplane/terminal_metadata_test.go` under `internal/agentbridge`.
-The assignment reporter tests consume provider-neutral results and preserve
-timeout diagnostics, completed output and the original provider session ID.
-
 RIID-6203 regression evidence: `owned_idle_continuation_test.go` reproduces a
 still-running turn killed at the first idle deadline and a completion lost while
 reading. The same suite covers bounded continuation, identity rejection and the
