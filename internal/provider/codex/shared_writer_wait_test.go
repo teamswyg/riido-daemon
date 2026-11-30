@@ -211,8 +211,8 @@ func TestSharedWriterCancelledReconnectRejectsDelayedResume(t *testing.T) {
 			if err != nil || len(commands) != 0 || len(events) != 1 || events[0].Kind != agentbridge.EventResult || events[0].Result.Status != agentbridge.ResultCancelled {
 				t.Fatalf("delayed resume lost cancellation: %+v %v", events, err)
 			}
-			if d.shared == nil || d.owned.clientID != "" || d.ConsumeIdleGrace() {
-				t.Fatal("cancelled resume transferred ownership or retained connection-wait grace")
+			if d.shared == nil || !d.shared.done || d.owned.clientID != "" || d.ConsumeIdleGrace() {
+				t.Fatal("cancelled resume stayed active, transferred ownership or retained connection-wait grace")
 			}
 			// Session cleanup can use a fresh context after cancellation.
 			// Neither polling nor a repeated acknowledgement may restart work.
