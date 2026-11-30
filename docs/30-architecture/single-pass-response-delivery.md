@@ -39,6 +39,10 @@ answer and terminal state before/after with the same prompt and runtime-default 
 small observations, not a statistical speedup claim. Test timing overhead separately
 with local benchmarks; no model calls occur in ordinary unit tests.
 
+The text-delta and response-delivery fixtures run the assignment HTTP handlers
+through an in-memory transport. These focused regressions require no TCP listener
+and retain request encoding, response decoding and injected delivery failures.
+
 No frontend, dependency, deployment, container isolation or new worktree lifecycle
 is introduced. Existing session recovery and opt-in host checks remain authoritative.
 
