@@ -10,15 +10,7 @@ import (
 
 func newFakeAssignmentServer(t *testing.T) *fakeAssignmentServer {
 	t.Helper()
-	f := newFakeAssignmentFixture(t)
-	f.server = httptest.NewServer(http.HandlerFunc(f.handle))
-	t.Cleanup(f.server.Close)
-	return f
-}
-
-func newFakeAssignmentFixture(t *testing.T) *fakeAssignmentServer {
-	t.Helper()
-	return &fakeAssignmentServer{
+	f := &fakeAssignmentServer{
 		t:                    t,
 		assignmentsByAgent:   map[string][]assignmentcontract.Assignment{},
 		assignmentsByID:      map[string]assignmentcontract.Assignment{},
@@ -31,6 +23,9 @@ func newFakeAssignmentFixture(t *testing.T) *fakeAssignmentServer {
 		bindingsAfterFailure: map[string][]assignmentcontract.AgentRuntimeBinding{},
 		pollRequestsByAgent:  map[string][]assignmentcontract.PollRequest{},
 	}
+	f.server = httptest.NewServer(http.HandlerFunc(f.handle))
+	t.Cleanup(f.server.Close)
+	return f
 }
 
 func (f *fakeAssignmentServer) URL() string {

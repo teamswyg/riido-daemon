@@ -74,7 +74,7 @@ func (r *sessionRunner) emit(ev agentbridge.Event) {
 			if r.state.Terminal {
 				return
 			}
-			// Grace and recovery keep the run alive; neither acknowledges this event.
+			// Grace and recovery keep the run alive; neither delivers this event.
 		case <-r.idleRecoveryC:
 			r.finishIdleTimeout()
 			return

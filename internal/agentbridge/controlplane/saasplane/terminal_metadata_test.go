@@ -11,39 +11,8 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
-func newTerminalMetadataPlane(t *testing.T, fake *fakeAssignmentServer, agents []AgentBinding) *Plane {
-	t.Helper()
-	plane, err := New(Config{
-		BaseURL:  "http://assignment.invalid",
-		DaemonID: "daemon-1",
-		DeviceID: "device-1",
-		Agents:   agents,
-		HTTPClient: &http.Client{
-			Transport: terminalMetadataTransport{handler: http.HandlerFunc(fake.handle)},
-		},
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	return plane
-}
-
-// Exercise request encoding, routing and response decoding without a TCP listener.
-type terminalMetadataTransport struct {
-	handler http.Handler
-}
-
-func (transport terminalMetadataTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Body != nil {
-		defer req.Body.Close()
-	}
-	recorder := httptest.NewRecorder()
-	transport.handler.ServeHTTP(recorder, req)
-	return recorder.Result(), nil
-}
-
 func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
-	fake := newFakeAssignmentFixture(t)
+	fake, plane := newTerminalMetadataPlane(t, []AgentBinding{{AgentID: "orchard-agent", RuntimeProvider: "codex"}})
 	fake.enqueue(assignmentcontract.Assignment{
 		ID:              "asn-blocked",
 		TaskID:          "task-blocked",
@@ -53,7 +22,6 @@ func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
 		State:           assignmentcontract.AssignmentQueued,
 		LeaseToken:      "lease-blocked",
 	})
-	plane := newTerminalMetadataPlane(t, fake, []AgentBinding{{AgentID: "orchard-agent", RuntimeProvider: "codex"}})
 	defer plane.Close()
 
 	req, err := plane.ClaimTask(context.Background(), "daemon-1:codex")
@@ -72,6 +40,9 @@ func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
 
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
+	if len(fake.events) != 1 {
+		t.Fatalf("expected one terminal event, got %+v", fake.events)
+	}
 	last := fake.events[len(fake.events)-1]
 	if last.EventType != assignmentcontract.EventAssignmentFailed ||
 		last.State != assignmentcontract.AssignmentFailed ||
@@ -139,14 +110,13 @@ func TestPlaneCompleteTaskPreservesIdleRecoveryOutcome(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := newFakeAssignmentFixture(t)
 			agent := AgentBinding{AgentID: "orchard-agent", RuntimeProvider: "codex"}
+			fake, plane := newTerminalMetadataPlane(t, []AgentBinding{agent})
 			fake.enqueue(assignmentcontract.Assignment{
 				ID: "orchard-assignment", TaskID: "orchard-task", AgentID: agent.AgentID,
 				RuntimeProvider: "codex", Prompt: "Review the orchard inventory",
 				State: assignmentcontract.AssignmentQueued, LeaseToken: "fictional-lease",
 			})
-			plane := newTerminalMetadataPlane(t, fake, []AgentBinding{agent})
 			defer plane.Close()
 			req, err := plane.ClaimTask(t.Context(), RuntimeIDForAgent("daemon-1", agent))
 			if err != nil {
@@ -175,4 +145,40 @@ func TestPlaneCompleteTaskPreservesIdleRecoveryOutcome(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Exercise claim and completion HTTP handlers without opening a listener.
+func newTerminalMetadataPlane(t *testing.T, agents []AgentBinding) (*fakeAssignmentServer, *Plane) {
+	t.Helper()
+	fake := &fakeAssignmentServer{
+		t:                   t,
+		assignmentsByAgent:  map[string][]assignmentcontract.Assignment{},
+		assignmentsByID:     map[string]assignmentcontract.Assignment{},
+		requestCounts:       map[string]int{},
+		pollRequestsByAgent: map[string][]assignmentcontract.PollRequest{},
+	}
+	plane, err := New(Config{
+		BaseURL:    "http://saasplane.invalid",
+		DaemonID:   "daemon-1",
+		DeviceID:   "device-1",
+		Agents:     agents,
+		HTTPClient: &http.Client{Transport: terminalMetadataTransport{handler: http.HandlerFunc(fake.handle)}},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return fake, plane
+}
+
+type terminalMetadataTransport struct {
+	handler http.Handler
+}
+
+func (transport terminalMetadataTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Body != nil {
+		defer req.Body.Close()
+	}
+	recorder := httptest.NewRecorder()
+	transport.handler.ServeHTTP(recorder, req)
+	return recorder.Result(), nil
 }
