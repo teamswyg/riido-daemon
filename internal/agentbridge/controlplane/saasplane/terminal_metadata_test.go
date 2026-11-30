@@ -42,6 +42,7 @@ func newTerminalMetadataAssignment(t *testing.T) (*Plane, *fakeAssignmentServer,
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(plane.Close)
+
 	req, err := plane.ClaimTask(t.Context(), RuntimeIDForAgent("daemon-1", agent))
 	if err != nil {
 		t.Fatalf("ClaimTask: %v", err)

@@ -18,7 +18,7 @@ C4 Provider Runtime owns provider process stream, provider draft/session event c
 
 1. stdout/stderr channels block when full; text/log/warning chunks are not dropped, overwritten, or reordered.
 2. The session applies observed progress and commits its terminal result independently of observer delivery. A terminal result is authoritative on `Result()` and mirrored on `Events()` when space is available.
-3. Ordinary session events retain bounded delivery. An idle tick while delivery is blocked uses provider grace and recovery without acknowledging or discarding the pending event; cancellation, hard timeout and recovery timeout still bound the wait. Codex protocol diagnostics are local-only and never wait for the observer. Under pressure the session counts omitted diagnostics and records one summary in the journal or daemon log.
+3. Ordinary session events retain bounded delivery. Codex protocol diagnostics are local-only and never wait for the observer. Under pressure the session counts omitted diagnostics and records one summary in the journal or daemon log.
 4. runtime actor and supervisor mailbox sends are bounded sends; caller context owns deadline / cancellation.
 5. callers must drain `Events()` until close. Result-only callers must discard-drain.
 6. The supervisor drains and journals provider events independently of best-effort remote progress HTTP. Cancel that display lane at critical boundaries or completion; superseded display groups never change the complete session result. Critical ownership, approval and terminal ACK retries remain ordered.
