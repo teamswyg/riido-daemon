@@ -113,6 +113,28 @@ func TestIdleRecoveryDeadlinePreemptsBlockedDelivery(t *testing.T) {
 	})
 }
 
+func TestBlockedDeliveryCannotRenewIdleGrace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		driver := &idleDeliveryDriver{grace: true}
+		r, delivered, _ := startIdleDelivery(t, driver, 0)
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if driver.graceCalls != 1 || driver.reads != 0 {
+			t.Fatalf("first expiry: grace calls=%d reads=%d", driver.graceCalls, driver.reads)
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if driver.graceCalls != 2 || driver.reads != 1 {
+			t.Fatalf("second expiry: grace calls=%d reads=%d", driver.graceCalls, driver.reads)
+		}
+		time.Sleep(idleRecoveryTimeout)
+		<-delivered
+		if !r.deliveryInterrupted || r.state.Result.Status != agentbridge.ResultTimeout || driver.ended != 1 {
+			t.Fatalf("grace exceeded its bound: state=%+v ended=%d", r.state, driver.ended)
+		}
+	})
+}
+
 func TestCancellationAndHardDeadlinePreemptBlockedIdleRecovery(t *testing.T) {
 	for _, mode := range []string{"cancel", "context", "hard"} {
 		t.Run(mode, func(t *testing.T) {
