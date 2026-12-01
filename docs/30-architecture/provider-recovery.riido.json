@@ -29,7 +29,7 @@
     "remote prompt-derived recovery policy"
   ],
   "journal": "bounded RecoveryContext on existing Riido log events with deterministic assignment/run/attempt/state/provider/switch idempotency key and terminal metadata; no raw prompt/error/path/argv/token diagnostics",
-  "restart": "existing active assignment without durable native session remains skipped; no fresh recovery replay after daemon state loss",
+  "restart": "existing active assignment without durable native session remains skipped; authenticated PollActive Running with durable native session admits read-only resume through private current claim/lease/runtime/session provenance, without first-start Ready replay, synthetic Running or another poll; fresh and active Leased/Ready claims retain Ready; cancellation, terminal and identity drift reject recovery; no fresh recovery replay or invented process coverage after daemon state loss",
   "tests": [
     "slow probe Status/Cancel/Stop responsiveness",
     "stale generation and environment rejection",

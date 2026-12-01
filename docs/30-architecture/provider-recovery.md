@@ -1,5 +1,12 @@
 # Provider verification and bounded recovery · RIID-5822/5823
 
+RIID-8920 restores the existing read-only resume path after daemon restart.
+Only an authenticated `PollActive` Running claim with the same durable native
+session can use its private claim admission instead of first-start Ready.
+Fresh and active Leased/Ready claims keep the Ready gate; cancellation,
+terminal evidence and scope/lease/runtime/session drift still reject recovery.
+See [session continuity](agent-session-history.md) for the identity boundary.
+
 [Runtime policy source](provider-recovery.riido.json) implements the safe pre-dispatch subset of the [shared recovery design](https://github.com/teamswyg/riido-contracts/blob/main/docs/20-domain/provider-recovery.md).
 
 RIID-8849 preserves safe Ready failure diagnostics through the terminal result. Failures identify assignment lookup, Ready report or acknowledgement validation when known, with a bounded cause classification, HTTP status and validated request correlation ID when available, and the supervisor attempt count. Raw error text, URLs, response bodies, lease tokens and credentials are never rendered. Unknown causes remain unknown; these diagnostics do not establish the cause of a historical failure. The existing three-attempt/30-second Ready budget, retry eligibility, cancellation, identity/lease checks and Ready-before-dispatch requirement remain unchanged.
