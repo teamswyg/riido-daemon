@@ -78,9 +78,10 @@ func TestNonRecoveredClaimsStillRequireReady(t *testing.T) {
 			a.ProviderSessionID = "durable-session"
 			a.State = assignmentcontract.AssignmentLeased
 			action := assignmentcontract.PollActive
-			if name == "fresh_with_session" {
+			switch name {
+			case "fresh_with_session":
 				action = assignmentcontract.PollStart
-			} else if name == "active_ready" {
+			case "active_ready":
 				a.State = assignmentcontract.AssignmentReady
 			}
 			ctx := context.Background()
