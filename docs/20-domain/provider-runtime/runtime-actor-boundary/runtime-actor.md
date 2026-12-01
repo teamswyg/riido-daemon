@@ -24,6 +24,8 @@
 
 RIID-8877: Before building a provider request, RuntimeActor appends the effective positive hard timeout to the task prompt, using the same task override or actor fallback used by session.Start. The guidance asks the provider to plan bounded steps and preserve verified partial results and remaining work only at an already authorized destination before long work. It is advisory: it neither guarantees persistence nor grants permission, extends a deadline, restarts work, or converts unfinished checks to success. Zero/disabled hard limits add no budget guidance. Existing task text and SystemPrompt are preserved, and task-prompt placement also reaches a shared native session writer. Human approval waits retain the existing clock pause rules; the advertised limit is the maximum active run duration, not a live remaining-time counter.
 
+RIID-8924: Budget guidance also describes session-owned command lifetime. Before starting long work, the provider must reserve time to collect its terminal result or safely stop and clean up only its own work. Before a final response it records completed, interrupted and unexecuted verification separately; a PID, tool session ID or output path alone is not durable continuation evidence. A still-running handoff requires an independently verified durable external job and its authoritative job/result reference. The guidance does not detach work, grant cleanup authority over unrelated processes, change process cleanup or timers, or make completion and persistence mechanically guaranteed.
+
 ## Nonresponsibilities
 
 - Supervisor polling, task claim, and runtime selection.
