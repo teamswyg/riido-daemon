@@ -50,7 +50,7 @@ func TestRuntimeActorAdvertisesEffectiveExecutionBudget(t *testing.T) {
 					t.Fatalf("disabled limit added guidance: %q", request.Prompt)
 				}
 			} else {
-				for _, want := range []string{"Maximum active runtime: " + tc.want, "already authorized", "partial results", "not a live remaining-time counter"} {
+				for _, want := range []string{"Maximum active runtime: " + tc.want, "already authorized", "partial results", "not a live remaining-time counter", "session-owned", "terminal result", "durable external job"} {
 					if !strings.Contains(request.Prompt, want) {
 						t.Errorf("provider did not receive %q", want)
 					}
