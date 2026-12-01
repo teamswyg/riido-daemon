@@ -154,8 +154,9 @@ Deploy the Control Plane consumer before this producer. Roll back producer first
 An owned Codex run recognizes `contextCompaction` item start and completion
 for its pinned thread and acknowledged turn. If an identified compaction is
 still active at the semantic idle deadline, the session loop can grant one more
-configured idle interval per turn. Duplicate and uncorrelated events cannot
-extend that allowance. This applies to provider output processing only. Tool
+configured idle interval per silent interval. This allowance is shared with
+the running-turn recovery below and is rearmed only by the verified output
+progress described there. Compaction start/completion alone cannot rearm it. This applies to provider output processing only. Tool
 approval waits, cancellation and the hard deadline retain their existing limits.
 
 An owned Codex run checks its pinned thread and acknowledged turn when semantic
@@ -164,8 +165,13 @@ ordinary session actor. Progress, approvals, cancellation, process exit and
 terminal notifications continue through their existing handlers while the read
 is pending. A matching completed turn with a completion timestamp and an answer
 can recover the result. A matching `inProgress` turn can receive one additional
-configured idle interval per run, shared with the compaction allowance. Status
-alone cannot renew this allowance. Missing, foreign, stale or failed reads do
+configured idle interval per silent interval, shared with the compaction allowance.
+Only new nonempty assistant text or command output for the pinned thread,
+acknowledged turn and a nonempty item ID rearms the shared allowance. Rearming
+also invalidates the previous running-turn confirmation, so the next allowance
+requires a fresh matching read or currently active identified compaction. Status
+alone, empty output, already streamed completion text, logs, usage updates and
+foreign or stale notifications cannot renew this allowance. Missing, foreign, stale or failed reads do
 not extend the wait. Actual semantic progress ends the read and restores the
 ordinary watchdog; late read responses cannot affect the run. Cancellation and
 the hard deadline retain priority. No recovery starts a new turn or repeats a

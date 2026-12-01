@@ -60,6 +60,9 @@ func (d *protocolDriver) ownedMessageDelta(id, text string, delta bool) []agentb
 	if text == "" {
 		return nil
 	}
+	if id != "" {
+		d.rearmIdleGrace()
+	}
 	kind := agentbridge.EventProgress
 	if stringField(d.owned.messages[id], "phase") == "final_answer" {
 		kind = agentbridge.EventTextDelta
