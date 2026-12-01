@@ -18,6 +18,7 @@ type executionClaimBinding struct {
 	owner                         *Plane
 	assignment                    assignmentcontract.Assignment
 	runtimeID, deviceID, daemonID string
+	resumeSessionID               string
 	mu                            sync.Mutex
 	terminal                      *assignmentcontract.AgentEventRequest
 	terminalACK                   bool
@@ -52,6 +53,9 @@ func (p *Plane) saveClaimRuntime(ctx context.Context, a assignmentcontract.Assig
 			// prompt/worktree pointers must never become evidence authority.
 			identity := assignmentcontract.Assignment{ID: a.ID, TaskID: a.TaskID, ComponentID: a.ComponentID, AgentID: a.AgentID, RuntimeProvider: a.RuntimeProvider, LeaseToken: a.LeaseToken}
 			binding := &executionClaimBinding{owner: p, assignment: identity, runtimeID: runtimeID, deviceID: p.cfg.DeviceID, daemonID: p.cfg.DaemonID}
+			if !fresh && a.State == assignmentcontract.AssignmentRunning {
+				binding.resumeSessionID = assignmentResumeSessionID(a)
+			}
 			covered := fresh && validTerminationHeader(p.cfg.DeviceID, 512) && validTerminationHeader(p.cfg.DeviceSecret, 8192) && validTerminationHeader(a.LeaseToken, 8192) && a.ID != ""
 			scope = executionproof.NewScope(covered, binding)
 			s.executionScopes[executionID] = scope

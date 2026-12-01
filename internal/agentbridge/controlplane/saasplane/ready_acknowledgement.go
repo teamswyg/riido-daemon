@@ -40,6 +40,9 @@ func (p *Plane) StartTask(ctx context.Context, executionID string) error {
 	if !ok || assignment.ID == "" || assignment.LeaseToken == "" {
 		return &readyReportError{cause: errors.New("ready assignment authority is unavailable"), phase: "assignment_lookup", reason: "authority_missing"}
 	}
+	if recovered, err := p.admitRecoveredRunning(ctx, executionID, assignment); recovered || err != nil {
+		return err
+	}
 	req := assignmentcontract.AgentEventRequest{
 		AssignmentID: assignment.ID, TaskID: assignment.TaskID,
 		State: assignmentcontract.AssignmentReady, EventType: assignmentcontract.EventAssignmentReady, Message: "daemon ready",
