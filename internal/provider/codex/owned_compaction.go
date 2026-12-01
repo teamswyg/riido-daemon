@@ -41,3 +41,9 @@ func (d *protocolDriver) ConsumeIdleGrace() bool {
 	d.owned.idleGraceUsed = true
 	return true
 }
+
+// Real owned output starts a new silent interval; never reuse an earlier read.
+func (d *protocolDriver) rearmIdleGrace() {
+	d.owned.idleGraceUsed = false
+	d.owned.runningConfirmed = false
+}

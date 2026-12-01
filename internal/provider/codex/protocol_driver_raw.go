@@ -77,6 +77,7 @@ func (d *protocolDriver) handleNotification(method codexMethod, raw agentbridge.
 			if stringField(p, "itemId") != "" && stringField(p, "delta") != "" {
 				// Correlation was checked by guardOwnedNotification. Keep raw tool
 				// output private while recognizing real activity on the owned turn.
+				d.rearmIdleGrace()
 				return []agentbridge.Event{{Kind: agentbridge.EventSemanticActivity}}, true
 			}
 			return nil, true
