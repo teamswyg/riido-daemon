@@ -12,8 +12,15 @@ import (
 // team selectors so existing ID calls do not acquire a new constraint.
 func (c contextIO) parseCPWorkArgs(raw []string, spec contextcli.ArgSpec) (contextcli.Args, *contextcli.CLIError) {
 	spec.Values = append(spec.Values, "--team-id")
+	spec.UseWorkspace = false
 	args, settings, err := c.parseSettingsWithTeamDefault(raw, spec, false)
 	if err != nil || settings == nil {
+		return args, err
+	}
+	if err := bindWorkURL(&args, args.Value("--work"), false); err != nil || args.WorkURL != nil {
+		return args, err
+	}
+	if err := args.ApplyDefault("--workspace", settings.resolved.Workspace); err != nil {
 		return args, err
 	}
 	ref, parseErr := contextcli.ParseWorkRef(args.Value("--work"))
@@ -26,6 +33,9 @@ func (c contextIO) parseCPWorkArgs(raw []string, spec contextcli.ArgSpec) (conte
 }
 
 func userCPWorkTarget(args contextcli.Args) (string, string, *contextcli.CLIError) {
+	if args.WorkURL != nil {
+		return userWorkTarget(args, args.WorkURL.ID)
+	}
 	ref, err := contextcli.ParseWorkRef(args.Value("--work"))
 	if err != nil {
 		return "", "", err

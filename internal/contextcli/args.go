@@ -55,6 +55,7 @@ type Options struct {
 type Args struct {
 	Options
 
+	WorkURL     *WorkURL
 	Positionals []string
 	values      map[string]string
 	bools       map[string]bool

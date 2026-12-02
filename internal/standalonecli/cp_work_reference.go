@@ -25,7 +25,9 @@ func readCPWorkReference[T any](ctx context.Context, s *Service, workspace, task
 	if len(team) == 1 {
 		q.TeamID = team[0]
 	}
-	if isKey {
+	s.applyWorkURL(&q, task)
+	lookup := isKey || s.workURL != nil
+	if lookup {
 		if !q.Valid() {
 			return empty, userapi.ErrInvalidRequest
 		}
@@ -36,7 +38,7 @@ func readCPWorkReference[T any](ctx context.Context, s *Service, workspace, task
 	defer cancel()
 	var result T
 	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
-		if isKey {
+		if lookup {
 			target, err := (userapi.Reader{Endpoint: s.reader.Endpoint, Client: client}).ResolveWorkReference(ctx, q)
 			if err != nil {
 				return err

@@ -33,8 +33,15 @@ func cpWorkKeyFixture(t *testing.T, kind string, lookupError ...string) (*standa
 				Query     string
 				Variables map[string]string
 			}
-			if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer cp-key-access" || json.NewDecoder(r.Body).Decode(&q) != nil || !strings.Contains(q.Query, "resolveCLIWorkReference") || q.Variables["reference"] != "SC-1" || (q.Variables["workspaceId"] != "workspace-one" && q.Variables["teamId"] != "team-one") {
+			if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer cp-key-access" || json.NewDecoder(r.Body).Decode(&q) != nil || !strings.Contains(q.Query, "resolveCLIWorkReference") || (q.Variables["reference"] != "SC-1" && q.Variables["reference"] != "task-one") || (q.Variables["workspaceId"] != "workspace-one" && q.Variables["teamId"] != "team-one") {
 				t.Error("wrong reference request")
+			}
+			if q.Variables["reference"] == "task-one" {
+				if !strings.Contains(q.Query, "locatorVersion:2") || q.Variables["workspaceId"] != "workspace-one" {
+					t.Fatal("URL resolution lost scope")
+				}
+				_, _ = io.WriteString(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-one","id":"task-one","key":"SC-1","keyNumber":"1","componentType":"task"}}}`)
+				return
 			}
 			if len(lookupError) == 1 {
 				_, _ = fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":null},"errors":[{"message":"private-reference-canary","extensions":{"code":%q}}]}`, lookupError[0])
@@ -136,7 +143,7 @@ func TestUserCPWorkKeys(t *testing.T) {
 
 func TestUserCPWorkKeyScopesAndIDCompatibility(t *testing.T) {
 	for _, kind := range []string{"thread", "agent"} {
-		for _, mode := range []string{"workspace", "team", "both", "configured", "id-configured", "show", "cursor"} {
+		for _, mode := range []string{"workspace", "team", "both", "configured", "id-configured", "show", "cursor", "url"} {
 			if kind == "thread" && mode == "cursor" {
 				continue
 			}
@@ -147,6 +154,8 @@ func TestUserCPWorkKeyScopesAndIDCompatibility(t *testing.T) {
 				args := []string{"list", "--work", "SC-1", "--json"}
 				want := int32(3)
 				switch mode {
+				case "url":
+					args = []string{"list", "--work", "https://staging.v2.app.riido.io/workspace-one/teams/SC/tasks/task-one", "--profile", "staging", "--json"}
 				case "workspace":
 					args = append(args, "--workspace", "workspace-one")
 				case "team":

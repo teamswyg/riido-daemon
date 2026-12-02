@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -12,7 +13,7 @@ import (
 // preserving existing ID commands and their explicit workspace rejection.
 func (c contextIO) parseUserWorkArgs(raw []string, spec contextcli.ArgSpec, component bool) (contextcli.Args, *contextcli.CLIError) {
 	spec.UseWorkspace = false
-	args, settings, err := c.parseSettings(raw, spec)
+	args, settings, err := c.parseSettingsWithTeamDefault(raw, spec, false)
 	if err != nil {
 		return args, err
 	}
@@ -20,12 +21,25 @@ func (c contextIO) parseUserWorkArgs(raw []string, spec contextcli.ArgSpec, comp
 	if versionErr != nil {
 		return args, versionErr
 	}
-	if settings == nil || !component || (version != 2 && args.HasValue("--kind") && args.Value("--kind") != "component") {
+	if settings == nil {
 		return args, err
 	}
 	value := args.Value("--work")
 	if len(args.Positionals) > 0 {
 		value = args.Positionals[0]
+	}
+	if component {
+		if err := bindWorkURL(&args, value, slices.Contains(spec.Values, "--locator-version")); err != nil || args.WorkURL != nil {
+			return args, err
+		}
+	}
+	if slices.Contains(spec.Values, "--team-id") {
+		if err := args.ApplyDefault("--team-id", settings.resolved.Team); err != nil {
+			return args, err
+		}
+	}
+	if !component || (version != 2 && args.HasValue("--kind") && args.Value("--kind") != "component") {
+		return args, nil
 	}
 	ref, parseErr := contextcli.ParseWorkRef(value)
 	if version == 2 || parseErr == nil && ref.Kind == contextcli.WorkRefKey {
@@ -41,9 +55,15 @@ func userWorkTarget(args contextcli.Args, raw string) (string, string, *contextc
 	if versionErr != nil {
 		return "", "", versionErr
 	}
-	ref, err := contextcli.ParseWorkRef(raw)
-	if version == 2 {
+	var ref contextcli.WorkRef
+	var err *contextcli.CLIError
+	switch {
+	case args.WorkURL != nil:
+		ref = contextcli.WorkRef{Kind: contextcli.WorkRefID, Value: args.WorkURL.ID}
+	case version == 2:
 		ref, err = contextcli.ParseWorkspaceWorkRef(raw)
+	default:
+		ref, err = contextcli.ParseWorkRef(raw)
 	}
 	if err != nil {
 		return "", "", err
@@ -59,7 +79,7 @@ func userWorkTarget(args contextcli.Args, raw string) (string, string, *contextc
 	}
 	switch {
 	case version == 2:
-		if !(userapi.WorkReferenceRequest{Reference: ref.Value, WorkspaceID: args.Workspace, TeamID: team, LocatorVersion: 2}).Valid() {
+		if !(userapi.WorkReferenceRequest{Reference: ref.Value, WorkspaceID: args.Workspace, TeamID: team, LocatorVersion: 2, WorkURL: args.WorkURL}).Valid() {
 			return "", "", contextcli.Fail(contextcli.CodeUsage, "버전 2 작업 조회에는 워크스페이스와 작업 키 또는 ID가 필요합니다", "--locator-version 2 --workspace <WORKSPACE-ID>를 지정하세요")
 		}
 	case ref.Kind == contextcli.WorkRefKey:

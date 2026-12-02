@@ -17,6 +17,14 @@ import (
 const cliAPIOriginEnv = "RIIDO_CLI_API_URL"
 
 func (c contextIO) openUserSession(args contextcli.Args) (*standalonecli.Service, error) {
+	s, err := c.newUserSession(args)
+	if err != nil || args.WorkURL == nil {
+		return s, err
+	}
+	return s.ForWorkURL(*args.WorkURL), nil
+}
+
+func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service, error) {
 	if args.SettingsResolved && args.APIOrigin == "" {
 		return nil, cliconfig.ErrInvalid
 	}
