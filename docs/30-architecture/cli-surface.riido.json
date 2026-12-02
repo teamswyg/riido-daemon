@@ -109,15 +109,56 @@
       ]
     },
     {
+      "name": "run",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "Reads personal execution notes for an authorized task thread. Active external leases can report steps and replace a source-attributed brief with an expected version after one browser approval. Expired or missing source content is filtered before display.",
+      "subcommands": [
+        "step",
+        "brief"
+      ],
+      "usage_tokens": [
+        "riido run <step start|step done|brief get|brief put>"
+      ],
+      "source_checks": [
+        "main-command-run-record"
+      ]
+    },
+    {
+      "name": "job",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "Shows or waits for the current account’s queued job using a protected read session. Cancel requires separate browser approval and can only stop a queued job. A timed-out wait leaves the remote job running.",
+      "subcommands": [
+        "status",
+        "wait",
+        "cancel"
+      ],
+      "usage_tokens": [
+        "riido job <status|wait|cancel>"
+      ],
+      "source_checks": [
+        "main-command-job"
+      ]
+    },
+    {
       "name": "session",
       "root_help": "public",
       "owner": "cmd/riido, internal/standalonecli, internal/userauth",
-      "boundary": "A personal browser approval authorizes a single native session lease operation against the selected task and thread. Explicit release permits Riido to resume an external session. Heartbeat renews an active ten-minute lease.",
-      "subcommands": ["link", "heartbeat", "release"],
-      "usage_tokens": ["riido session <link|heartbeat|release>"],
-      "source_checks": ["main-command-session"]
+      "boundary": "A personal browser approval authorizes a single native session lease operation against the selected task and thread. Explicit release permits Riido to resume an external session. Heartbeat renews an active ten-minute lease. Push queues a plain-text summary for authorized delivery to the selected thread. --wait reads its terminal job state.",
+      "subcommands": [
+        "link",
+        "heartbeat",
+        "release",
+        "push"
+      ],
+      "usage_tokens": [
+        "riido session <link|heartbeat|release|push>"
+      ],
+      "source_checks": [
+        "main-command-session"
+      ]
     },
-
     {
       "name": "resource",
       "root_help": "public",
@@ -698,6 +739,16 @@
       "name": "main-command-comment",
       "file": "cmd/riido/comment_command.go",
       "contains": "func runComment("
+    },
+    {
+      "name": "main-command-job",
+      "file": "cmd/riido/job_command.go",
+      "contains": "func runJob("
+    },
+    {
+      "name": "main-command-run-record",
+      "file": "cmd/riido/run_record_command.go",
+      "contains": "func runRecordCommand("
     }
   ],
   "forbidden_source_tokens": [

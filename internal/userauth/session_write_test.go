@@ -40,7 +40,7 @@ func TestSessionWriteBindsHostsScopesAndTarget(t *testing.T) {
 	})
 	client := &Client{config: Config{Resource: origin, Scopes: []string{SessionWriteScope}}, http: &http.Client{Transport: transport}}
 	grant := Credential{AccessToken: "approved", TokenType: "Bearer", Scope: SessionWriteScope}
-	target := SessionWrite{"workspace", "task", "thread", "link", "req", ""}
+	target := SessionWrite{WorkspaceID: "workspace", TaskID: "task", ThreadID: "thread", Action: "link", Key: "req"}
 	result, err := client.SubmitSessionWrite(context.Background(), grant, target, "user")
 	if err != nil || result.LeaseID != lease || attempts != 2 {
 		t.Fatal("write", err, attempts)

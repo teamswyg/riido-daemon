@@ -13,6 +13,8 @@ func printContextUsage(w io.Writer) {
 	printWorkspaceUsage(w)
 	fmt.Fprintln(w, "  # Riido work context (agents and people; add --json for the envelope)")
 	fmt.Fprintln(w, "  "+commentUsage)
+	fmt.Fprintln(w, "  "+jobUsage)
+	fmt.Fprintln(w, "  "+runRecordUsage)
 	fmt.Fprintln(w, "  "+sessionUsage)
 	printWorkUsage(w)
 	printResourceUsage(w)

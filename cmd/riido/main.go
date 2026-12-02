@@ -70,6 +70,10 @@ func run(args []string) error {
 		return runConfig(defaultContextIO(), args[1:])
 	case mainCommandCompletion:
 		return runCompletion(defaultContextIO(), args[1:])
+	case mainCommandJob:
+		return runJob(defaultContextIO(), args[1:])
+	case mainCommandRun:
+		return runRecordCommand(defaultContextIO(), args[1:])
 	case mainCommandSession:
 		return runExternalSession(defaultContextIO(), args[1:])
 	case mainCommandComment:

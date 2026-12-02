@@ -41,13 +41,31 @@ func completionCatalog() []clicompletion.Command {
 			}
 		}
 	}
+	user(string(mainCommandJob)+" status", "")
+	user(string(mainCommandJob)+" wait", "")
+	user(string(mainCommandJob)+" cancel", "", "--dry-run")
 	user(string(mainCommandComment)+" add", "--work --team-id --workspace --body --idempotency-key --dry-run")
-	for _, action := range []string{"link", "heartbeat", "release"} {
+	for _, action := range []string{"link", "heartbeat", "release", "push"} {
 		values := "--work --team-id --workspace --thread-id --idempotency-key"
 		if action != "link" {
 			values += " --lease-id"
 		}
-		user(string(mainCommandSession)+" "+action, values, "--dry-run")
+		if action == "push" {
+			user(string(mainCommandSession)+" "+action, values+" --summary", "--dry-run", "--wait")
+		} else {
+			user(string(mainCommandSession)+" "+action, values, "--dry-run")
+		}
+	}
+	for _, action := range []string{"step start", "step done", "brief get", "brief put"} {
+		flags := "--work --workspace --team-id --thread-id"
+		if action == "brief get" {
+			user("run "+action, flags)
+			continue
+		}
+		if action == "brief put" {
+			flags += " --if-version --entries"
+		}
+		user("run "+action, flags+" --lease-id --idempotency-key", "--dry-run")
 	}
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")

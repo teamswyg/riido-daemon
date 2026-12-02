@@ -11,12 +11,13 @@ import (
 )
 
 type SessionWrite struct {
-	WorkspaceID string `json:"workspace_id"`
-	TaskID      string `json:"task_id"`
-	ThreadID    string `json:"thread_id"`
-	Action      string `json:"action"`
-	Key         string `json:"idempotency_key"`
-	LeaseID     string `json:"lease_id"`
+	ContentDigest string `json:"content_digest,omitempty"`
+	WorkspaceID   string `json:"workspace_id"`
+	TaskID        string `json:"task_id"`
+	ThreadID      string `json:"thread_id"`
+	Action        string `json:"action"`
+	Key           string `json:"idempotency_key"`
+	LeaseID       string `json:"lease_id"`
 }
 
 func ValidSessionWriteOperation(action, key, lease string) bool {
@@ -34,39 +35,19 @@ type SessionLease struct {
 
 func (c *Client) SubmitSessionWrite(ctx context.Context, grant Credential, t SessionWrite, actor string) (SessionLease, error) {
 	var result SessionLease
-	if c == nil || len(c.config.Scopes) != 1 || c.config.Scopes[0] != SessionWriteScope || grant.Scope != SessionWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" || !threadReadID(actor) || !threadReadID(t.WorkspaceID) || !threadReadID(t.TaskID) || !threadReadID(t.ThreadID) || !ValidSessionWriteOperation(t.Action, t.Key, t.LeaseID) {
+	if !ValidSessionWriteOperation(t.Action, t.Key, t.LeaseID) {
 		return result, failure("UNSAFE_REQUEST")
 	}
+	ticket, err := c.exchangeSessionTicket(ctx, grant, t, actor)
+	if err != nil {
+		return result, err
+	}
 	origin := taskControlPlaneOrigin(c.config.Resource)
-	if origin == "" {
-		return result, ErrThreadReadUnsupported
-	}
-	const mutation = `mutation CLISessionTicket($workspaceId:String!,$taskId:String!,$threadId:String!,$action:String!,$idempotencyKey:String!,$leaseId:String!,$expectedUserId:String!){
- createCLISessionWriteTicket(workspaceId:$workspaceId,taskId:$taskId,threadId:$threadId,action:$action,idempotencyKey:$idempotencyKey,leaseId:$leaseId,expectedUserId:$expectedUserId)}`
-	vars := map[string]string{"workspaceId": t.WorkspaceID, "taskId": t.TaskID, "threadId": t.ThreadID, "action": t.Action, "idempotencyKey": t.Key, "leaseId": t.LeaseID, "expectedUserId": actor}
-	body, err := json.Marshal(map[string]any{"query": mutation, "variables": vars})
+	body, err := json.Marshal(t)
 	if err != nil {
 		return result, err
 	}
-	raw, status, err := c.postSessionWrite(ctx, c.config.Resource+"/graphql", grant.AccessToken, body)
-	if err != nil {
-		return result, err
-	}
-	var exchange struct {
-		Data struct {
-			Ticket string `json:"createCLISessionWriteTicket"`
-		} `json:"data"`
-		Errors []json.RawMessage `json:"errors"`
-	}
-	const prefix = "riido_cli_session_v1_"
-	if status != 200 || json.Unmarshal(raw, &exchange) != nil || len(exchange.Errors) > 0 || !strings.HasPrefix(exchange.Data.Ticket, prefix) || !deviceLinkRandom(strings.TrimPrefix(exchange.Data.Ticket, prefix)) {
-		return result, failure("SESSION_NOT_AUTHORIZED")
-	}
-	body, err = json.Marshal(t)
-	if err != nil {
-		return result, err
-	}
-	raw, status, err = c.postSessionWrite(ctx, origin+"/v1/cli/session-leases", exchange.Data.Ticket, body)
+	raw, status, err := c.postSessionWrite(ctx, origin+"/v1/cli/session-leases", ticket, body)
 	if err != nil {
 		return result, err
 	}
@@ -92,7 +73,45 @@ func (c *Client) SubmitSessionWrite(ctx context.Context, grant Credential, t Ses
 	return result, nil
 }
 
+func (c *Client) exchangeSessionTicket(ctx context.Context, grant Credential, t SessionWrite, actor string) (string, error) {
+	if c == nil || len(c.config.Scopes) != 1 || c.config.Scopes[0] != SessionWriteScope || grant.Scope != SessionWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" || !threadReadID(actor) || !threadReadID(t.WorkspaceID) || !threadReadID(t.TaskID) || !threadReadID(t.ThreadID) {
+		return "", failure("UNSAFE_REQUEST")
+	}
+	if taskControlPlaneOrigin(c.config.Resource) == "" {
+		return "", ErrThreadReadUnsupported
+	}
+	const mutation = `mutation CLISessionTicket($workspaceId:String!,$taskId:String!,$threadId:String!,$action:String!,$idempotencyKey:String!,$leaseId:String!,$expectedUserId:String!,$contentDigest:String){
+ createCLISessionWriteTicket(workspaceId:$workspaceId,taskId:$taskId,threadId:$threadId,action:$action,idempotencyKey:$idempotencyKey,leaseId:$leaseId,expectedUserId:$expectedUserId,contentDigest:$contentDigest)}`
+	vars := map[string]string{"workspaceId": t.WorkspaceID, "taskId": t.TaskID, "threadId": t.ThreadID, "action": t.Action, "idempotencyKey": t.Key, "leaseId": t.LeaseID, "expectedUserId": actor}
+	if t.ContentDigest != "" {
+		vars["contentDigest"] = t.ContentDigest
+	}
+	body, err := json.Marshal(map[string]any{"query": mutation, "variables": vars})
+	if err != nil {
+		return "", err
+	}
+	raw, status, err := c.postSessionWrite(ctx, c.config.Resource+"/graphql", grant.AccessToken, body)
+	if err != nil {
+		return "", err
+	}
+	var exchange struct {
+		Data struct {
+			Ticket string `json:"createCLISessionWriteTicket"`
+		} `json:"data"`
+		Errors []json.RawMessage `json:"errors"`
+	}
+	const prefix = "riido_cli_session_v1_"
+	if status != 200 || json.Unmarshal(raw, &exchange) != nil || len(exchange.Errors) > 0 || !strings.HasPrefix(exchange.Data.Ticket, prefix) || !deviceLinkRandom(strings.TrimPrefix(exchange.Data.Ticket, prefix)) {
+		return "", failure("SESSION_NOT_AUTHORIZED")
+	}
+	return exchange.Data.Ticket, nil
+}
+
 func (c *Client) postSessionWrite(ctx context.Context, endpoint, token string, body []byte) ([]byte, int, error) {
+	return c.postSessionWriteLimited(ctx, endpoint, token, body, 16<<10)
+}
+
+func (c *Client) postSessionWriteLimited(ctx context.Context, endpoint, token string, body []byte, limit int64) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, 0, failure("UNSAFE_REQUEST")
@@ -107,8 +126,8 @@ func (c *Client) postSessionWrite(ctx context.Context, endpoint, token string, b
 		return nil, 0, failure("HTTP_ERROR")
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, (16<<10)+1))
-	if err != nil || len(raw) > 16<<10 {
+	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil || int64(len(raw)) > limit {
 		return nil, 0, failure("INVALID_RESPONSE")
 	}
 	return raw, res.StatusCode, nil
