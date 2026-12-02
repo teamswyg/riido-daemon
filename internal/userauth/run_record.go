@@ -144,7 +144,10 @@ func (c *Client) WriteRunRecord(ctx context.Context, g Credential, t SessionWrit
 		}
 		return RunView{}, failure("SESSION_CONFLICT")
 	}
-	if status == http.StatusForbidden || status == http.StatusUnauthorized || status == http.StatusNotFound {
+	if status == http.StatusNotFound {
+		return RunView{}, failure("SESSION_TARGET_NOT_FOUND")
+	}
+	if status == http.StatusForbidden || status == http.StatusUnauthorized {
 		return RunView{}, failure("SESSION_NOT_AUTHORIZED")
 	}
 	if status != http.StatusOK {
