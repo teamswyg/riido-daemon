@@ -4,15 +4,15 @@
 
 [Back to README](../../README.md)
 
-Install the production CLI from the same safe CDN channel as Riido Desktop (macOS/Linux package):
+Install the standalone macOS CLI from the production safe CDN. On Linux, use the same command once a Linux archive for your architecture is published to that channel.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_CHANNEL=latest sh
 ```
 
-Personal login on Linux requires a package with linux-custody, a systemd desktop with TPM 2.0, and administrator approval to install the system service and polkit policy. On Windows, select the official signed ZIP for the machine architecture and follow its windows-custody registration instructions. An administrator verifies the published certificate fingerprint and binary digests for each installed version. Then run the registered riido.exe as the intended user.
+For personal login on Linux, choose a release containing linux-custody. The installer sets up the root-owned CLI, systemd service and polkit policy with administrator approval. Use a desktop session with Linux 6.5 or later, TPM 2.0, a polkit agent, a desktop portal and the system packages listed in the archive’s linux-custody/README.md. To update, rerun the installation command above, then check riido --version.
 
-For a script-managed production CLI, check the update first, then apply it:
+For a script-installed macOS CLI on Apple Silicon or Intel, check and apply the production update from your terminal:
 
 ```bash
 riido update --check --channel latest
@@ -20,9 +20,11 @@ riido update --channel latest
 riido --version
 ```
 
+On Windows x64 or ARM64, personal login becomes available when an official ZIP for your architecture includes the organization-signed riido.exe and riido-cli-auth-helper.exe, the signed WINDOWS_RELEASE.psd1 and the windows-custody registration script. For each installation or update, an administrator verifies the publisher fingerprint and signed release digests, then follows windows-custody/README.md in 64-bit PowerShell 7.1 or later. As the intended user, run the returned riido.exe path with auth login --browser.
+
 The installer maps channel latest to the production safe CDN. GitHub’s Latest badge is independent. Desktop-managed packages follow the Desktop updater.
 
-To install a specific GitHub release, pass the version to the installer process. Set RIIDO_VERSION to a published release tag.
+To install a specific macOS or Linux package, set RIIDO_VERSION to a published GitHub release tag with an asset for your platform, then pass it to the installer. For Linux personal login, the selected release must include linux-custody.
 
 ```bash
 RIIDO_VERSION=v0.1.39
