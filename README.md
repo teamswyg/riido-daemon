@@ -8,6 +8,7 @@ This repository is the public/store-reviewable boundary for local helper, provid
 
 ## Read Next
 
+- [Riido CLI 사용 가이드](docs/cli/quickstart-ko.md)
 - [Repository boundary](docs/readme/repository-boundary.md)
 - [Document map](docs/readme/document-map.md)
 - [Module map](docs/readme/module-map.md)
