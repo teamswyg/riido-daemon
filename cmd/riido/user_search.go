@@ -21,7 +21,7 @@ func (c contextIO) runUserSearch(raw []string) error {
 		return nil
 	}
 	if c.environment().Mode == contextcli.ModeAgent {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "work search는 사용자 모드에서만 지원합니다", "사용자 터미널에서 워크스페이스를 지정하세요"))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "work search는 사용자 모드에서만 지원합니다", "배정된 작업은 riido context get으로 읽으세요. 워크스페이스 전체 검색은 사용자 터미널에서 실행하세요"))
 	}
 	if args.HasValue("--page") || args.HasValue("--budget") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "작업 검색은 page/budget을 지원하지 않습니다", "nextCursor를 --cursor로 이어 읽으세요"))

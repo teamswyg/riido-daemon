@@ -42,7 +42,7 @@ func (c contextIO) runContextRead(call contextReadCall, raw []string) error {
 	}
 	if contextcli.ReadCommandUnavailable(call.command) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeControlPlaneUnsupported,
-			call.command+" 명령은 아직 지원하지 않습니다", "riido context get 또는 riido work get을 사용하세요"))
+			call.command+" 명령은 에이전트 실행에서 지원하지 않습니다", "배정된 자료는 riido context get으로 읽으세요. 워크스페이스 전체 검색은 사용자 터미널에서 실행하세요"))
 	}
 	env := c.environment()
 	if cliErr := checkRunScope(env, args); cliErr != nil {
