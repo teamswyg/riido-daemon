@@ -74,6 +74,7 @@ struct InstallationScope: Decodable {
 }
 
 struct InstallationProof: Decodable {
+    var authorizationScope: String? = nil
     let resource: String
     let clientID: String
     let intent: String
@@ -86,6 +87,7 @@ struct InstallationProof: Decodable {
     let expiresAt: Int64
     enum CodingKeys: String, CodingKey {
         case resource, code, state
+        case authorizationScope = "scope"
         case clientID = "client_id", intent = "installation_intent", challengeHash = "challenge_hash"
         case keyFingerprint = "key_fingerprint", redirectURI = "redirect_uri", codeChallenge = "code_challenge"
         case expiresAt = "expires_at"
@@ -98,7 +100,7 @@ struct InstallationProof: Decodable {
         _ = try installationDecodeURL(codeChallenge, count: 32)
         _ = try installationDecodeDigest(challengeHash)
         _ = try installationDecodeDigest(keyFingerprint)
-        guard !code.isEmpty, code.utf8.count <= 256, redirectURI.utf8.count <= 2048,
+        guard authorizationScope == nil || ["comment:write","session:write"].contains(authorizationScope ?? ""), !code.isEmpty, code.utf8.count <= 256, redirectURI.utf8.count <= 2048,
               let redirect = URLComponents(string: redirectURI),
               redirect.scheme == "http", ["127.0.0.1", "[::1]"].contains(redirect.host ?? ""),
               let port = redirect.port, (1...65535).contains(port),
@@ -116,14 +118,14 @@ struct InstallationProof: Decodable {
             Data(resource.utf8), Data(clientID.utf8), Data(intent.utf8),
             try installationDecodeDigest(challengeHash), try installationDecodeDigest(keyFingerprint),
             installationDigest(Data(code.utf8)), Data(redirectURI.utf8), Data(codeChallenge.utf8),
-            Data("S256".utf8), installationDigest(Data(state.utf8)), Data("read".utf8), Data(String(expiresAt).utf8)
+            Data("S256".utf8), installationDigest(Data(state.utf8)), Data((authorizationScope ?? "read").utf8), Data(String(expiresAt).utf8)
         ])
     }
     static func decode(_ bytes: Data, now: Date) throws -> Self {
         let object = try flatJSONObject(bytes, maximum: 8192)
         let keys: Set<String> = ["resource", "client_id", "installation_intent", "challenge_hash", "key_fingerprint",
                                  "code", "redirect_uri", "code_challenge", "state", "expires_at"]
-        guard Set(object.keys) == keys, let proof = try? JSONDecoder().decode(Self.self, from: bytes) else { throw HelperFailure.invalid }
+        guard Set(object.keys) == keys || (Set(object.keys) == keys.union(["scope"]) && ["comment:write","session:write"].contains(object["scope"] as? String ?? "")), let proof = try? JSONDecoder().decode(Self.self, from: bytes) else { throw HelperFailure.invalid }
         try proof.validate(now: now)
         return proof
     }

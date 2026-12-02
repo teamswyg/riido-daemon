@@ -12,6 +12,10 @@ func printContextUsage(w io.Writer) {
 	printConfigUsage(w)
 	printWorkspaceUsage(w)
 	fmt.Fprintln(w, "  # Riido work context (agents and people; add --json for the envelope)")
+	fmt.Fprintln(w, "  "+commentUsage)
+	fmt.Fprintln(w, "  "+jobUsage)
+	fmt.Fprintln(w, "  "+runRecordUsage)
+	fmt.Fprintln(w, "  "+sessionUsage)
 	printWorkUsage(w)
 	printResourceUsage(w)
 	printRepoUsage(w)
@@ -43,7 +47,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "    riido work activity <ID> --team-id <TEAM-ID> [--page N] [--limit N] [--json]   (live activity; defaults 1/20, limit <= 100; agent mode omits --team-id and uses the active run)")
 	fmt.Fprintln(w, "    User component keys: replace <ID> with <RIID-1234>; use --workspace <WORKSPACE-ID> and/or --team-id <TEAM-ID> (configured defaults supported). Both scopes intersect; ID calls still require --team-id.")
 	fmt.Fprintln(w, "    Backlog, intake, meeting, team and comment references require IDs.")
-	fmt.Fprintln(w, "    riido work search --query TEXT   (agent mode unsupported, exit 8)")
+	fmt.Fprintln(w, "    riido work search --query TEXT   (user workspace search; agents: riido context get for assigned material, exit 8 on search)")
 }
 
 func printContextGroupUsage(w io.Writer) {

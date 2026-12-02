@@ -38,6 +38,7 @@ type Service struct {
 	store       Store
 	origin      string
 	authOrigin  string
+	httpClient  *http.Client
 	openBrowser func(context.Context, string) error
 	openDesktop func(context.Context, userauth.DesktopAuthorizationRequest) error
 }
@@ -58,7 +59,7 @@ func New(config Config) (*Service, error) {
 		return nil, userauth.ErrStoreLocked
 	}
 	manager := userauth.NewManager(client, config.Store)
-	return &Service{client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, openDesktop: config.OpenDesktop}, nil
+	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, openDesktop: config.OpenDesktop}, nil
 }
 
 func (s *Service) Whoami(ctx context.Context) (userapi.Identity, error) { return s.reader.Whoami(ctx) }

@@ -67,6 +67,9 @@ func userAuthError(err error) *contextcli.CLIError {
 		if authErr.Code == "AUTH_ORIGIN_MISMATCH" {
 			return contextcli.Fail(contextcli.CodeAuthRequired, "서버에서 Desktop 로그인 기원을 확인하지 못했습니다", "서버·앱 버전을 확인하거나 riido auth login --browser 를 실행하세요")
 		}
+		if authErr.Code == "SESSION_TARGET_NOT_FOUND" {
+			return contextcli.Fail(contextcli.CodeNotFound, "현재 계정에서 이 작업에 사용할 스레드를 찾을 수 없습니다", "작업과 스레드 ID를 확인하고, 접근 가능한 에이전트에 본인이 요청한 완료된 실행을 선택하세요")
+		}
 		if authErr.Code == "STORAGE_ERROR" {
 			return userAuthError(securecredential.ErrUnavailable)
 		}

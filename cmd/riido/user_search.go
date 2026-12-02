@@ -21,7 +21,7 @@ func (c contextIO) runUserSearch(raw []string) error {
 		return nil
 	}
 	if c.environment().Mode == contextcli.ModeAgent {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "work search는 사용자 모드에서만 지원합니다", "사용자 터미널에서 워크스페이스를 지정하세요"))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "work search는 사용자 모드에서만 지원합니다", "배정된 작업은 riido context get으로 읽으세요. 워크스페이스 전체 검색은 사용자 터미널에서 실행하세요"))
 	}
 	if args.HasValue("--page") || args.HasValue("--budget") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "작업 검색은 page/budget을 지원하지 않습니다", "nextCursor를 --cursor로 이어 읽으세요"))
@@ -56,10 +56,14 @@ func (c contextIO) runUserSearch(raw []string) error {
 	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "워크스페이스 %q 검색 %q\n", result.WorkspaceID, result.Query)
 		for _, item := range result.Items {
+			fmt.Fprintf(w, "  %q ", item.Kind)
+			if item.Key != nil {
+				fmt.Fprintf(w, "%q · ", *item.Key)
+			}
 			if item.TeamID == nil {
-				fmt.Fprintf(w, "  %q %q (id=%q, workspace=%q, matched=%q)\n", item.Kind, *item.Title, item.ID, result.WorkspaceID, item.MatchedFields)
+				fmt.Fprintf(w, "%q (id=%q, workspace=%q, matched=%q)\n", *item.Title, item.ID, result.WorkspaceID, item.MatchedFields)
 			} else {
-				fmt.Fprintf(w, "  %q %q (id=%q, team=%q, matched=%q)\n", item.Kind, *item.Title, item.ID, *item.TeamID, item.MatchedFields)
+				fmt.Fprintf(w, "%q (id=%q, team=%q, matched=%q)\n", *item.Title, item.ID, *item.TeamID, item.MatchedFields)
 			}
 		}
 		if result.Complete && len(result.Items) == 0 {

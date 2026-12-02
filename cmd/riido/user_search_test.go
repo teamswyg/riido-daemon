@@ -67,6 +67,9 @@ func TestUserWorkSearchActualHTTPPages(t *testing.T) {
 	if err := runWork(h.io, []string{"search", "--workspace", "workspace-one", "--query", "hello", "--limit", "1"}); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(h.stdout.String(), "RD-1") {
+		t.Fatalf("missing work key in search output: %s", h.stdout.String())
+	}
 	if strings.ContainsRune(h.stdout.String(), '\x1b') || strings.Contains(h.stdout.String(), "\nfake") {
 		t.Fatal("unsafe text")
 	}
@@ -129,5 +132,13 @@ func TestUserWorkSearchContinuationDoesNotComposeShellFromQuery(t *testing.T) {
 	_, hint, ok := strings.Cut(h.stdout.String(), "다음 페이지:")
 	if !ok || strings.Contains(hint, "riido work search") || strings.Contains(hint, "$(") || strings.Contains(hint, "`echo") || !strings.Contains(hint, "cGFnZS10d28") {
 		t.Fatal("continuation must not compose an executable command from query", hint)
+	}
+}
+
+func TestAgentSearchGivesModeSpecificNextAction(t *testing.T) {
+	h := newContextHarness(t, agentVars())
+	err := runWork(h.io, []string{"search", "--query", "task", "--json"})
+	if err == nil || len(h.daemon.requests) != 0 || !strings.Contains(h.stdout.String(), "워크스페이스 전체 검색은 사용자 터미널") {
+		t.Fatalf("expected agent guidance before IPC: %s", h.stdout.String())
 	}
 }
