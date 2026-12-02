@@ -9,7 +9,14 @@ import (
 	"strings"
 )
 
-const CommentWriteScope = "comment:write"
+const (
+	CommentWriteScope = "comment:write"
+	SessionWriteScope = "session:write"
+)
+
+func IsWriteScope(value string) bool {
+	return value == CommentWriteScope || value == SessionWriteScope
+}
 
 type CommentWrite struct {
 	ComponentID    string `json:"componentId"`
@@ -43,30 +50,40 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 	req.Header.Set("Content-Type", "application/json")
 	res, err := c.http.Do(req)
 	if err != nil {
-		return "", failure("HTTP_ERROR")
+		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<10+1))
 	if err != nil || len(raw) > 16<<10 {
-		return "", failure("INVALID_RESPONSE")
+		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
-	if res.StatusCode != 200 {
+	if res.StatusCode != http.StatusOK {
 		return "", oauthError(res.StatusCode, raw)
 	}
 	var out struct {
 		Data struct {
 			ID string `json:"addComponentCommentOnce"`
 		} `json:"data"`
-		Errors []json.RawMessage `json:"errors"`
+		Errors []struct {
+			Extensions struct {
+				Code string `json:"code"`
+			} `json:"extensions"`
+		} `json:"errors"`
 	}
 	if json.Unmarshal(raw, &out) != nil {
-		return "", failure("INVALID_RESPONSE")
+		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	if len(out.Errors) > 0 {
+		switch out.Errors[0].Extensions.Code {
+		case "authentication_required", "permission_denied", "not_found":
+			return "", failure("COMMENT_DENIED")
+		case "invalid_request", "conflict", "already_exists":
+			return "", failure("COMMENT_INVALID")
+		}
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	if len(out.Data.ID) < 8 || len(out.Data.ID) > 64 || strings.Trim(out.Data.ID, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
-		return "", failure("INVALID_RESPONSE")
+		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	return out.Data.ID, nil
 }

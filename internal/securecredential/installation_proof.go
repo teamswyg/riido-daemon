@@ -128,7 +128,7 @@ func (p InstallationProof) message(k InstallationPublicKey, now time.Time) ([]by
 	scope := p.Scope
 	if scope == "" {
 		scope = "read"
-	} else if scope != "comment:write" {
+	} else if scope != "comment:write" && scope != "session:write" {
 		return nil, ErrUnavailable
 	}
 	codeHash, stateHash := sha256.Sum256([]byte(p.Code)), sha256.Sum256([]byte(p.State))

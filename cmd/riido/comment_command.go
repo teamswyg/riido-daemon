@@ -60,8 +60,15 @@ func runComment(c contextIO, raw []string) error {
 	result, writeErr := service.AddComment(ctx, target, team, args.Workspace, body, key, dryRun)
 	if writeErr != nil {
 		var remote *userauth.Error
-		if errors.As(writeErr, &remote) && remote.Code == "COMMENT_NOT_CONFIRMED" {
-			return fail(contextcli.Fail(contextcli.CodePermissionDenied, "댓글 작성을 확인할 수 없습니다", "계정과 권한을 확인한 후 동일한 --idempotency-key로 재시도하세요"))
+		if errors.As(writeErr, &remote) {
+			switch remote.Code {
+			case "COMMENT_DENIED":
+				return fail(contextcli.Fail(contextcli.CodePermissionDenied, "현재 계정으로 이 작업에 댓글을 작성할 권한이 없습니다", "로그인 계정과 작업 멤버십을 확인하세요"))
+			case "COMMENT_INVALID":
+				return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 입력이나 중복 방지 키를 확인하세요", "재시도할 때는 첫 요청의 본문과 키를 사용하세요"))
+			case "COMMENT_NOT_CONFIRMED":
+				return fail(contextcli.Fail(contextcli.CodeUnavailable, "댓글 작성 결과를 확인할 수 없습니다", "동일한 --idempotency-key와 본문으로 재시도하세요"))
+			}
 		}
 		return fail(userAuthError(writeErr))
 	}

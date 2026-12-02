@@ -59,37 +59,11 @@ func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, k
 	if dryRun {
 		return result, nil
 	}
-	if s.openBrowser == nil {
-		return CommentResult{}, ErrBrowserUnavailable
-	}
-	installKey, err := s.store.EnsureInstallationKey(ctx, s.origin)
-	if err != nil {
-		return CommentResult{}, err
-	}
-	writer, err := userauth.NewClient(userauth.Config{ClientID: "riido-cli", Resource: s.origin, Scopes: []string{userauth.CommentWriteScope}, HTTPClient: s.httpClient, Endpoints: userauth.Endpoints{AuthorizeURL: s.origin + "/oauth/authorize", TokenURL: s.origin + "/oauth/token", RevokeURL: s.origin + "/oauth/revoke"}})
-	if err != nil {
-		return CommentResult{}, err
-	}
-	flow, err := writer.BeginInstallationAuthorization(ctx, installKey, func(ctx context.Context, proof userauth.InstallationProof) (string, error) {
-		return s.store.SignInstallationProof(ctx, installKey, proof)
+	err = s.withWriteApproval(ctx, userauth.CommentWriteScope, func(writer *userauth.Client, grant userauth.Credential) error {
+		var err error
+		result.CommentID, err = writer.SubmitComment(ctx, grant, userauth.CommentWrite{ComponentID: work, TeamID: team, ExpectedUserID: result.AccountID, Body: body, Key: key})
+		return err
 	})
-	if err != nil {
-		return CommentResult{}, err
-	}
-	defer flow.Close()
-	if err := s.openBrowser(ctx, flow.URL); err != nil {
-		return CommentResult{}, ErrBrowserUnavailable
-	}
-	grant, err := flow.Wait(ctx)
-	if err != nil {
-		return CommentResult{}, err
-	}
-	defer func() {
-		cleanup, cancel := cleanupContext(ctx)
-		defer cancel()
-		_ = writer.Revoke(cleanup, grant.AccessToken)
-	}()
-	result.CommentID, err = writer.SubmitComment(ctx, grant, userauth.CommentWrite{ComponentID: work, TeamID: team, ExpectedUserID: result.AccountID, Body: body, Key: key})
 	if err != nil {
 		return CommentResult{}, err
 	}

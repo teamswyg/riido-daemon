@@ -33,13 +33,13 @@ func TestTransientCommentBrowserApprovalAndFixedMutation(t *testing.T) {
 				Query     string
 				Variables CommentWrite
 			}
-			if r.Method != "POST" || r.Header.Get("Authorization") != "Bearer fixture-comment" || json.NewDecoder(r.Body).Decode(&input) != nil || input.Variables != write || !strings.Contains(input.Query, "addComponentCommentOnce(") {
+			if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer fixture-comment" || json.NewDecoder(r.Body).Decode(&input) != nil || input.Variables != write || !strings.Contains(input.Query, "addComponentCommentOnce(") {
 				t.Error("fixed mutation failed")
 			}
 			fmt.Fprint(w, response)
 		default:
 			t.Error("unexpected path")
-			w.WriteHeader(404)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer server.Close()
