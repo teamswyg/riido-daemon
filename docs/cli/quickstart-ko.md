@@ -69,6 +69,27 @@ riido repo list --work "$WORK_ID" --team-id "$TEAM_ID"
 
 에이전트가 참여한 작업의 댓글에서 에이전트를 멘션해 “이 작업 본문에 연결된 작업과 연관 미팅을 읽고 결정 사항을 정리해 줘”라고 요청하세요. 팀원의 터미널 로그인이 필요하지 않습니다. 에이전트는 실행에서 허용한 자료를 한 단계까지 조회합니다. 명시적으로 언급된 작업과 직접 연결된 작업·미팅 각 5개, 하위 작업 10개, 상위 작업·목표·프로젝트 각 1개가 우선 범위입니다. 답글의 ‘조회한 자료’를 펼쳐 실제 출처를 확인하세요.
 
+## 6. 터미널에서 댓글 쓰기와 세션 요약 보내기
+
+댓글·세션 쓰기를 지원하는 CLI와 서버에서 사용할 수 있습니다. 먼저 --dry-run으로 계정과 대상 작업을 확인하세요. 실제 쓰기를 실행하면 브라우저에서 이번 쓰기를 별도로 승인합니다. 응답이 중간에 끊기면 같은 본문과 같은 --idempotency-key로 다시 실행하세요. 새 댓글에는 새 키를 쓰세요.
+
+```sh
+riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니다.' --idempotency-key review-1 --dry-run
+riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니다.' --idempotency-key review-1
+```
+
+세션 요약을 보내려면 대상 작업의 스레드를 선택하고 세션을 연결하세요. thread list 결과의 스레드 ID와 session link 결과의 lease ID를 아래 명령에 넣으세요.
+
+```sh
+riido thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+THREAD_ID='대상 스레드 ID'
+riido session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --thread-id "$THREAD_ID" --idempotency-key link-1
+LEASE_ID='연결 결과의 lease ID'
+riido session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1
+```
+
+push가 돌려준 작업 ID로 riido job status <JOB-ID> 또는 riido job wait <JOB-ID>를 실행하세요. 대기 중에는 riido job cancel <JOB-ID>로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido run --help에서 확인하세요.
+
 ## 문제가 생기면
 
 - 명령을 찾을 수 없으면 `"$HOME/.riido/bin/riido" --version`을 확인하고 설치 시 안내한 PATH 설정을 적용하세요.
