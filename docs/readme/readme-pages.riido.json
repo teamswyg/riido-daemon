@@ -8,6 +8,7 @@
   "fragments": [
     "root-readme.riido.json",
     "agents.riido.json",
+    "cli-quickstart-ko.riido.json",
     "notice.riido.json",
     "module-map.riido.json",
     "provider-cli.riido.json",
