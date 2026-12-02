@@ -21,6 +21,7 @@ func TestSessionPushReturnsBoundJobAndSignsSummaryDigest(t *testing.T) {
 	id := "job_" + strings.Repeat("b", 64)
 	now := time.Now()
 	recipients := 0
+	const readGrant = "original-read-grant"
 	transport := sessionRoundTrip(func(r *http.Request) (*http.Response, error) {
 		recipients++
 		raw, err := io.ReadAll(r.Body)
@@ -30,12 +31,19 @@ func TestSessionPushReturnsBoundJobAndSignsSummaryDigest(t *testing.T) {
 		var response string
 		switch r.URL.String() {
 		case mono + "/graphql":
+			var gql struct {
+				Query     string
+				Variables map[string]string
+			}
+			if json.Unmarshal(raw, &gql) != nil || gql.Variables["readSessionId"] != readGrant || !strings.Contains(gql.Query, "$readSessionId:String") {
+				t.Error("ticket must reference the login used to resolve the thread")
+			}
 			if r.Header.Get("Authorization") != "Bearer scoped" || !strings.Contains(string(raw), expected) || strings.Contains(string(raw), "summary") {
 				t.Error("unexpected authorization request")
 			}
 			response = `{"data":{"createCLISessionWriteTicket":"` + ticket + `"}}`
 		case "https://ai-api.riido.io/v1/cli/session-push":
-			if r.Header.Get("Authorization") != "Bearer "+ticket || !strings.Contains(string(raw), expected) || !strings.Contains(string(raw), `"summary":"summary"`) {
+			if strings.Contains(string(raw), readGrant) || strings.Contains(string(raw), "readSessionId") || r.Header.Get("Authorization") != "Bearer "+ticket || !strings.Contains(string(raw), expected) || !strings.Contains(string(raw), `"summary":"summary"`) {
 				t.Error("unexpected queue request")
 			}
 			result := JobStatus{ID: id, WorkspaceID: "ws", WorkID: "task", ThreadID: "thread", State: "queued", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
@@ -52,11 +60,14 @@ func TestSessionPushReturnsBoundJobAndSignsSummaryDigest(t *testing.T) {
 	c := &Client{config: Config{Resource: mono, Scopes: []string{SessionWriteScope}}, http: &http.Client{Transport: transport}}
 	target := SessionWrite{WorkspaceID: "ws", TaskID: "task", ThreadID: "thread", Action: "push", Key: "request", LeaseID: lease}
 	grant := Credential{TokenType: "Bearer", Scope: SessionWriteScope, AccessToken: "scoped"}
-	job, err := c.SubmitSessionPush(context.Background(), grant, target, "actor", "summary")
+	job, err := c.SubmitSessionPush(context.Background(), grant, target, "actor", readGrant, "summary")
 	if err != nil || job.ID != id || job.State != "queued" || recipients != 2 {
 		t.Fatalf("push %s err %v calls %d", job.ID, err, recipients)
 	}
-	if _, err = c.SubmitSessionPush(context.Background(), grant, target, "actor", " "); err == nil || recipients != 2 {
+	if _, err = c.SubmitSessionPush(context.Background(), grant, target, "actor", readGrant, " "); err == nil || recipients != 2 {
 		t.Fatal("accepted an empty summary")
+	}
+	if _, err = c.SubmitSessionPush(context.Background(), grant, target, "actor", "", "summary"); err == nil || recipients != 2 {
+		t.Fatal("accepted push without the original read grant")
 	}
 }

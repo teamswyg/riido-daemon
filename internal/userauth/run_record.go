@@ -112,7 +112,7 @@ func (c *Client) WriteRunRecord(ctx context.Context, g Credential, t SessionWrit
 	}
 	hash := sha256.Sum256(content)
 	t.ContentDigest = hex.EncodeToString(hash[:])
-	ticket, err := c.exchangeSessionTicket(ctx, g, t, actor)
+	ticket, err := c.exchangeSessionTicket(ctx, g, t, actor, "")
 	if err != nil {
 		return RunView{}, err
 	}

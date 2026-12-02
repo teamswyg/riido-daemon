@@ -55,7 +55,7 @@ func (c *Client) CancelJob(ctx context.Context, g Credential, job JobStatus, act
 		return JobStatus{}, failure("UNSAFE_REQUEST")
 	}
 	target := SessionWrite{WorkspaceID: job.WorkspaceID, TaskID: job.WorkID, ThreadID: job.ThreadID, Action: "job-cancel", Key: job.ID}
-	ticket, err := c.exchangeSessionTicket(ctx, g, target, actor)
+	ticket, err := c.exchangeSessionTicket(ctx, g, target, actor, "")
 	if err != nil {
 		return JobStatus{}, err
 	}

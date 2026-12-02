@@ -14,14 +14,14 @@ func ValidSessionSummary(value string) bool {
 	return utf8.ValidString(value) && strings.TrimSpace(value) != "" && len(value) <= 16<<10
 }
 
-func (c *Client) SubmitSessionPush(ctx context.Context, grant Credential, target SessionWrite, actor, summary string) (JobStatus, error) {
+func (c *Client) SubmitSessionPush(ctx context.Context, grant Credential, target SessionWrite, actor, readGrantID, summary string) (JobStatus, error) {
 	var empty JobStatus
 	if target.Action != "push" || !ValidSessionWriteOperation("heartbeat", target.Key, target.LeaseID) || !ValidSessionSummary(summary) {
 		return empty, failure("UNSAFE_REQUEST")
 	}
 	digest := sha256.Sum256([]byte(summary))
 	target.ContentDigest = hex.EncodeToString(digest[:])
-	ticket, err := c.exchangeSessionTicket(ctx, grant, target, actor)
+	ticket, err := c.exchangeSessionTicket(ctx, grant, target, actor, readGrantID)
 	if err != nil {
 		return empty, err
 	}

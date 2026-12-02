@@ -38,7 +38,7 @@ func (c *Client) SubmitSessionWrite(ctx context.Context, grant Credential, t Ses
 	if !ValidSessionWriteOperation(t.Action, t.Key, t.LeaseID) {
 		return result, failure("UNSAFE_REQUEST")
 	}
-	ticket, err := c.exchangeSessionTicket(ctx, grant, t, actor)
+	ticket, err := c.exchangeSessionTicket(ctx, grant, t, actor, "")
 	if err != nil {
 		return result, err
 	}
@@ -73,16 +73,22 @@ func (c *Client) SubmitSessionWrite(ctx context.Context, grant Credential, t Ses
 	return result, nil
 }
 
-func (c *Client) exchangeSessionTicket(ctx context.Context, grant Credential, t SessionWrite, actor string) (string, error) {
+func (c *Client) exchangeSessionTicket(ctx context.Context, grant Credential, t SessionWrite, actor, readGrantID string) (string, error) {
 	if c == nil || len(c.config.Scopes) != 1 || c.config.Scopes[0] != SessionWriteScope || grant.Scope != SessionWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" || !threadReadID(actor) || !threadReadID(t.WorkspaceID) || !threadReadID(t.TaskID) || !threadReadID(t.ThreadID) {
 		return "", failure("UNSAFE_REQUEST")
 	}
 	if taskControlPlaneOrigin(c.config.Resource) == "" {
 		return "", ErrThreadReadUnsupported
 	}
-	const mutation = `mutation CLISessionTicket($workspaceId:String!,$taskId:String!,$threadId:String!,$action:String!,$idempotencyKey:String!,$leaseId:String!,$expectedUserId:String!,$contentDigest:String){
- createCLISessionWriteTicket(workspaceId:$workspaceId,taskId:$taskId,threadId:$threadId,action:$action,idempotencyKey:$idempotencyKey,leaseId:$leaseId,expectedUserId:$expectedUserId,contentDigest:$contentDigest)}`
+	if t.Action == "push" && !threadReadID(readGrantID) || t.Action != "push" && readGrantID != "" {
+		return "", failure("UNSAFE_REQUEST")
+	}
+	const mutation = `mutation CLISessionTicket($workspaceId:String!,$taskId:String!,$threadId:String!,$action:String!,$idempotencyKey:String!,$leaseId:String!,$expectedUserId:String!,$contentDigest:String,$readSessionId:String){
+ createCLISessionWriteTicket(workspaceId:$workspaceId,taskId:$taskId,threadId:$threadId,action:$action,idempotencyKey:$idempotencyKey,leaseId:$leaseId,expectedUserId:$expectedUserId,contentDigest:$contentDigest,readSessionId:$readSessionId)}`
 	vars := map[string]string{"workspaceId": t.WorkspaceID, "taskId": t.TaskID, "threadId": t.ThreadID, "action": t.Action, "idempotencyKey": t.Key, "leaseId": t.LeaseID, "expectedUserId": actor}
+	if readGrantID != "" {
+		vars["readSessionId"] = readGrantID
+	}
 	if t.ContentDigest != "" {
 		vars["contentDigest"] = t.ContentDigest
 	}

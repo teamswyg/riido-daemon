@@ -27,6 +27,7 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 	if (action == "push") != userauth.ValidSessionSummary(summary) || (action != "push" && (summary != "" || wait)) || !userauth.ValidSessionWriteOperation(validationAction, key, lease) || thread != "" && !userapi.ValidThreadReadID(thread) {
 		return SessionWriteResult{}, userapi.ErrInvalidRequest
 	}
+	var readGrantID string
 	result, err := readCPWorkReference(ctx, s, workspace, work, []string{team}, userauth.ErrThreadReadUnsupported, func(ctx context.Context, client userauth.SessionReadClient, w, task string) (SessionWriteResult, error) {
 		person, err := (userapi.Reader{Endpoint: s.reader.Endpoint, Client: client}).Whoami(ctx)
 		if err != nil {
@@ -44,6 +45,12 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 		}
 		for _, v := range threads.Threads {
 			if v.ThreadID == thread && v.TaskID == task {
+				if action == "push" && !dry {
+					readGrantID, err = client.ReadGrantID()
+					if err != nil {
+						return SessionWriteResult{}, err
+					}
+				}
 				return SessionWriteResult{WorkspaceID: w, WorkID: task, ThreadID: thread, AccountID: person.ID, Action: action, Key: key, DryRun: dry}, nil
 			}
 		}
@@ -55,7 +62,7 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 	err = s.withWriteApproval(ctx, userauth.SessionWriteScope, func(c *userauth.Client, g userauth.Credential) error {
 		target := userauth.SessionWrite{WorkspaceID: result.WorkspaceID, TaskID: result.WorkID, ThreadID: result.ThreadID, Action: action, Key: key, LeaseID: lease}
 		if action == "push" {
-			job, err := c.SubmitSessionPush(ctx, g, target, result.AccountID, summary)
+			job, err := c.SubmitSessionPush(ctx, g, target, result.AccountID, readGrantID, summary)
 			if err == nil {
 				result.Job = &job
 			}
