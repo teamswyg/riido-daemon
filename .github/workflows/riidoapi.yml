@@ -130,6 +130,7 @@ jobs:
           go test -v ./cmd/riido -run 'TestUserSessionPlatformPaths|TestUserAuthorizationLauncher|TestUserDesktopLauncher|TestWindowsAuthorization' -count=1 -timeout=3m
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify registered signed CLI and custody helper with an ephemeral CI publisher
+        timeout-minutes: 5
         run: pwsh -NoProfile -File native/cli-auth-helper-windows/test-registration.ps1
       - name: Measure Windows CNG protection without UI or product credentials
         shell: cmd
