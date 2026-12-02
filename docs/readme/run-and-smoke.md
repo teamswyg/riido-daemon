@@ -4,28 +4,27 @@
 
 [Back to README](../../README.md)
 
-Install latest macOS/Linux release:
+Install the production CLI from the same safe CDN channel as Riido Desktop (macOS/Linux package):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
+curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_CHANNEL=latest sh
 ```
 
-Existing installs use the same script to update in place. Stop the daemon, reinstall, then check the version:
+For a script-managed production CLI, check the update first, then apply it:
 
 ```bash
-riido daemon stop --force || true
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
-riido version
-riido daemon start
+riido update --check --channel latest
+riido update --channel latest
+riido --version
 ```
 
-`latest` is resolved through the GitHub Releases API because public daemon release currently uses the pre-release channel instead of GitHub's stable `/releases/latest` endpoint.
+The installer maps channel latest to the production safe CDN. GitHub’s Latest badge is independent. Desktop-managed packages follow the Desktop updater.
 
-Install a specific release:
+To install a specific GitHub release, pass the version to the installer process. Set RIIDO_VERSION to a published release tag.
 
 ```bash
-RIIDO_DAEMON_VERSION=v0.0.1 \
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
+RIIDO_VERSION=v0.1.39
+curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_VERSION="$RIIDO_VERSION" sh
 ```
 
 Desktop/MSIX launchers download the matching GitHub Release asset into app user data before launching it. Distribution details live in [`docs/30-architecture/release-artifacts.md`](../30-architecture/release-artifacts.md).
