@@ -13,9 +13,9 @@ curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/
 riido --version
 ```
 
-설치 마지막에 PATH 설정이 표시되면 안내된 명령을 실행하고 새 터미널을 여세요. 설치 스크립트로 이미 설치했다면 `riido update --check --channel latest`로 확인하고 `riido update --channel latest`로 업데이트하세요. 운영 명령은 `riido`, QA 명령은 `riido-staging`입니다.
+설치 마지막에 PATH 설정이 표시되면 안내된 명령을 실행하고 새 터미널을 여세요. macOS에서 설치 스크립트로 설치한 CLI는 `riido update --check --channel latest`로 새 버전을 확인하고 `riido update --channel latest`로 업데이트하세요. Linux에서는 위의 운영 설치 명령을 다시 실행한 뒤 `riido --version`으로 버전을 확인하세요. 운영 명령은 `riido`, QA 명령은 `riido-staging`입니다.
 
-Windows x64·ARM64에서는 사용 중인 아키텍처의 공식 서명 ZIP을 받으세요. ZIP에 riido.exe, riido-cli-auth-helper.exe와 windows-custody 폴더가 모두 있는 버전을 사용하세요. 관리자가 PowerShell 7.1 이상에서 패키지의 등록 안내에 따라 두 파일의 SHA-256 및 게시자 인증서를 확인하고 등록하면 일반 사용자 계정으로 로그인할 수 있습니다. 설치 권한이나 지원 장치가 없으면 아래 웹 에이전트 경로를 사용하세요.
+Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 아래 웹 에이전트 경로를 사용하세요.
 
 ## 2. 로그인하고 내 워크스페이스 찾기
 
