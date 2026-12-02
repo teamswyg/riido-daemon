@@ -1,0 +1,89 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"runtime"
+	"time"
+
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
+)
+
+const sessionUsage = "riido session <link|heartbeat|release> --work <KEY|ID> [--workspace <ID>] [--thread-id <ID>] [--lease-id <ID>] [--idempotency-key <KEY>] [--dry-run] [--json]"
+
+func runExternalSession(c contextIO, raw []string) error {
+	id := contextcli.NewRequestID()
+	fail := func(e *contextcli.CLIError) error { return c.fail(wantsJSON(raw), id, e) }
+	if len(raw) == 0 || isHelpArg(raw[0]) {
+		fmt.Fprintln(c.stderr, sessionUsage)
+		return nil
+	}
+	action := raw[0]
+	if action != "link" && action != "heartbeat" && action != "release" {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "외부 세션 명령을 확인하세요", sessionUsage))
+	}
+	args, usageErr := c.parseCPWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--thread-id", "--lease-id", "--idempotency-key"}, Bools: []string{"--dry-run"}, UseWorkspace: true})
+	if usageErr != nil {
+		return fail(usageErr)
+	}
+	if args.Help {
+		fmt.Fprintln(c.stderr, sessionUsage)
+		return nil
+	}
+	key, lease := args.Value("--idempotency-key"), args.Value("--lease-id")
+	if !args.HasValue("--idempotency-key") {
+		key = id
+	}
+	if !userauth.ValidSessionWriteOperation(action, key, lease) || len(args.Positionals) != 0 {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "link는 lease ID 없이, heartbeat와 release는 기존 lease ID로 실행하세요", sessionUsage))
+	}
+	work, team, usageErr := userCPWorkTarget(args)
+	if usageErr != nil {
+		return fail(usageErr)
+	}
+	dry := args.Bool("--dry-run")
+	if c.environment().Mode == contextcli.ModeAgent || (!dry && (args.NoInput || runtime.GOOS != "darwin")) {
+		return fail(contextcli.Fail(contextcli.CodeUnsupported, "외부 세션 변경은 macOS 사용자 터미널의 브라우저 승인이 필요합니다", "macOS 사용자 터미널에서 --no-input 없이 실행하세요"))
+	}
+	s, err := c.openUserSession(args)
+	if err != nil {
+		return fail(userAuthError(err))
+	}
+	timeout := args.Timeout
+	if !dry && !args.HasValue("--timeout") {
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	out, err := s.ChangeExternalSession(ctx, args.Workspace, work, team, args.Value("--thread-id"), action, key, lease, dry)
+	if err != nil {
+		if errors.Is(err, userapi.ErrAmbiguousWorkReference) {
+			return fail(contextcli.Fail(contextcli.CodeConflict, "작업이나 스레드를 한 개로 정할 수 없습니다", "riido thread list --work 로 확인하고 --thread-id 및 작업 범위를 지정하세요"))
+		}
+		var remote *userauth.Error
+		if errors.As(err, &remote) {
+			switch remote.Code {
+			case "LEASE_LOST":
+				return fail(contextcli.Fail(contextcli.CodeLeaseLost, "외부 세션 lease가 만료됐거나 소유자가 다릅니다", "사용을 마친 외부 세션에서 기존 lease를 release하세요"))
+			case "SESSION_CONFLICT":
+				return fail(contextcli.Fail(contextcli.CodeConflict, "세션이 사용 중이거나 중복 방지 키의 요청이 다릅니다", "실행 상태와 요청을 확인하세요"))
+			case "SESSION_NOT_AUTHORIZED":
+				return fail(contextcli.Fail(contextcli.CodePermissionDenied, "세션 작업 승인이 유효하지 않습니다", "현재 CLI 계정과 브라우저 계정 및 작업 권한을 확인하세요"))
+			case "SESSION_NOT_CONFIRMED", "HTTP_ERROR", "INVALID_RESPONSE":
+				return fail(contextcli.Fail(contextcli.CodeUnavailable, "세션 변경 결과를 확인할 수 없습니다", "같은 요청으로 --idempotency-key "+key+"를 지정해 재시도하세요"))
+			}
+		}
+		return fail(userAuthError(err))
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, out), func(w io.Writer, _ any) {
+		if out.DryRun {
+			fmt.Fprintf(w, "미리보기 · %s · 작업 %s · 스레드 %s · 계정 %s\n", action, out.WorkID, out.ThreadID, out.AccountID)
+			return
+		}
+		fmt.Fprintf(w, "%s · 스레드 %s · lease %s · %s · 갱신 시각 한도 %s\n", action, out.ThreadID, out.Lease.LeaseID, out.Lease.State, out.Lease.ExpiresAt.Format(time.RFC3339))
+	})
+}

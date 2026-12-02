@@ -109,6 +109,16 @@
       ]
     },
     {
+      "name": "session",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "A personal browser approval authorizes a single native session lease operation against the selected task and thread. Explicit release permits Riido to resume an external session. Heartbeat renews an active ten-minute lease.",
+      "subcommands": ["link", "heartbeat", "release"],
+      "usage_tokens": ["riido session <link|heartbeat|release>"],
+      "source_checks": ["main-command-session"]
+    },
+
+    {
       "name": "resource",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",

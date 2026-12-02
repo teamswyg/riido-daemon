@@ -12,6 +12,7 @@ const (
 	mainCommandDaemon              mainCommand = "daemon"
 	mainCommandVersion             mainCommand = "version"
 	mainCommandComment             mainCommand = "comment"
+	mainCommandSession             mainCommand = "session"
 	mainCommandWork                mainCommand = "work"
 	mainCommandWorkspace           mainCommand = "workspace"
 	mainCommandConfig              mainCommand = "config"

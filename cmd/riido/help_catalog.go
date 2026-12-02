@@ -126,6 +126,10 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido thread list --work RIID-1234"},
 	},
+	"session": {
+		name: "session", summary: "외부 세션의 Riido 스레드 사용을 시작하고 종료합니다.", usage: sessionUsage,
+		subs: []subHelp{{"link", "스레드에 연결하고 lease ID를 받습니다.", sessionUsage, nil, "riido session link --work RIID-1234 --workspace <ID> --thread-id <ID>"}, {"heartbeat", "연결한 세션의 사용 시간을 연장합니다.", sessionUsage, nil, "riido session heartbeat --work RIID-1234 --workspace <ID> --thread-id <ID> --lease-id <ID>"}, {"release", "사용을 마친 세션을 명시적으로 해제합니다.", sessionUsage, nil, "riido session release --work RIID-1234 --workspace <ID> --thread-id <ID> --lease-id <ID>"}},
+	},
 	"comment": {
 		name: "comment", summary: "작업에 현재 계정의 댓글을 작성합니다.", usage: commentUsage,
 		subs:  []subHelp{{"add", "브라우저에서 이번 댓글 작성을 승인합니다.", commentUsage, nil, "riido comment add --work RIID-1234 --workspace <ID> --body '자료를 확인했습니다.' --idempotency-key review-1"}},

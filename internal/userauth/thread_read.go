@@ -102,7 +102,11 @@ func threadReadOrigin(c *Client) string {
 	if !validDeviceLinkClient(c) || c.config.Endpoints.TokenURL != c.config.Resource+"/oauth/token" || c.config.Endpoints.RevokeURL != c.config.Resource+"/oauth/revoke" || c.config.Endpoints.AuthorizeURL != c.config.Resource+"/oauth/authorize" {
 		return ""
 	}
-	switch c.config.Resource {
+	return taskControlPlaneOrigin(c.config.Resource)
+}
+
+func taskControlPlaneOrigin(resource string) string {
+	switch resource {
 	case "https://monolith.riido.io":
 		return "https://ai-api.riido.io"
 	case "https://monolith.api.riido.io":

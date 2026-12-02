@@ -42,6 +42,13 @@ func completionCatalog() []clicompletion.Command {
 		}
 	}
 	user(string(mainCommandComment)+" add", "--work --team-id --workspace --body --idempotency-key --dry-run")
+	for _, action := range []string{"link", "heartbeat", "release"} {
+		values := "--work --team-id --workspace --thread-id --idempotency-key"
+		if action != "link" {
+			values += " --lease-id"
+		}
+		user(string(mainCommandSession)+" "+action, values, "--dry-run")
+	}
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
 	for _, sub := range []workCommand{workCommandGet, workCommandTree, workCommandRelations} {

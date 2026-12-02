@@ -39,6 +39,7 @@ var friendlyHelpGroups = []helpGroup{
 	}},
 	{"조회", []helpEntry{
 		{"comment", "작업에 댓글 작성 (add)"},
+		{"session", "외부 세션 연결·갱신·해제 (link, heartbeat, release)"},
 		{"work", "작업 (get, tree, relations, comments, replies, activity, search, body)"},
 		{"context", "작업 맥락 묶음 (get, part, changes)"},
 		{"meeting", "미팅 (list, get, comments, body)"},
