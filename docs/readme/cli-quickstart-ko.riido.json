@@ -13,7 +13,7 @@
     },
     {
       "kind": "paragraph",
-      "text": "개인 터미널 로그인은 Apple Silicon Mac 또는 T2 칩이 있는 Intel Mac에서 사용할 수 있습니다. Windows와 Linux에서는 아래의 웹 에이전트 사용법을 참고하세요."
+      "text": "Apple Silicon Mac 또는 T2 칩이 있는 Intel Mac에서는 아래 명령으로 설치하세요. Linux는 배포 패키지에 linux-custody가 포함된 버전부터 같은 설치 명령으로 개인 로그인을 설정할 수 있습니다. 커널 6.5 이상, systemd, TPM 2.0과 polkit 승인 창을 사용할 수 있는 데스크톱 세션이 필요합니다."
     },
     {
       "kind": "code",
@@ -23,6 +23,10 @@
     {
       "kind": "paragraph",
       "text": "설치 마지막에 PATH 설정이 표시되면 안내된 명령을 실행하고 새 터미널을 여세요. 설치 스크립트로 이미 설치했다면 `riido update --check --channel latest`로 확인하고 `riido update --channel latest`로 업데이트하세요. 운영 명령은 `riido`, QA 명령은 `riido-staging`입니다."
+    },
+    {
+      "kind": "paragraph",
+      "text": "Windows x64·ARM64에서는 사용 중인 아키텍처의 공식 서명 ZIP을 받으세요. ZIP에 riido.exe, riido-cli-auth-helper.exe와 windows-custody 폴더가 모두 있는 버전을 사용하세요. 관리자가 PowerShell 7.1 이상에서 패키지의 등록 안내에 따라 두 파일의 SHA-256 및 게시자 인증서를 확인하고 등록하면 일반 사용자 계정으로 로그인할 수 있습니다. 설치 권한이나 지원 장치가 없으면 아래 웹 에이전트 경로를 사용하세요."
     },
     {
       "kind": "heading",
@@ -35,7 +39,7 @@
     },
     {
       "kind": "paragraph",
-      "text": "Mac에서 요청한 OS 확인을 완료하고 브라우저에서 평소 사용하는 Riido 계정과 권한을 확인한 뒤 승인하세요. 터미널에서 로그인이 끝날 때까지 기다리세요. `whoami`에 내 계정이, `workspace list`에 웹에서 쓰는 워크스페이스 이름과 ID가 보이는지 확인하세요. 목록이 비어 있으면 웹에서 같은 계정의 가입 상태를 확인하세요."
+      "text": "운영체제의 인증 창에서 본인을 확인하고 브라우저에서 평소 사용하는 Riido 계정과 권한을 확인한 뒤 승인하세요. 터미널에서 로그인이 끝날 때까지 기다리세요. `whoami`에 내 계정이, `workspace list`에 웹에서 쓰는 워크스페이스 이름과 ID가 보이는지 확인하세요. 목록이 비어 있으면 웹에서 같은 계정의 가입 상태를 확인하세요."
     },
     {
       "kind": "heading",
