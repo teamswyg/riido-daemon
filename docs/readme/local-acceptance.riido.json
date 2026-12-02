@@ -42,6 +42,14 @@
     {"kind": "paragraph", "text": "`go run ./tools/localqaschedule -install` installs `io.riido.local-qa` as a macOS LaunchAgent. After the first scheduled run or a manual `launchctl kickstart`, run `go run ./tools/localqaschedule -inspect` to refresh live launchd evidence without reinstalling. The schedule evidence must show `installed=true`, `command_has_token_text=false`, `s3_prefix_configured=true`, `coverage_evidence=.riido-local/evidence/local-qa-coverage.json`, `launchd.checked=true`, `launchd.loaded=true`, `launchd.calendar_trigger=true`, and `launchd.runs>0`. The dashboard accepts either `launchd.last_exit_code=0` for a completed run or `launchd.state=running` while the LaunchAgent is producing the current evidence."},
     {"kind": "paragraph", "text": "The dashboard `local.qa.daily_schedule` row must also display live launchd context such as `launchd_state`, `runs`, `last_exit`, plist path, stdout/stderr paths, and the redacted command preview. A passing row proves both the declarative plist and the loaded user LaunchAgent were observed."},
     {"kind": "heading", "text": "Repository Boundary"},
-    {"kind": "paragraph", "text": "The harness may read `../riido-client` storage state for a real staging token, but it must not commit, push, or merge changes to `teamswyg/riido-client`. Frontend handoff is produced by the daemon-owned React contract lab under `.riido-local/contract-lab/`."}
+    {"kind": "paragraph", "text": "The harness may read `../riido-client` storage state for a real staging token, but it must not commit, push, or merge changes to `teamswyg/riido-client`. Frontend handoff is produced by the daemon-owned React contract lab under `.riido-local/contract-lab/`."},
+    {"kind": "heading", "text": "일반 멤버의 첫 CLI 조회 검증"},
+    {"kind": "paragraph", "text": "처음 사용하는 일반 멤버가 자신의 워크스페이스에서 볼 수 있는 팀 작업을 선택한다. 웹에서 작업 제목·키, 팀 및 작업 ID, 댓글 수를 확인하고 CLI 결과와 비교한다. 다른 팀의 비공개 작업을 점검할 때는 테스트 담당자가 제공한 QA 자료를 사용한다."},
+    {"kind": "paragraph", "text": "1. 별도 OS 사용자에서 운영 설치 안내대로 설치하고 `riido --version`을 기록한다. staging 시험에서는 staging 배포 채널과 해당 워크스페이스를 사용한다."},
+    {"kind": "paragraph", "text": "2. 프로필을 확인한 뒤 `riido auth login --browser`로 브라우저 승인을 시작하고 OS 사용자 확인을 완료한다. 터미널이 완료를 반환했는지 확인한다."},
+    {"kind": "paragraph", "text": "3. 아래 검사에 실제 작업 정보를 전달한다. 검사기는 현재 프로필에서 로그인 계정, 워크스페이스, 검색 결과, 상세와 댓글을 대조한다. 표준 출력에는 단계와 결과만 남긴다."},
+    {"kind": "paragraph", "text": "4. 별도 창에서 같은 일반 멤버가 접근할 수 없는 QA 작업을 연다. 웹과 CLI의 권한 거절을 비교할 때 두 작업의 실제 팀 ID를 사용한다. 결과를 확인한 환경과 계정 역할은 별도로 기록한다."},
+    {"kind": "code", "language": "sh", "code": "python3 scripts/riido-cli-qa/verify_first_read.py \\\n  --cli riido --profile production --account-id '내 계정 ID' \\\n  --workspace '내 워크스페이스 ID' --team '작업의 팀 ID' \\\n  --query '내 작업 제목이나 키' --work-id '기대 작업 ID'"},
+    {"kind": "paragraph", "text": "검색·댓글·상세 데이터를 외부에 게시하지 않는다. 인증 또는 멤버십 오류, 목록이 비어 있는 경우, 확인하려는 작업을 찾지 못한 경우를 구분한다."}
   ]
 }
