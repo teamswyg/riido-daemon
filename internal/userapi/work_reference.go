@@ -19,13 +19,17 @@ var ErrAmbiguousWorkReference = errors.New("multiple readable works match this k
 var resolvedWorkIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
 type WorkReferenceRequest struct {
-	Reference      string `json:"reference"`
-	WorkspaceID    string `json:"workspaceId,omitempty"`
-	TeamID         string `json:"teamId,omitempty"`
-	LocatorVersion int    `json:"-"`
+	Reference      string              `json:"reference"`
+	WorkspaceID    string              `json:"workspaceId,omitempty"`
+	TeamID         string              `json:"teamId,omitempty"`
+	LocatorVersion int                 `json:"-"`
+	WorkURL        *contextcli.WorkURL `json:"-"`
 }
 
 func (q WorkReferenceRequest) Valid() bool {
+	if u := q.WorkURL; u != nil && (q.LocatorVersion != 2 || q.Reference != u.ID || q.WorkspaceID != u.Workspace) {
+		return false
+	}
 	ref, err := q.parsed()
 	if !validLocatorVersion(q.LocatorVersion) || (q.LocatorVersion == 2 && q.WorkspaceID == "") {
 		return false
@@ -37,6 +41,9 @@ func (q WorkReferenceRequest) Valid() bool {
 }
 
 func (q WorkReferenceRequest) parsed() (contextcli.WorkRef, *contextcli.CLIError) {
+	if q.WorkURL != nil && resolvedWorkIDPattern.MatchString(q.Reference) {
+		return contextcli.WorkRef{Kind: contextcli.WorkRefID, Value: q.Reference}, nil
+	}
 	if q.LocatorVersion == 2 {
 		return contextcli.ParseWorkspaceWorkRef(q.Reference)
 	}
@@ -77,6 +84,9 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 		w.ComponentType == "" ||
 		(q.WorkspaceID != "" && w.WorkspaceID != q.WorkspaceID) || (q.TeamID != "" && w.TeamID != nil && *w.TeamID != q.TeamID) {
 		return ResolvedWorkReference{}, ErrInvalidResponse
+	}
+	if u := q.WorkURL; u != nil && (w.ID != u.ID || (w.ComponentType != u.Kind && !(u.Kind == "task" && w.ComponentType == "subtask"))) {
+		return ResolvedWorkReference{}, ErrNotFound
 	}
 	ref, _ := q.parsed()
 	if q.LocatorVersion == 2 && (w.ComponentType == "project" || w.ComponentType == "milestone") {

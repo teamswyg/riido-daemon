@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
@@ -32,6 +33,7 @@ type Config struct {
 	HTTPClient  *http.Client
 }
 type Service struct {
+	workURL     *contextcli.WorkURL
 	client      *userauth.Client
 	manager     *userauth.Manager
 	reader      userapi.Reader
@@ -59,6 +61,13 @@ func New(config Config) (*Service, error) {
 	}
 	manager := userauth.NewManager(client, config.Store)
 	return &Service{client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, openDesktop: config.OpenDesktop}, nil
+}
+
+// ForWorkURL creates a read view for one CLI invocation, retaining the same
+// credential manager. Resolving the URL and reading the record share a session.
+func (s Service) ForWorkURL(link contextcli.WorkURL) *Service {
+	s.workURL = &link
+	return &s
 }
 
 func (s *Service) Whoami(ctx context.Context) (userapi.Identity, error) { return s.reader.Whoami(ctx) }

@@ -12,7 +12,7 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		return c.runUserScopeComments(sub, raw)
 	}
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--comment-id", "--page"}, AllowLimit: sub == workCommandComments}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--comment-id", "--page", "--locator-version"}, AllowLimit: sub == workCommandComments}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -22,6 +22,13 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 	}
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "에이전트 모드는 work replies를 지원하지 않습니다", "riido work comments <작업> --cursor <다음 커서>를 사용하세요"))
+	}
+	if args.WorkURL != nil {
+		q, err := scopeCommentArguments(sub, args)
+		if err != nil {
+			return c.fail(args.JSON, requestID, err)
+		}
+		return c.readUserScopeComments(requestID, args, q)
 	}
 	work, team, parent, pagination, cliErr := userCommentArguments(sub, args)
 	if cliErr != nil {

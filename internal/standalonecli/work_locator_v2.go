@@ -7,6 +7,14 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
+func (s *Service) applyWorkURL(q *userapi.WorkReferenceRequest, id string) {
+	if s.workURL != nil {
+		q.Reference = id
+		q.LocatorVersion = 2
+		q.WorkURL = s.workURL
+	}
+}
+
 // Resolve and consume one current locator under the same protected read
 // session. A canonical ID also resolves, so a stale team is never fabricated.
 func readWorkspaceLocator[T any](ctx context.Context, s *Service, q userapi.WorkReferenceRequest, read func(userapi.Reader, userapi.WorkLocator) (T, error)) (T, error) {
@@ -15,6 +23,7 @@ func readWorkspaceLocator[T any](ctx context.Context, s *Service, q userapi.Work
 		return result, userapi.ErrInvalidRequest
 	}
 	q.LocatorVersion = 2
+	q.WorkURL = s.workURL
 	if !q.Valid() {
 		return result, userapi.ErrInvalidRequest
 	}
