@@ -126,6 +126,11 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido thread list --work RIID-1234"},
 	},
+	"comment": {
+		name: "comment", summary: "작업에 현재 계정의 댓글을 작성합니다.", usage: commentUsage,
+		subs:  []subHelp{{"add", "브라우저에서 이번 댓글 작성을 승인합니다.", commentUsage, nil, "riido comment add --work RIID-1234 --workspace <ID> --body '자료를 확인했습니다.' --idempotency-key review-1"}},
+		flags: []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag, {"--body <TEXT>", "댓글에 담을 일반 텍스트"}, {"--idempotency-key <KEY>", "재시도할 때 그대로 사용할 키"}, {"--dry-run", "계정과 대상 작업을 확인하고 미리 봅니다."}},
+	},
 	"resource": {
 		name: "resource", summary: "작업에 연결된 링크·첨부·Figma를 봅니다.", usage: "riido resource list --work <RIID-1234|ID> [옵션]",
 		subs:     []subHelp{{"list", "연결된 자료 목록을 봅니다.", "riido resource list --work <RIID-1234|ID>", nil, "riido resource list --work RIID-1234"}},

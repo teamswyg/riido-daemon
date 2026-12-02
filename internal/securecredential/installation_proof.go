@@ -20,9 +20,10 @@ type InstallationPublicKey struct {
 	KeyFingerprint string `json:"key_fingerprint"`
 }
 
-// InstallationProof is the fixed read-only OAuth authorization proof. It is not
+// InstallationProof is the fixed, scope-bound OAuth authorization proof. It is not
 // an arbitrary signing interface. Code/state never go to command output or logs.
 type InstallationProof struct {
+	Scope          string `json:"scope,omitempty"`
 	Resource       string `json:"resource"`
 	ClientID       string `json:"client_id"`
 	Intent         string `json:"installation_intent"`
@@ -124,8 +125,14 @@ func (p InstallationProof) message(k InstallationPublicKey, now time.Time) ([]by
 	if err != nil {
 		return nil, err
 	}
+	scope := p.Scope
+	if scope == "" {
+		scope = "read"
+	} else if scope != "comment:write" {
+		return nil, ErrUnavailable
+	}
 	codeHash, stateHash := sha256.Sum256([]byte(p.Code)), sha256.Sum256([]byte(p.State))
 	return installationFrame([]byte("riido-cli-installation-proof.v1"), []byte("authorization_code"), []byte(p.Resource),
 		[]byte(p.ClientID), []byte(p.Intent), challenge, keyDigest, codeHash[:], []byte(p.RedirectURI), []byte(p.CodeChallenge),
-		[]byte("S256"), stateHash[:], []byte("read"), []byte(strconv.FormatInt(p.ExpiresAt, 10))), nil
+		[]byte("S256"), stateHash[:], []byte(scope), []byte(strconv.FormatInt(p.ExpiresAt, 10))), nil
 }

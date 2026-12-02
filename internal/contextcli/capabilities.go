@@ -102,6 +102,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "thread show", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 대화 ID와 작업·워크스페이스 ID로 현재 서버 보관 메시지를 조회합니다; 매번 같은 권한을 재확인하며 16 MiB 초과 exit 9, 페이지 없음; agent mode는 현재 실행 요청자의 권한으로 조회합니다"},
 		{Name: "repo list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; --work ID와 --team-id로 저장된 저장소·PR 메타데이터를 조회합니다; 로컬 Git/GitHub/SSH 인증은 사용·확인하지 않습니다; 큰 메타데이터 자동 이어 읽기 한도 16 MiB, 초과 시 work body 사용; agent mode는 exit 8입니다"},
 		{Name: "resource list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; --work ID와 --team-id로 링크·첨부·Figma 참조를 조회합니다; 큰 메타데이터 자동 이어 읽기 한도 16 MiB, 초과 시 work body 사용; agent mode는 exit 8입니다"},
+		{Name: "comment add", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "macOS에서 작업 댓글 1개마다 별도 브라우저 승인이 필요합니다. 같은 작업에 같은 본문과 중복 방지 키로 재시도하세요. 댓글 승인 웹·서버와 호환되는 설치 인증 도우미가 필요합니다."},
 		local("capabilities"),
 		local("doctor"),
 		{Name: "update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "설치 스크립트로 설치한 CLI를 설치한 채널(riido 정식은 safe, riido-staging은 staging-safe) CDN 최신 패키지로 교체합니다; SHA256SUMS와 도우미 서명 검증 실패 시 기존 설치 유지; Riido 앱 포함 CLI와 agent mode는 exit 8"},

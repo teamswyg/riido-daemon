@@ -41,6 +41,7 @@ func completionCatalog() []clicompletion.Command {
 			}
 		}
 	}
+	user(string(mainCommandComment)+" add", "--work --team-id --workspace --body --idempotency-key --dry-run")
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
 	for _, sub := range []workCommand{workCommandGet, workCommandTree, workCommandRelations} {

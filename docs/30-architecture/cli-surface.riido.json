@@ -94,6 +94,21 @@
       ]
     },
     {
+      "name": "comment",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "Posts one plain-text work comment after a separate, short-lived browser consent and signed installation proof. The server atomically consumes the grant, checks current membership and records the idempotency receipt. Retries use the same work, body and key.",
+      "subcommands": [
+        "add"
+      ],
+      "usage_tokens": [
+        "riido comment add --work"
+      ],
+      "source_checks": [
+        "main-command-comment"
+      ]
+    },
+    {
       "name": "resource",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
@@ -668,6 +683,11 @@
       "name": "installation-transfer-typed-proof",
       "file": "internal/securecredential/device_transfer.go",
       "contains": "\"installation-device-transfer-proof\""
+    },
+    {
+      "name": "main-command-comment",
+      "file": "cmd/riido/comment_command.go",
+      "contains": "func runComment("
     }
   ],
   "forbidden_source_tokens": [

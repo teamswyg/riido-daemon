@@ -38,6 +38,7 @@ var friendlyHelpGroups = []helpGroup{
 		{"doctor", "설치·연결·로그인 진단"},
 	}},
 	{"조회", []helpEntry{
+		{"comment", "작업에 댓글 작성 (add)"},
 		{"work", "작업 (get, tree, relations, comments, replies, activity, search, body)"},
 		{"context", "작업 맥락 묶음 (get, part, changes)"},
 		{"meeting", "미팅 (list, get, comments, body)"},

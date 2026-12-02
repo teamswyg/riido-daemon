@@ -65,6 +65,15 @@ func runInstallationTests() {
     check(actualSignature != nil && fixturePrivateKey.publicKey.isValidSignature(actualSignature!, for: message), "proof uses valid ASN1 DER")
     checkShortInstallationSignature(publicKey: fixturePrivateKey.publicKey, message: message)
     check(credentials.calls.isEmpty, "installation operations never load/save/delete OAuth credentials")
+    var commentObject = proofObject
+    commentObject["scope"] = "comment:write"
+    let commentPayload = try! JSONSerialization.data(withJSONObject: commentObject)
+    let commentProof = try! InstallationProof.decode(commentPayload, now: now)
+    let commentBytes = try! commentProof.message(publicKey: publicKey, now: now)
+    let commentSigned = handler.handle(request("installation-proof", commentObject))
+    let commentSignature = try! P256.Signing.ECDSASignature(derRepresentation: installationFixtureSignature(commentSigned.data?.signature ?? ""))
+    check(fixturePrivateKey.publicKey.isValidSignature(commentSignature, for: commentBytes), "signs explicit single-comment consent")
+    check(!fixturePrivateKey.publicKey.isValidSignature(commentSignature, for: message), "comment grant is independent of read proof")
     let before = keys.calls.count
     for operation in ["installation-key", "installation-proof"] {
         let payload = operation == "installation-key" ? scopeObject : proofObject

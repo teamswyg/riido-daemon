@@ -11,6 +11,7 @@ const (
 	mainCommandClaudePermissionMCP mainCommand = "claude-permission-mcp"
 	mainCommandDaemon              mainCommand = "daemon"
 	mainCommandVersion             mainCommand = "version"
+	mainCommandComment             mainCommand = "comment"
 	mainCommandWork                mainCommand = "work"
 	mainCommandWorkspace           mainCommand = "workspace"
 	mainCommandConfig              mainCommand = "config"

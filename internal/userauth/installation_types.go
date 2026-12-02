@@ -8,9 +8,10 @@ type InstallationKey struct {
 	KeyFingerprint string `json:"key_fingerprint"`
 }
 
-// InstallationProof is a typed, read-only authorization intent, never an
+// InstallationProof is a typed, scope-bound authorization intent, never an
 // arbitrary signing payload. OS protection belongs to the caller's signer.
 type InstallationProof struct {
+	Scope          string `json:"scope,omitempty"`
 	Resource       string `json:"resource"`
 	ClientID       string `json:"client_id"`
 	Intent         string `json:"installation_intent"`
