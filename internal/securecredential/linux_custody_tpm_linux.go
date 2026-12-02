@@ -10,6 +10,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,13 +46,17 @@ func (k tpmInstallation) public() (InstallationPublicKey, error) {
 	return InstallationPublicKey{Algorithm: InstallationKeyAlgorithm, PublicKey: base64.RawURLEncoding.EncodeToString(point), KeyFingerprint: hex.EncodeToString(hash[:])}, nil
 }
 
-type tpmTools struct{ dir, tcti string }
+type tpmTools struct {
+	dir, tcti  string
+	diagnostic io.Writer
+}
 
 // Only tests supply a software TPM. The service always uses the kernel resource
 // manager and absolute distro tool paths. The key password is a private fd.
 func (t tpmTools) command(ctx context.Context, name string, auth []byte, args ...string) error {
 	cmd := exec.CommandContext(ctx, "/usr/bin/tpm2_"+name, append([]string{"-T", t.tcti}, args...)...)
 	cmd.Dir = t.dir
+	cmd.Stderr = t.diagnostic
 	cmd.Env = []string{"TPM2TOOLS_AUTOFLUSH=yes", "PATH=/usr/sbin:/usr/bin"}
 	if auth != nil {
 		r, w, err := os.Pipe()
@@ -68,13 +74,13 @@ func (t tpmTools) command(ctx context.Context, name string, auth []byte, args ..
 		cmd.ExtraFiles = []*os.File{r}
 	}
 	if err := cmd.Run(); err != nil {
-		return ErrUnavailable
+		return fmt.Errorf("TPM2 %s: %w", name, ErrUnavailable)
 	}
 	return nil
 }
 
 func (t tpmTools) parent(ctx context.Context) error {
-	return t.command(ctx, "createprimary", nil, "-C", "o", "-G", "ecc256:aes128cfb", "-g", "sha256", "-c", "parent.ctx")
+	return t.command(ctx, "createprimary", nil, "-C", "o", "-G", "ecc", "-g", "sha256", "-c", "parent.ctx")
 }
 
 func (t tpmTools) load(ctx context.Context) error {
@@ -123,7 +129,7 @@ func (t tpmTools) sign(ctx context.Context, k tpmInstallation, message []byte) (
 		return nil, err
 	}
 	for n, b := range map[string][]byte{"child.pub": k.Public, "child.priv": k.Private} {
-		if err := os.WriteFile(filepath.Join(t.dir, n), b, 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(t.dir, n), b, 0o600); err != nil {
 			return nil, err
 		}
 	}
@@ -131,7 +137,7 @@ func (t tpmTools) sign(ctx context.Context, k tpmInstallation, message []byte) (
 		return nil, err
 	}
 	digest := sha256.Sum256(message)
-	if err := os.WriteFile(filepath.Join(t.dir, "digest"), digest[:], 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(t.dir, "digest"), digest[:], 0o600); err != nil {
 		return nil, err
 	}
 	if err := t.command(ctx, "sign", k.Auth, "-c", "child.ctx", "-p", "file:/proc/self/fd/3", "-g", "sha256", "-d", "-f", "plain", "-o", "signature", "digest"); err != nil {

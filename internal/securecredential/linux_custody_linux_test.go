@@ -133,7 +133,7 @@ func TestLinuxCustodyTPMSign(t *testing.T) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	tool := tpmTools{dir: t.TempDir(), tcti: "swtpm:path=" + sock}
+	tool := tpmTools{dir: t.TempDir(), tcti: "swtpm:path=" + sock, diagnostic: os.Stderr}
 	wrapped, err := tool.create(ctx)
 	if err != nil {
 		t.Fatal("TPM key creation", err)

@@ -70,7 +70,7 @@ func linuxPeer(fd int) (custodyPeer, error) {
 func linuxTrustedCLI(path string) (os.FileInfo, error) {
 	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
 		i, err := os.Lstat(dir)
-		if err != nil || !i.IsDir() || i.Mode().Perm()&022 != 0 || i.Sys().(*syscall.Stat_t).Uid != 0 {
+		if err != nil || !i.IsDir() || i.Mode().Perm()&0o22 != 0 || i.Sys().(*syscall.Stat_t).Uid != 0 {
 			return nil, ErrUnavailable
 		}
 		if dir == "/" {
@@ -78,7 +78,7 @@ func linuxTrustedCLI(path string) (os.FileInfo, error) {
 		}
 	}
 	i, err := os.Lstat(path)
-	if err != nil || !i.Mode().IsRegular() || i.Mode().Perm()&022 != 0 || i.Sys().(*syscall.Stat_t).Uid != 0 {
+	if err != nil || !i.Mode().IsRegular() || i.Mode().Perm()&0o22 != 0 || i.Sys().(*syscall.Stat_t).Uid != 0 {
 		return nil, ErrUnavailable
 	}
 	image, err := elf.Open(path)
@@ -117,7 +117,7 @@ func ServeLinuxCustody() error {
 	}
 	const dir = "/var/lib/riido-cli-custody"
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 || info.Sys().(*syscall.Stat_t).Uid != 0 {
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 || info.Sys().(*syscall.Stat_t).Uid != 0 {
 		return ErrUnavailable
 	}
 	const fd = 0
@@ -148,7 +148,10 @@ func linuxResponse(ok bool, data any, code string) []byte {
 	} else {
 		wire["error"] = map[string]string{"code": code, "message": code}
 	}
-	raw, _ := json.Marshal(wire)
+	raw, err := json.Marshal(wire)
+	if err != nil {
+		return []byte(`{"version":1,"ok":false,"error":{"code":"UNAVAILABLE","message":"UNAVAILABLE"}}`)
+	}
 	return raw
 }
 
