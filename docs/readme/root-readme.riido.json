@@ -9,6 +9,7 @@
     {"kind": "paragraph", "text": "This repository is the public/store-reviewable boundary for local helper, provider connection status, workspace grants, consent, local IPC, and daemon-side validation."},
     {"kind": "heading", "text": "Read Next"},
     {"kind": "links", "links": [
+      {"title": "Riido CLI 사용 가이드", "path": "docs/cli/quickstart-ko.md"},
       {"title": "Repository boundary", "path": "docs/readme/repository-boundary.md"},
       {"title": "Document map", "path": "docs/readme/document-map.md"},
       {"title": "Module map", "path": "docs/readme/module-map.md"},
