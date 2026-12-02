@@ -9,8 +9,45 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"unicode/utf8"
 	"unsafe"
 )
+
+// The first two bytes distinguish a published registration from the former
+// raw UTF-8 path. A NUL can never be part of a valid Windows directory.
+func windowsImageRegistration(name string) (string, []byte, error) {
+	record, err := registryBinary(syscall.HKEY_LOCAL_MACHINE, windowsCustodyInstall, "Directory")
+	if err != nil {
+		return "", nil, ErrUnavailable
+	}
+	var pin []byte
+	if record[0] == 0 {
+		const pathOffset = 2 + 2*sha256.Size
+		if len(record) <= pathOffset || record[1] != 1 {
+			return "", nil, ErrUnavailable
+		}
+		switch name {
+		case "riido.exe":
+			pin = record[2 : 2+sha256.Size]
+		case "riido-cli-auth-helper.exe":
+			pin = record[2+sha256.Size : pathOffset]
+		default:
+			return "", nil, ErrUnavailable
+		}
+		record = record[pathOffset:]
+	} else {
+		// Registration never mutates these former digest values. Only consult
+		// them when the saved Directory itself is in the original path format.
+		pin, err = registryBinary(syscall.HKEY_LOCAL_MACHINE, windowsCustodyInstall, name)
+		if err != nil || len(pin) != sha256.Size {
+			return "", nil, ErrUnavailable
+		}
+	}
+	if !utf8.Valid(record) || bytes.IndexByte(record, 0) >= 0 || !filepath.IsAbs(string(record)) {
+		return "", nil, ErrUnavailable
+	}
+	return string(record), pin, nil
+}
 
 // Registration by an administrator pins the Authenticode-verified binaries
 // as exact byte digests in HKLM. Read the 64-bit registry view on either ABI.
@@ -18,11 +55,11 @@ func installedWindowsImage(path, name string) error {
 	if !strings.EqualFold(filepath.Base(path), name) || !filepath.IsAbs(path) {
 		return ErrUnavailable
 	}
-	root, err := registryBinary(syscall.HKEY_LOCAL_MACHINE, windowsCustodyInstall, "Directory")
+	root, pin, err := windowsImageRegistration(name)
 	if err != nil {
 		return ErrUnavailable
 	}
-	expected := filepath.Join(string(root), name)
+	expected := filepath.Join(root, name)
 	if !strings.EqualFold(path, expected) {
 		return ErrUnavailable
 	}
@@ -34,10 +71,6 @@ func installedWindowsImage(path, name string) error {
 		if filepath.Dir(p) == p {
 			break
 		}
-	}
-	pin, err := registryBinary(syscall.HKEY_LOCAL_MACHINE, windowsCustodyInstall, name)
-	if err != nil || len(pin) != sha256.Size {
-		return ErrUnavailable
 	}
 	h, err := syscall.CreateFile(wideString(path), syscall.GENERIC_READ, syscall.FILE_SHARE_READ, nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {

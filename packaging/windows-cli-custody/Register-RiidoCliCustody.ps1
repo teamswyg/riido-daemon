@@ -14,22 +14,30 @@ $source = Split-Path -Parent $PSScriptRoot
 # Validate both copied images there before replacing the active registration.
 $folder = Join-Path $programs ('Riido CLI Custody ' + [Guid]::NewGuid().ToString('N'))
 New-Item -Type Directory -Path $folder -ErrorAction Stop | Out-Null
-$names = @{'riido.exe' = $CliSha256; 'riido-cli-auth-helper.exe' = $HelperSha256}
-foreach ($name in $names.Keys) {
-    $destination = Join-Path $folder $name
-    Copy-Item -LiteralPath (Join-Path $source $name) -Destination $destination
-    $signature = Get-AuthenticodeSignature -LiteralPath $destination
-    if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate) { throw "Invalid Authenticode signature for $name." }
-    $cert = $signature.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
-    $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
-    if ($cert -ne $PublisherCertificateSha256 -or $hash -ne $names[$name]) { throw "Release identity mismatch for $name." }
-}
-$key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\Riido\CLI Custody\v1')
+$published = $false
 try {
+    $names = @{'riido.exe' = $CliSha256; 'riido-cli-auth-helper.exe' = $HelperSha256}
     foreach ($name in $names.Keys) {
-        $key.SetValue($name,[Convert]::FromHexString($names[$name]),[Microsoft.Win32.RegistryValueKind]::Binary)
+        $destination = Join-Path $folder $name
+        Copy-Item -LiteralPath (Join-Path $source $name) -Destination $destination
+        $signature = Get-AuthenticodeSignature -LiteralPath $destination
+        if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate) { throw "Invalid Authenticode signature for $name." }
+        $cert = $signature.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
+        $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+        if ($cert -ne $PublisherCertificateSha256 -or $hash -ne $names[$name]) { throw "Release identity mismatch for $name." }
     }
-    $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes($folder),[Microsoft.Win32.RegistryValueKind]::Binary)
-    $key.Flush()
-} finally { $key.Dispose() }
+    # REG_BINARY layout: NUL, format v1, CLI SHA-256, helper SHA-256, UTF-8 directory.
+    # The previous installer stored the raw directory in this same value, so a
+    # legacy reader also stops trusting its old image as soon as we publish.
+    $record = [byte[]](@(0,1) + [Convert]::FromHexString($CliSha256) +
+                       [Convert]::FromHexString($HelperSha256) + [Text.Encoding]::UTF8.GetBytes($folder))
+    $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\Riido\CLI Custody\v1')
+    try {
+        $key.SetValue('Directory',$record,[Microsoft.Win32.RegistryValueKind]::Binary)
+        $published = $true
+        $key.Flush()
+    } finally { $key.Dispose() }
+} finally {
+    if (-not $published) { Remove-Item -LiteralPath $folder -Recurse -Force }
+}
 Write-Output (Join-Path $folder 'riido.exe')

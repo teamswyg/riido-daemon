@@ -83,15 +83,35 @@ try {
         if (-not $rejected -or $LASTEXITCODE -ne 0) { throw 'Failed installation disturbed a working legacy registration.' }
 
         # Concurrent administrators publish independently verified directories.
-        $jobs = 1..2 | ForEach-Object {
-            Start-Job -ScriptBlock {
-                param($reg,$certPin,$cliPin,$helperPin)
-                & $reg -PublisherCertificateSha256 $certPin -CliSha256 $cliPin -HelperSha256 $helperPin
-            } -ArgumentList $register,$pin,$cliHash,$helperHash
+        $alternate = Join-Path $tmp 'alternate'
+        Copy-Item -LiteralPath $expanded -Destination $alternate -Recurse
+        $secondCli = Join-Path $alternate 'riido.exe'
+        $secondHelper = Join-Path $alternate 'riido-cli-auth-helper.exe'
+        go build -trimpath -ldflags '-buildid=riido-registration-alternate' -o $secondCli ./cmd/riido
+        if ($LASTEXITCODE -ne 0) { throw 'Alternative CLI build failed.' }
+        go build -trimpath -ldflags '-buildid=riido-registration-alternate' -o $secondHelper ./cmd/riido-windows-custody
+        if ($LASTEXITCODE -ne 0) { throw 'Alternative helper build failed.' }
+        foreach ($file in @($secondCli,$secondHelper)) {
+            if ((Set-AuthenticodeSignature -LiteralPath $file -Certificate $cert -HashAlgorithm SHA256).Status -ne 'Valid') { throw 'Alternative image signature failed.' }
         }
+        $secondCliHash = (Get-FileHash $secondCli -Algorithm SHA256).Hash
+        $secondHelperHash = (Get-FileHash $secondHelper -Algorithm SHA256).Hash
+        if ($cliHash -eq $secondCliHash -or $helperHash -eq $secondHelperHash) { throw 'Updates must have different image pins.' }
+        $install = {
+            param($reg,$certPin,$cliPin,$helperPin)
+            & $reg -PublisherCertificateSha256 $certPin -CliSha256 $cliPin -HelperSha256 $helperPin
+        }
+        $alternateRegister = Join-Path $alternate 'windows-custody/Register-RiidoCliCustody.ps1'
+        $jobs = @(
+            Start-Job -ScriptBlock $install -ArgumentList $register,$pin,$cliHash,$helperHash
+            Start-Job -ScriptBlock $install -ArgumentList $alternateRegister,$pin,$secondCliHash,$secondHelperHash
+        )
         try {
             $updates = @($jobs | Wait-Job | Receive-Job -ErrorAction Stop)
             if ($updates.Count -ne 2) { throw 'Both registrations must finish.' }
+            # Neither the active nor retired image may consult stale legacy pins.
+            $key.SetValue('riido.exe',[byte[]]::new(32),$binary)
+            $key.SetValue('riido-cli-auth-helper.exe',[byte[]]::new(32),$binary)
             $current = $key.GetValue('Directory')
             $selected = Join-Path ([Text.Encoding]::UTF8.GetString($current,66,$current.Length-66)) 'riido.exe'
             if ($updates -notcontains $selected) { throw 'Unexpected selected release.' }

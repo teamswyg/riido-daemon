@@ -20,18 +20,18 @@ func registryBinary(root syscall.Handle, path, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer syscall.RegCloseKey(key)
-	var size, kind uint32
-	if err := syscall.RegQueryValueEx(key, wideString(name), nil, &kind, nil, &size); err != nil {
+	// Read the type, size and payload in one query so activation between a
+	// size probe and data read cannot transiently break the previous release.
+	b := make([]byte, maxMessageBytes)
+	size := uint32(len(b))
+	var kind uint32
+	if err := syscall.RegQueryValueEx(key, wideString(name), nil, &kind, &b[0], &size); err != nil {
 		return nil, err
 	}
-	if kind != syscall.REG_BINARY || size == 0 || size > maxMessageBytes {
+	if kind != syscall.REG_BINARY || size == 0 || size > uint32(len(b)) {
 		return nil, ErrUnavailable
 	}
-	b := make([]byte, size)
-	if err := syscall.RegQueryValueEx(key, wideString(name), nil, &kind, &b[0], &size); err != nil || kind != syscall.REG_BINARY || int(size) != len(b) {
-		return nil, ErrUnavailable
-	}
-	return b, nil
+	return b[:size], nil
 }
 
 func setRegistryBinary(name string, data []byte) error {
