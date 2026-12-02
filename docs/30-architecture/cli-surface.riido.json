@@ -145,7 +145,7 @@
       "name": "session",
       "root_help": "public",
       "owner": "cmd/riido, internal/standalonecli, internal/userauth",
-      "boundary": "A personal browser approval authorizes a single native session lease operation against the selected task and thread. Explicit release permits Riido to resume an external session. Heartbeat renews an active ten-minute lease. Push binds the queued summary to the same protected read login that resolved the thread. The monolith validates that grant when the worker delivers the summary. --wait reads its terminal job state.",
+      "boundary": "A personal browser approval authorizes a single native session lease operation against the selected task and thread. Explicit release permits Riido to resume an external session. Heartbeat renews an active ten-minute lease. A control-plane 404 on lease, push or run writes returns NOT_FOUND (exit 5) and prompts the caller to check the current account and thread selection. Push binds the queued summary to the same protected read login that resolved the thread. The monolith validates that grant when the worker delivers the summary. --wait reads its terminal job state.",
       "subcommands": [
         "link",
         "heartbeat",

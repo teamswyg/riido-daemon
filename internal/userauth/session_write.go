@@ -61,6 +61,9 @@ func (c *Client) SubmitSessionWrite(ctx context.Context, grant Credential, t Ses
 		}
 		return result, failure("SESSION_CONFLICT")
 	}
+	if status == http.StatusNotFound {
+		return result, failure("SESSION_TARGET_NOT_FOUND")
+	}
 	if status == 401 || status == 403 {
 		return result, failure("SESSION_NOT_AUTHORIZED")
 	}
@@ -132,6 +135,10 @@ func (c *Client) postSessionWriteLimited(ctx context.Context, endpoint, token st
 		return nil, 0, failure("HTTP_ERROR")
 	}
 	defer res.Body.Close()
+	// A hidden or missing target has no client-visible response details.
+	if res.StatusCode == http.StatusNotFound {
+		return nil, res.StatusCode, nil
+	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil || int64(len(raw)) > limit {
 		return nil, 0, failure("INVALID_RESPONSE")

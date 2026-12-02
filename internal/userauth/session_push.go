@@ -46,6 +46,9 @@ func (c *Client) SubmitSessionPush(ctx context.Context, grant Credential, target
 		}
 		return empty, failure("SESSION_CONFLICT")
 	}
+	if status == http.StatusNotFound {
+		return empty, failure("SESSION_TARGET_NOT_FOUND")
+	}
 	if status == http.StatusForbidden || status == http.StatusUnauthorized {
 		return empty, failure("SESSION_NOT_AUTHORIZED")
 	}
