@@ -67,6 +67,9 @@ func TestUserWorkSearchActualHTTPPages(t *testing.T) {
 	if err := runWork(h.io, []string{"search", "--workspace", "workspace-one", "--query", "hello", "--limit", "1"}); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(h.stdout.String(), "RD-1") {
+		t.Fatalf("missing work key in search output: %s", h.stdout.String())
+	}
 	if strings.ContainsRune(h.stdout.String(), '\x1b') || strings.Contains(h.stdout.String(), "\nfake") {
 		t.Fatal("unsafe text")
 	}

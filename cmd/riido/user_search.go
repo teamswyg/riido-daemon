@@ -55,10 +55,14 @@ func (c contextIO) runUserSearch(raw []string) error {
 	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "워크스페이스 %q 검색 %q\n", result.WorkspaceID, result.Query)
 		for _, item := range result.Items {
+			fmt.Fprintf(w, "  %q ", item.Kind)
+			if item.Key != nil {
+				fmt.Fprintf(w, "%q · ", *item.Key)
+			}
 			if item.TeamID == nil {
-				fmt.Fprintf(w, "  %q %q (id=%q, workspace=%q, matched=%q)\n", item.Kind, *item.Title, item.ID, result.WorkspaceID, item.MatchedFields)
+				fmt.Fprintf(w, "%q (id=%q, workspace=%q, matched=%q)\n", *item.Title, item.ID, result.WorkspaceID, item.MatchedFields)
 			} else {
-				fmt.Fprintf(w, "  %q %q (id=%q, team=%q, matched=%q)\n", item.Kind, *item.Title, item.ID, *item.TeamID, item.MatchedFields)
+				fmt.Fprintf(w, "%q (id=%q, team=%q, matched=%q)\n", *item.Title, item.ID, *item.TeamID, item.MatchedFields)
 			}
 		}
 		if result.Complete && len(result.Items) == 0 {
