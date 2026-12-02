@@ -36,7 +36,7 @@ func TestFollowWorkSearchFillsPageAcrossBudgetCuts(t *testing.T) {
 		limits = append(limits, q.Limit)
 		return pages[q.Cursor], nil
 	}
-	got, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3})
+	got, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}, false)
 	if err != nil || !got.Complete || got.NextCursor != nil || len(got.Items) != 2 || got.Items[1].ID != "b" || got.Limit != 3 {
 		t.Fatalf("bad merge: %+v %v", got, err)
 	}
@@ -54,7 +54,7 @@ func TestFollowWorkSearchStopsWithoutLosingReadPages(t *testing.T) {
 			}
 			return nil, userapi.ErrUnavailable
 		}
-		got, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3})
+		got, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}, false)
 		if err != nil || got.Complete || got.NextCursor == nil || *got.NextCursor != "c1" || len(got.Items) != 1 {
 			t.Fatalf("%+v %v", got, err)
 		}
@@ -67,7 +67,7 @@ func TestFollowWorkSearchStopsWithoutLosingReadPages(t *testing.T) {
 			calls++
 			return first(), nil
 		}
-		got, err := followWorkSearch(ctx, search, userapi.WorkSearchRequest{Limit: 3})
+		got, err := followWorkSearch(ctx, search, userapi.WorkSearchRequest{Limit: 3}, false)
 		if err != nil || calls != 1 || got.Complete || *got.NextCursor != "c1" {
 			t.Fatalf("%+v %v calls=%d", got, err, calls)
 		}
@@ -76,7 +76,7 @@ func TestFollowWorkSearchStopsWithoutLosingReadPages(t *testing.T) {
 		search := func(context.Context, userapi.WorkSearchRequest) (*userapi.WorkSearchPage, error) {
 			return nil, userapi.ErrPermission
 		}
-		if _, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}); !errors.Is(err, userapi.ErrPermission) {
+		if _, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}, false); !errors.Is(err, userapi.ErrPermission) {
 			t.Fatal(err)
 		}
 	})
@@ -87,7 +87,7 @@ func TestFollowWorkSearchStopsWithoutLosingReadPages(t *testing.T) {
 			}
 			return searchFollowPage(2, true, "", "a"), nil
 		}
-		if _, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}); !errors.Is(err, userapi.ErrInvalidResponse) {
+		if _, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}, false); !errors.Is(err, userapi.ErrInvalidResponse) {
 			t.Fatal(err)
 		}
 	})
@@ -111,5 +111,25 @@ func TestUserWorkSearchExplainsBudgetCutPage(t *testing.T) {
 	out := h.stdout.String()
 	if !strings.Contains(out, "제한 시간 안에 끝까지 찾지 못했습니다") || !strings.Contains(out, "cGFnZS10d28") || strings.Contains(out, "검색 결과가 없습니다") {
 		t.Fatal(out)
+	}
+}
+
+func TestFollowWorkSearchInteractiveReturnsFirstUsefulPage(t *testing.T) {
+	calls := 0
+	search := func(_ context.Context, q userapi.WorkSearchRequest) (*userapi.WorkSearchPage, error) {
+		calls++
+		switch q.Cursor {
+		case "":
+			return searchFollowPage(3, false, "after-empty"), nil
+		case "after-empty":
+			return searchFollowPage(3, false, "after-match", "a"), nil
+		default:
+			t.Fatal("unexpected request after first visible match")
+			return nil, nil
+		}
+	}
+	got, err := followWorkSearch(t.Context(), search, userapi.WorkSearchRequest{Limit: 3}, true)
+	if err != nil || calls != 2 || got.Complete || len(got.Items) != 1 || got.NextCursor == nil || *got.NextCursor != "after-match" {
+		t.Fatalf("page=%+v calls=%d err=%v", got, calls, err)
 	}
 }
