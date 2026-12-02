@@ -65,6 +65,51 @@ try {
     if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
         throw 'Signed normal-entry status did not return a confirmed empty isolated slot.'
     }
+    $registry = Get-Item -LiteralPath $registration
+    $active = $registry.GetValue('Directory')
+    if ($active[0] -ne 0 -or $active[1] -ne 1) { throw 'Expected a single versioned registration.' }
+    $binary = [Microsoft.Win32.RegistryValueKind]::Binary
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Riido\CLI Custody\v1', $true)
+    try {
+        # Recreate the prior released layout and exercise the actual helper path.
+        $key.SetValue('riido.exe',[Convert]::FromHexString($cliHash),$binary)
+        $key.SetValue('riido-cli-auth-helper.exe',[Convert]::FromHexString($helperHash),$binary)
+        $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes((Split-Path -Parent $installed)),$binary)
+        & $installed auth status --json | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Legacy registration stopped working.' }
+        $rejected = $false
+        try { & $register -PublisherCertificateSha256 $pin -CliSha256 ('0' * 64) -HelperSha256 $helperHash | Out-Null } catch { $rejected = $true }
+        & $installed auth status --json | Out-Null
+        if (-not $rejected -or $LASTEXITCODE -ne 0) { throw 'Failed installation disturbed a working legacy registration.' }
+
+        # Concurrent administrators publish independently verified directories.
+        $jobs = 1..2 | ForEach-Object {
+            Start-Job -ScriptBlock {
+                param($reg,$certPin,$cliPin,$helperPin)
+                & $reg -PublisherCertificateSha256 $certPin -CliSha256 $cliPin -HelperSha256 $helperPin
+            } -ArgumentList $register,$pin,$cliHash,$helperHash
+        }
+        try {
+            $updates = @($jobs | Wait-Job | Receive-Job -ErrorAction Stop)
+            if ($updates.Count -ne 2) { throw 'Both registrations must finish.' }
+            $current = $key.GetValue('Directory')
+            $selected = Join-Path ([Text.Encoding]::UTF8.GetString($current,66,$current.Length-66)) 'riido.exe'
+            if ($updates -notcontains $selected) { throw 'Unexpected selected release.' }
+            foreach ($image in $updates) {
+                & $image auth status --json | Out-Null
+                if (($image -eq $selected) -ne ($LASTEXITCODE -eq 0)) { throw 'Concurrent registration selected inconsistent binaries.' }
+            }
+            & $installed auth status --json | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw 'Retired release still accepted using legacy pins.' }
+            # A malformed new record may never fall back to old, valid pins.
+            $key.SetValue('Directory',[byte[]](0,2),$binary)
+            & $installed auth status --json | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
+        } finally {
+            $jobs | Remove-Job -Force
+            foreach ($image in $updates) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }
+        }
+    } finally { $key.Dispose(); $registry.Dispose() }
     & $cli auth status --json | Out-Null
     if ($LASTEXITCODE -eq 0) { throw 'Unregistered copy accessed protected status.' }
     Write-Output 'Signed CLI and helper enrollment, private pipes, empty-slot status, and unregistered-copy denial passed.'

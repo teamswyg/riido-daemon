@@ -25,7 +25,7 @@ signing and rejects providers that allow silent use. The current user's local
 registry holds encrypted credentials. Sign-out removes the credential record.
 For removal, an administrator removes the registration at
 `HKLM\SOFTWARE\Riido\CLI Custody\v1` and the registered program directory.
-Only the matching registered release can serve credentials.
+Only the matching registered release can serve credentials. The installer verifies both copies in a fresh directory before publishing their path and both digests in one registry update. An interrupted registration before publication leaves the previous release active. Existing registrations are recognized until the next successful update.
 
 The public signing identity and a release signed with it must be supplied for
 distribution. The unsigned CI archive cannot be registered. Acceptance requires
