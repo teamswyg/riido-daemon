@@ -32,3 +32,40 @@ distribution. The unsigned CI archive cannot be registered. Acceptance requires
 a physical interactive Windows account, native policy/denial/caching checks,
 staging OAuth login, refresh and logout. NSIS/MSIX and unattended services need
 separate integration.
+
+### Preparing a signed tag
+
+From a clean checkout of the intended release commit, prepare both x64 and ARM64
+inputs in a directory outside the checkout. Set `$Version` to the intended tag
+and `$Output` to that directory. For each `$Arch` (`amd64` or `arm64`):
+
+```powershell
+$env:CGO_ENABLED = '0'
+$env:GOOS = 'windows'
+$env:GOARCH = $Arch
+$cli = Join-Path $Output "riido_windows_${Arch}.exe"
+$helper = Join-Path $Output "riido-cli-auth-helper_windows_${Arch}.exe"
+go build -trimpath -buildvcs=true -ldflags "-s -w -X main.binaryVersion=$Version" -o $cli ./cmd/riido
+go build -trimpath -buildvcs=true -o $helper ./cmd/riido-windows-custody
+```
+
+Sign and timestamp both images using the organization's Authenticode process.
+After signing, create the release record and Authenticode-sign and timestamp it
+with the same publisher:
+
+```powershell
+$cliHash = (Get-FileHash $cli -Algorithm SHA256).Hash
+$helperHash = (Get-FileHash $helper -Algorithm SHA256).Hash
+$revision = (git rev-parse HEAD)
+$record = Join-Path $Output "riido-release_windows_${Arch}.psd1"
+"@{Version='$Version'; Revision='$revision'; Arch='$Arch'; CliSha256='$cliHash'; HelperSha256='$helperHash'}" |
+    Set-Content -LiteralPath $record -Encoding utf8BOM
+```
+
+Upload the two signed executables and signed record per architecture to a draft
+GitHub Release targeting that commit. Set repository variable
+`RIIDO_WINDOWS_PUBLISHER_SHA256` to the independently verified public signing
+certificate SHA-256 fingerprint before pushing the tag. The tag job verifies
+both signatures, the signed record, source revision, architecture and digests
+before writing the final ZIP. The two image digests can be read from the
+verified `WINDOWS_RELEASE.psd1` inside the published package.

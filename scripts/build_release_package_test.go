@@ -126,3 +126,20 @@ func TestDarwinTagReleaseRejectsMissingHelper(t *testing.T) {
 		})
 	}
 }
+
+func TestWindowsTagReleaseRequiresSignedPackage(t *testing.T) {
+	for _, arch := range []string{"amd64", "arm64"} {
+		t.Run(arch, func(t *testing.T) {
+			root := newReleaseBuildFixture(t)
+			cmd := releaseBuildCommand(t, root, "windows/"+arch+"/zip")
+			cmd.Env = append(cmd.Env, "GITHUB_REF=refs/tags/v1.2.3", "GITHUB_EVENT_NAME=push")
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "Windows tag release requires verified Authenticode inputs") {
+				t.Fatalf("unsigned release: %v %s", err, out)
+			}
+			if _, err := os.Stat(filepath.Join(root, "dist")); !os.IsNotExist(err) {
+				t.Fatal("failed build produced release output")
+			}
+		})
+	}
+}

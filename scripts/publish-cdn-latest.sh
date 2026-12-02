@@ -9,7 +9,7 @@ bucket="${RIIDO_CDN_BUCKET:-riido-production}"
 prefix="${RIIDO_CDN_PREFIX:-releases/safe/ai-agent}"
 distribution="${RIIDO_CLOUDFRONT_DISTRIBUTION_ID:-EWFLNFS69DNTL}"
 dry_run="${RIIDO_CDN_DRY_RUN:-false}"
-assets="riido-daemon_darwin_arm64.tar.gz riido-daemon_darwin_amd64.tar.gz riido-daemon_windows_amd64.zip riido-daemon_windows_arm64.zip SHA256SUMS"
+assets="riido-daemon_darwin_arm64.tar.gz riido-daemon_darwin_amd64.tar.gz riido-daemon_linux_arm64.tar.gz riido-daemon_linux_amd64.tar.gz riido-daemon_windows_amd64.zip riido-daemon_windows_arm64.zip SHA256SUMS"
 
 fail() { echo "$*" >&2; exit 1; }
 

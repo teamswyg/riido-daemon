@@ -127,8 +127,17 @@ func ServeLinuxCustody() error {
 		return ErrUnavailable
 	}
 	defer syscall.Close(peer.pidfd)
-	peer.trustedCLI, err = linuxTrustedCLI("/usr/libexec/riido-cli/riido")
+	exe, err := os.Stat(fmt.Sprintf("/proc/%d/exe", peer.pid))
 	if err != nil {
+		return ErrUnavailable
+	}
+	for _, path := range []string{"/usr/libexec/riido-cli/riido", "/usr/libexec/riido-cli/staging/riido"} {
+		if info, err := linuxTrustedCLI(path); err == nil && os.SameFile(info, exe) {
+			peer.trustedCLI = info
+			break
+		}
+	}
+	if peer.trustedCLI == nil {
 		return ErrUnavailable
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), helperTimeout)
@@ -199,8 +208,23 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 	if !req.Interactive {
 		return linuxResponse(false, nil, "INTERACTION_REQUIRED")
 	}
+	action := "io.riido.cli.custody"
+	if req.Operation == "installation-proof" {
+		proof, err := nativeInstallationProof(req.Key, value)
+		if err != nil {
+			return linuxResponse(false, nil, "INVALID_REQUEST")
+		}
+		switch proof.Scope {
+		case "comment:write":
+			action += ".comment-write"
+		case "session:write":
+			action += ".session-write"
+		default:
+			action += ".read"
+		}
+	}
 	subject := fmt.Sprintf("%d,%s,%d", peer.pid, peer.start, peer.uid)
-	if err := exec.CommandContext(ctx, "/usr/bin/pkcheck", "--action-id", "io.riido.cli.custody", "--process", subject, "--allow-user-interaction").Run(); err != nil {
+	if err := exec.CommandContext(ctx, "/usr/bin/pkcheck", "--action-id", action, "--process", subject, "--allow-user-interaction").Run(); err != nil {
 		return linuxResponse(false, nil, "INTERACTION_REQUIRED")
 	}
 	digest := sha256.Sum256([]byte(name))

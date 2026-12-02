@@ -24,6 +24,8 @@ Mirror paths:
 
 - releases/safe/ai-agent/riido-daemon_darwin_arm64.tar.gz
 - releases/safe/ai-agent/riido-daemon_darwin_amd64.tar.gz
+- releases/safe/ai-agent/riido-daemon_linux_amd64.tar.gz
+- releases/safe/ai-agent/riido-daemon_linux_arm64.tar.gz
 - releases/safe/ai-agent/riido-daemon_windows_amd64.zip
 - releases/safe/ai-agent/riido-daemon_windows_arm64.zip
 

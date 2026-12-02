@@ -32,6 +32,9 @@ fi
 if [ "$goos" = darwin ] && [[ "${GITHUB_REF:-}" = refs/tags/v* ]] && [ -z "$helper_bundle" ]; then
   echo "macOS tag release requires a signed CLI auth helper" >&2; exit 1
 fi
+if [ "$goos" = windows ] && [[ "${GITHUB_REF:-}" = refs/tags/v* ]]; then
+  echo "Windows tag release requires verified Authenticode inputs; use package-windows-signed.ps1" >&2; exit 1
+fi
 out_dir="$GITHUB_WORKSPACE/dist/${goos}_${goarch}"
 mkdir -p "$out_dir" "$RUNNER_TEMP"
 package_dir="$(mktemp -d "$RUNNER_TEMP/riido-package-${goos}-${goarch}.XXXXXX")"

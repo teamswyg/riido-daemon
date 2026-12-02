@@ -138,10 +138,9 @@ func (s linuxCustodyState) perform(ctx context.Context, name string, req request
 		}
 		return key.public()
 	case "installation-proof":
-		fields, err := installationObject(value, "resource", "client_id", "installation_intent", "challenge_hash", "key_fingerprint", "code", "redirect_uri", "code_challenge", "state", "expires_at")
-		var proof InstallationProof
-		if err != nil || len(fields) != 10 || json.Unmarshal(value, &proof) != nil || req.Key != installationStorageKey(proof.Resource) {
-			return nil, ErrUnavailable
+		proof, err := nativeInstallationProof(req.Key, value)
+		if err != nil {
+			return nil, err
 		}
 		wrapped, err := s.read(ctx, name+"-install")
 		if err != nil {

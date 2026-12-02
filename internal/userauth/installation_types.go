@@ -11,6 +11,7 @@ type InstallationKey struct {
 // InstallationProof is a typed, read-only authorization intent, never an
 // arbitrary signing payload. OS protection belongs to the caller's signer.
 type InstallationProof struct {
+	Scope          string `json:"scope,omitempty"`
 	Resource       string `json:"resource"`
 	ClientID       string `json:"client_id"`
 	Intent         string `json:"installation_intent"`

@@ -10,7 +10,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"syscall"
 	"time"
+	"unsafe"
 )
 
 // A distinct RSA-3072 credential key wraps random per-write AES-256 keys.
@@ -124,9 +126,10 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 			return nil, ErrUnavailable
 		}
 	case "installation-proof":
-		fields, err := installationObject(value, "resource", "client_id", "installation_intent", "challenge_hash", "key_fingerprint", "code", "redirect_uri", "code_challenge", "state", "expires_at")
-		if err != nil || len(fields) != 10 || json.Unmarshal(value, &proof) != nil || req.Key != installationStorageKey(proof.Resource) {
-			return nil, ErrUnavailable
+		var err error
+		proof, err = nativeInstallationProof(req.Key, value)
+		if err != nil {
+			return nil, err
 		}
 	default:
 		return nil, ErrUnavailable
@@ -162,6 +165,15 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 	msg, err := proof.message(pub, time.Now())
 	if err != nil {
 		return nil, err
+	}
+	scope := proof.Scope
+	if scope == "" {
+		scope = "read"
+	}
+	// Microsoft Software KSP consumes this transient context on this key handle.
+	label, err := syscall.UTF16FromString("Authorize Riido CLI (" + scope + ")")
+	if err != nil || key.set("Use Context", unsafe.Pointer(&label[0]), uintptr(len(label)*2)) != nil {
+		return nil, ErrUnavailable
 	}
 	sig, err := key.signature(msg)
 	if err != nil || !time.Unix(proof.ExpiresAt, 0).After(time.Now()) {

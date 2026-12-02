@@ -13,4 +13,34 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.read">
+    <description>Authorize Riido CLI to read this account’s Riido data</description>
+    <message>Authenticate as yourself to read this account’s Riido data.</message>
+    <message xml:lang="ko">Riido CLI의 데이터 조회를 승인합니다. 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.comment-write">
+    <description>Authorize Riido CLI to post a comment with Riido CLI (comment:write)</description>
+    <message>Authenticate as yourself to post a comment with Riido CLI (comment:write).</message>
+    <message xml:lang="ko">Riido CLI의 댓글 작성을 승인합니다 (comment:write). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.session-write">
+    <description>Authorize Riido CLI to modify a linked session with Riido CLI (session:write)</description>
+    <message>Authenticate as yourself to modify a linked session with Riido CLI (session:write).</message>
+    <message xml:lang="ko">Riido CLI의 연결된 세션 변경을 승인합니다 (session:write). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
 </policyconfig>
