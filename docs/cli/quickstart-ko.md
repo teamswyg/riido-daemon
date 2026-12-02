@@ -81,11 +81,11 @@ riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니
 세션 요약을 보내려면 대상 작업의 스레드를 선택하고 세션을 연결하세요. thread list 결과의 스레드 ID와 session link 결과의 lease ID를 아래 명령에 넣으세요.
 
 ```sh
-riido thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID"
 THREAD_ID='대상 스레드 ID'
-riido session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --thread-id "$THREAD_ID" --idempotency-key link-1
+riido session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --idempotency-key link-1
 LEASE_ID='연결 결과의 lease ID'
-riido session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1
+riido session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1
 ```
 
 push가 돌려준 작업 ID로 riido job status <JOB-ID> 또는 riido job wait <JOB-ID>를 실행하세요. 대기 중에는 riido job cancel <JOB-ID>로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido run --help에서 확인하세요.

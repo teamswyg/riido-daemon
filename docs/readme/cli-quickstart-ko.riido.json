@@ -113,7 +113,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido thread list --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nTHREAD_ID='대상 스레드 ID'\nriido session link --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --thread-id \"$THREAD_ID\" --idempotency-key link-1\nLEASE_ID='연결 결과의 lease ID'\nriido session push --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --thread-id \"$THREAD_ID\" --lease-id \"$LEASE_ID\" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1"
+      "code": "riido thread list --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\"\nTHREAD_ID='대상 스레드 ID'\nriido session link --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --thread-id \"$THREAD_ID\" --idempotency-key link-1\nLEASE_ID='연결 결과의 lease ID'\nriido session push --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --thread-id \"$THREAD_ID\" --lease-id \"$LEASE_ID\" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1"
     },
     {
       "kind": "paragraph",
