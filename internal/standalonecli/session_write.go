@@ -15,11 +15,16 @@ type SessionWriteResult struct {
 	Action      string                 `json:"action"`
 	Key         string                 `json:"idempotency_key"`
 	DryRun      bool                   `json:"dry_run"`
+	Job         *userauth.JobStatus    `json:"job,omitempty"`
 	Lease       *userauth.SessionLease `json:"lease,omitempty"`
 }
 
-func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, team, thread, action, key, lease string, dry bool) (SessionWriteResult, error) {
-	if !userauth.ValidSessionWriteOperation(action, key, lease) || thread != "" && !userapi.ValidThreadReadID(thread) {
+func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, team, thread, action, key, lease, summary string, dry, wait bool) (SessionWriteResult, error) {
+	validationAction := action
+	if action == "push" {
+		validationAction = "heartbeat"
+	}
+	if (action == "push") != userauth.ValidSessionSummary(summary) || (action != "push" && (summary != "" || wait)) || !userauth.ValidSessionWriteOperation(validationAction, key, lease) || thread != "" && !userapi.ValidThreadReadID(thread) {
 		return SessionWriteResult{}, userapi.ErrInvalidRequest
 	}
 	result, err := readCPWorkReference(ctx, s, workspace, work, []string{team}, userauth.ErrThreadReadUnsupported, func(ctx context.Context, client userauth.SessionReadClient, w, task string) (SessionWriteResult, error) {
@@ -39,7 +44,7 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 		}
 		for _, v := range threads.Threads {
 			if v.ThreadID == thread && v.TaskID == task {
-				return SessionWriteResult{w, task, thread, person.ID, action, key, dry, nil}, nil
+				return SessionWriteResult{WorkspaceID: w, WorkID: task, ThreadID: thread, AccountID: person.ID, Action: action, Key: key, DryRun: dry}, nil
 			}
 		}
 		return SessionWriteResult{}, userapi.ErrThreadNotRetained
@@ -48,11 +53,26 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 		return result, err
 	}
 	err = s.withWriteApproval(ctx, userauth.SessionWriteScope, func(c *userauth.Client, g userauth.Credential) error {
-		saved, err := c.SubmitSessionWrite(ctx, g, userauth.SessionWrite{WorkspaceID: result.WorkspaceID, TaskID: result.WorkID, ThreadID: result.ThreadID, Action: action, Key: key, LeaseID: lease}, result.AccountID)
+		target := userauth.SessionWrite{WorkspaceID: result.WorkspaceID, TaskID: result.WorkID, ThreadID: result.ThreadID, Action: action, Key: key, LeaseID: lease}
+		if action == "push" {
+			job, err := c.SubmitSessionPush(ctx, g, target, result.AccountID, summary)
+			if err == nil {
+				result.Job = &job
+			}
+			return err
+		}
+		saved, err := c.SubmitSessionWrite(ctx, g, target, result.AccountID)
 		if err == nil {
 			result.Lease = &saved
 		}
 		return err
 	})
+	if err == nil && wait && result.Job != nil {
+		job, waitErr := s.Job(ctx, result.Job.ID, "wait", false)
+		if waitErr != nil {
+			return result, waitErr
+		}
+		result.Job = &job
+	}
 	return result, err
 }

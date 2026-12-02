@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"runtime"
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -13,7 +12,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-const sessionUsage = "riido session <link|heartbeat|release> --work <KEY|ID> [--workspace <ID>] [--thread-id <ID>] [--lease-id <ID>] [--idempotency-key <KEY>] [--dry-run] [--json]"
+const sessionUsage = "riido session <link|heartbeat|release|push> --work <KEY|ID> [--workspace <ID>] [--thread-id <ID>] [--lease-id <ID>] [--summary <TEXT>] [--wait] [--idempotency-key <KEY>] [--dry-run] [--json]"
 
 func runExternalSession(c contextIO, raw []string) error {
 	id := contextcli.NewRequestID()
@@ -23,10 +22,10 @@ func runExternalSession(c contextIO, raw []string) error {
 		return nil
 	}
 	action := raw[0]
-	if action != "link" && action != "heartbeat" && action != "release" {
+	if action != "link" && action != "heartbeat" && action != "release" && action != "push" {
 		return fail(contextcli.Fail(contextcli.CodeUsage, "외부 세션 명령을 확인하세요", sessionUsage))
 	}
-	args, usageErr := c.parseCPWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--thread-id", "--lease-id", "--idempotency-key"}, Bools: []string{"--dry-run"}, UseWorkspace: true})
+	args, usageErr := c.parseCPWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--thread-id", "--lease-id", "--idempotency-key", "--summary"}, Bools: []string{"--dry-run", "--wait"}, UseWorkspace: true})
 	if usageErr != nil {
 		return fail(usageErr)
 	}
@@ -38,16 +37,21 @@ func runExternalSession(c contextIO, raw []string) error {
 	if !args.HasValue("--idempotency-key") {
 		key = id
 	}
-	if !userauth.ValidSessionWriteOperation(action, key, lease) || len(args.Positionals) != 0 {
-		return fail(contextcli.Fail(contextcli.CodeUsage, "link는 lease ID 없이, heartbeat와 release는 기존 lease ID로 실행하세요", sessionUsage))
+	summary, wait := args.Value("--summary"), args.Bool("--wait")
+	validationAction := action
+	if action == "push" {
+		validationAction = "heartbeat"
+	}
+	if (action == "push") != userauth.ValidSessionSummary(summary) || action != "push" && (summary != "" || wait) || !userauth.ValidSessionWriteOperation(validationAction, key, lease) || len(args.Positionals) != 0 {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "link는 lease ID 없이 실행하세요. push에는 기존 lease ID와 요약이 필요합니다. heartbeat와 release에는 기존 lease ID가 필요합니다.", sessionUsage))
 	}
 	work, team, usageErr := userCPWorkTarget(args)
 	if usageErr != nil {
 		return fail(usageErr)
 	}
 	dry := args.Bool("--dry-run")
-	if c.environment().Mode == contextcli.ModeAgent || (!dry && (args.NoInput || runtime.GOOS != "darwin")) {
-		return fail(contextcli.Fail(contextcli.CodeUnsupported, "외부 세션 변경은 macOS 사용자 터미널의 브라우저 승인이 필요합니다", "macOS 사용자 터미널에서 --no-input 없이 실행하세요"))
+	if c.environment().Mode == contextcli.ModeAgent || (!dry && args.NoInput) {
+		return fail(contextcli.Fail(contextcli.CodeUnsupported, "외부 세션 변경은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
@@ -59,8 +63,13 @@ func runExternalSession(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	out, err := s.ChangeExternalSession(ctx, args.Workspace, work, team, args.Value("--thread-id"), action, key, lease, dry)
+	out, err := s.ChangeExternalSession(ctx, args.Workspace, work, team, args.Value("--thread-id"), action, key, lease, summary, dry, wait)
 	if err != nil {
+		if out.Job != nil {
+			pollErr := jobCommandError(err)
+			pollErr.NextAction = "이미 접수된 작업을 다시 확인하세요: riido job status " + out.Job.ID
+			return fail(pollErr)
+		}
 		if errors.Is(err, userapi.ErrAmbiguousWorkReference) {
 			return fail(contextcli.Fail(contextcli.CodeConflict, "작업이나 스레드를 한 개로 정할 수 없습니다", "riido thread list --work 로 확인하고 --thread-id 및 작업 범위를 지정하세요"))
 		}
@@ -79,9 +88,17 @@ func runExternalSession(c contextIO, raw []string) error {
 		}
 		return fail(userAuthError(err))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, out), func(w io.Writer, _ any) {
+	var data any = out
+	if out.Job != nil {
+		data = out.Job
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, data), func(w io.Writer, _ any) {
 		if out.DryRun {
 			fmt.Fprintf(w, "미리보기 · %s · 작업 %s · 스레드 %s · 계정 %s\n", action, out.WorkID, out.ThreadID, out.AccountID)
+			return
+		}
+		if out.Job != nil {
+			fmt.Fprintf(w, "동기화 작업 %s · %s\n", out.Job.ID, out.Job.State)
 			return
 		}
 		fmt.Fprintf(w, "%s · 스레드 %s · lease %s · %s · 갱신 시각 한도 %s\n", action, out.ThreadID, out.Lease.LeaseID, out.Lease.State, out.Lease.ExpiresAt.Format(time.RFC3339))

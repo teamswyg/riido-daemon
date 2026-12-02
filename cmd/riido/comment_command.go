@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"runtime"
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -36,9 +35,7 @@ func runComment(c contextIO, raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent || (args.NoInput && !dryRun) {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "댓글 작성은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
 	}
-	if !dryRun && runtime.GOOS != "darwin" {
-		return fail(contextcli.Fail(contextcli.CodeUnsupported, "이 플랫폼은 댓글 작성 승인을 지원하지 않습니다", "지원되는 macOS CLI에서 작성하세요"))
-	}
+
 	target, team, err := userWorkTarget(args, args.Value("--work"))
 	if err != nil {
 		return fail(err)
