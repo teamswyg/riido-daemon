@@ -9,6 +9,9 @@ import (
 )
 
 func main() {
+	if runAuthorizationChild(os.Args[1:]) {
+		return
+	}
 	cliconfig.UseInstalledChannel(currentInstallChannel())
 	if err := run(os.Args[1:]); err != nil {
 		var reported reportedExit

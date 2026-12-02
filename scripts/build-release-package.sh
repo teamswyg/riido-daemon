@@ -32,6 +32,9 @@ fi
 if [ "$goos" = darwin ] && [[ "${GITHUB_REF:-}" = refs/tags/v* ]] && [ -z "$helper_bundle" ]; then
   echo "macOS tag release requires a signed CLI auth helper" >&2; exit 1
 fi
+if [ "$goos" = windows ] && [[ "${GITHUB_REF:-}" = refs/tags/v* ]]; then
+  echo "Windows tag release requires verified Authenticode inputs; use package-windows-signed.ps1" >&2; exit 1
+fi
 out_dir="$GITHUB_WORKSPACE/dist/${goos}_${goarch}"
 mkdir -p "$out_dir" "$RUNNER_TEMP"
 package_dir="$(mktemp -d "$RUNNER_TEMP/riido-package-${goos}-${goarch}.XXXXXX")"
@@ -39,8 +42,19 @@ archive_stage="$(mktemp -d "$out_dir/.archive.XXXXXX")"
 trap 'rm -rf "$package_dir" "$archive_stage"' EXIT
 binary="riido"
 [ "$goos" != windows ] || binary="riido.exe"
+if [ "$goos" = linux ]; then export CGO_ENABLED=0; fi
 GOOS="$goos" GOARCH="$goarch" go build \
   -trimpath -ldflags "$ldflags" -o "$package_dir/$binary" ./cmd/riido
+if [ "$goos" = linux ]; then
+  mkdir -p "$package_dir/linux-custody"
+  cp packaging/linux-cli-custody/* "$package_dir/linux-custody/"
+  CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" go build -trimpath -o "$package_dir/linux-custody/riido-cli-custody" ./cmd/riido-linux-custody
+fi
+if [ "$goos" = windows ]; then
+  mkdir -p "$package_dir/windows-custody"
+  cp packaging/windows-cli-custody/* "$package_dir/windows-custody/"
+  CGO_ENABLED=0 GOOS=windows GOARCH="$goarch" go build -trimpath -ldflags "$ldflags" -o "$package_dir/riido-cli-auth-helper.exe" ./cmd/riido-windows-custody
+fi
 cp LICENSE NOTICE.md "$package_dir/"
 printf '%s\n' "$version" > "$package_dir/VERSION"
 if [ -n "$helper_bundle" ]; then

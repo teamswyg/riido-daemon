@@ -52,7 +52,7 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	}
 	var configDir, cacheDir string
 	switch runtime.GOOS {
-	case "darwin":
+	case "darwin", "linux":
 		configDir, err = os.UserConfigDir()
 	case "windows":
 		cacheDir, err = os.UserCacheDir()
@@ -66,7 +66,7 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	if err != nil {
 		return nil, err
 	}
-	native := securecredential.Store{HelperPath: helper, Interactive: !args.NoInput, SharedSession: !args.NoInput, LockDir: locks}
+	native := securecredential.NewPlatformStore(helper, locks, !args.NoInput)
 	store, err := standalonecli.NewProtectedStore(native, origin, authOrigin)
 	if err != nil {
 		return nil, err

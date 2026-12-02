@@ -50,10 +50,12 @@ func TestPublishCDNLatestDryRunSyncWritesEvidenceWithoutInvalidation(t *testing.
 		t.Fatalf("dry-run sync failed: %v\n%s", err, out)
 	}
 	log := string(readFile(t, awsLog))
-	if strings.Count(log, "s3 cp ") != 5 || !strings.Contains(log, "--dryrun") {
+	if strings.Count(log, "s3 cp ") != 7 || !strings.Contains(log, "--dryrun") {
 		t.Fatalf("unexpected aws dry-run log: %s", log)
 	}
 	for _, want := range []string{
+		"riido-daemon_linux_amd64.tar.gz",
+		"riido-daemon_linux_arm64.tar.gz",
 		"riido-daemon_windows_amd64.zip",
 		"riido-daemon_windows_arm64.zip",
 	} {

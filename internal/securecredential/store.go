@@ -31,9 +31,10 @@ type Store struct {
 	LockDir     string
 	// SharedSession lets an interactive command reuse one verified helper
 	// process, so the OS asks for user confirmation once per command.
-	SharedSession bool
-	verify        func(context.Context, string) error
-	run           func(context.Context, string, []byte) ([]byte, error)
+	SharedSession   bool
+	systemTransport func(context.Context, []byte) ([]byte, error)
+	verify          func(context.Context, string) error
+	run             func(context.Context, string, []byte) ([]byte, error)
 }
 type request struct {
 	Version     int    `json:"version"`
@@ -142,15 +143,18 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 	if !validKey.MatchString(s.Key) {
 		return nil, ErrUnavailable
 	}
+	body, err := json.Marshal(request{Version: 1, Operation: op, Key: s.Key, Interactive: s.Interactive, Value: base64.StdEncoding.EncodeToString(value)})
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	if s.systemTransport != nil {
+		return s.systemTransport(ctx, body)
+	}
 	verify := s.verify
 	if verify == nil {
 		verify = verifyHelper
 	}
 	if err := verify(ctx, s.HelperPath); err != nil {
-		return nil, ErrUnavailable
-	}
-	body, err := json.Marshal(request{Version: 1, Operation: op, Key: s.Key, Interactive: s.Interactive, Value: base64.StdEncoding.EncodeToString(value)})
-	if err != nil {
 		return nil, ErrUnavailable
 	}
 	run := s.run

@@ -67,6 +67,7 @@ jobs:
           mkdir -p dist
           gh release download "$RIIDO_RELEASE_TAG" --dir dist \
             --pattern "riido-daemon_darwin_*.tar.gz" \
+            --pattern "riido-daemon_linux_*.tar.gz" \
             --pattern "riido-daemon_windows_*.zip" \
             --pattern "SHA256SUMS"
       - name: Verify CDN mirror payload

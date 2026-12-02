@@ -19,6 +19,8 @@ func newCDNDistFixture(t *testing.T, version string) string {
 	assets := []string{
 		"riido-daemon_darwin_arm64.tar.gz",
 		"riido-daemon_darwin_amd64.tar.gz",
+		"riido-daemon_linux_amd64.tar.gz",
+		"riido-daemon_linux_arm64.tar.gz",
 		"riido-daemon_windows_amd64.zip",
 		"riido-daemon_windows_arm64.zip",
 	}

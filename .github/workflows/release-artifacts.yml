@@ -2,18 +2,18 @@ name: release-artifacts
 
 on:
   pull_request:
-    paths: [".github/workflows/release-artifacts.yml", "scripts/**", "native/cli-auth-helper/**", "tools/clihelperpackage/**", "cmd/riido/**", "internal/**", "docs/20-domain/**", "docs/30-architecture/**", "go.mod", "go.sum"]
+    paths: [".github/workflows/release-artifacts.yml", "scripts/**", "native/cli-auth-helper/**", "tools/clihelperpackage/**", "cmd/riido/**", "cmd/riido-*-custody/**", "packaging/*-cli-custody/**", "internal/**", "docs/20-domain/**", "docs/30-architecture/**", "go.mod", "go.sum"]
   push:
     branches: ["**"]
     tags: ["v*"]
-    paths: [".github/workflows/release-artifacts.yml", "scripts/**", "native/cli-auth-helper/**", "tools/clihelperpackage/**", "cmd/riido/**", "internal/**", "docs/20-domain/**", "docs/30-architecture/**", "go.mod", "go.sum"]
+    paths: [".github/workflows/release-artifacts.yml", "scripts/**", "native/cli-auth-helper/**", "tools/clihelperpackage/**", "cmd/riido/**", "cmd/riido-*-custody/**", "packaging/*-cli-custody/**", "internal/**", "docs/20-domain/**", "docs/30-architecture/**", "go.mod", "go.sum"]
 
 permissions: { contents: write }
 
 jobs:
   build:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ${{ matrix.target == 'darwin/amd64/tar' && 'macos-15-intel' || matrix.target == 'darwin/arm64/tar' && 'macos-15' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.target == 'darwin/amd64/tar' && 'macos-15-intel' || matrix.target == 'darwin/arm64/tar' && 'macos-15' || startsWith(matrix.target, 'windows/') && startsWith(github.ref, 'refs/tags/v') && 'windows-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -33,12 +33,15 @@ jobs:
           cache: false
 
       - name: Verify no non-Riido Go dependencies
+        if: runner.os != 'Windows'
         run: scripts/verify-go-dependencies.sh
 
       - name: Test
+        if: runner.os != 'Windows'
         run: go test ./...
 
       - name: Verify helper release gate fixtures
+        if: runner.os != 'Windows'
         run: python3 -m unittest discover -s scripts -p 'verify_macos_helper_test.py'
 
       - name: Verify native helper fixtures
@@ -55,10 +58,31 @@ jobs:
           scripts/consume-macos-release-input.sh "${arch%/tar}"
 
       - name: Build package
+        if: runner.os != 'Windows'
         shell: bash
         env:
           CGO_ENABLED: "0"
         run: scripts/build-release-package.sh "${{ matrix.target }}"
+
+      - name: Package signed Windows tag inputs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+          PUBLISHER: ${{ vars.RIIDO_WINDOWS_PUBLISHER_SHA256 }}
+        run: |
+          if ($env:PUBLISHER -notmatch '^[0-9a-fA-F]{64}$') { throw 'Configure the public RIIDO_WINDOWS_PUBLISHER_SHA256 certificate fingerprint.' }
+          $arch = $env:TARGET.Split('/')[1]
+          $dir = Join-Path $env:RUNNER_TEMP "signed-$arch"
+          New-Item -Type Directory -Path $dir | Out-Null
+          foreach ($pattern in @("riido_windows_${arch}.exe","riido-cli-auth-helper_windows_${arch}.exe","riido-release_windows_${arch}.psd1")) {
+              gh release download $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --dir $dir --pattern $pattern
+              if ($LASTEXITCODE -ne 0) { throw "Missing release input $pattern." }
+          }
+          ./scripts/package-windows-signed.ps1 -Arch $arch -Version $env:GITHUB_REF_NAME -Publisher $env:PUBLISHER -InputDirectory $dir -OutputDirectory "dist/windows_$arch"
+          "RIIDO_RELEASE_ARTIFACT_NAME=riido-daemon-windows-$arch" >> $env:GITHUB_ENV
+          "RIIDO_RELEASE_ARTIFACT_PATH=dist/windows_$arch/riido-daemon_windows_${arch}.zip" >> $env:GITHUB_ENV
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v7.0.1

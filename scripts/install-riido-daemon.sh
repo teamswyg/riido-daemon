@@ -16,6 +16,7 @@ path_dir=""
 channel_marker="INSTALL_CHANNEL"
 helper_bundle="RiidoCLIAuthHelper.app"
 helper_manifest="CLI_AUTH_HELPER.json"
+linux_system_cli=""
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 need() {
   command -v "$1" >/dev/null 2>&1 || fail "$1 is required"
@@ -116,6 +117,45 @@ install_package_files() {
   rm -rf "$install_dir/$helper_bundle"
   rm -f "$install_dir/$helper_manifest"
 }
+install_linux_custody() {
+  mode="${RIIDO_DAEMON_LINUX_CUSTODY:-auto}"
+  case "$mode" in
+    auto) [ -d /run/systemd/system ] && [ -c /dev/tpmrm0 ] || return 0 ;;
+    user) return 0 ;;
+    system) ;;
+    *) fail "RIIDO_DAEMON_LINUX_CUSTODY must be auto, system or user" ;;
+  esac
+  if [ ! -d "$tmp_dir/package/linux-custody" ]; then
+    [ "$mode" != system ] || fail "this release has no Linux custody package"
+    return 0
+  fi
+  as_root=""
+  if [ "$(id -u)" != 0 ]; then
+    need sudo
+    as_root=sudo
+  fi
+  echo "Linux 개인 로그인을 위해 시스템에 CLI와 인증 서비스를 설치합니다."
+  # Copy before rechecking: a privileged process never executes files out of the
+  # user-writable extraction directory. Read only the required archive members.
+  $as_root /bin/sh -eu -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    export PATH
+    umask 077
+    work="$(mktemp -d /var/tmp/riido-cli.XXXXXXXX)"
+    trap "rm -rf -- $work" EXIT
+    cp -- "$1" "$work/package.tar.gz"
+    cd "$work"
+    printf "%s  package.tar.gz\n" "$2" | sha256sum -c --status
+    mkdir linux-custody
+    for member in riido VERSION linux-custody/riido-cli-custody linux-custody/riido-cli-open-authorization linux-custody/riido-cli-custody.socket linux-custody/riido-cli-custody@.service linux-custody/io.riido.cli.custody.policy linux-custody/install-system.sh; do
+      tar -xOzf package.tar.gz "./$member" > "$member"
+      test -s "$member"
+    done
+    /bin/sh linux-custody/install-system.sh "$3"
+  ' sh "$tmp_dir/$asset" "$expected" "${channel:-latest}"
+  linux_system_cli=/usr/libexec/riido-cli/riido
+  [ "$channel" != staging ] || linux_system_cli=/usr/libexec/riido-cli/staging/riido
+}
 profile_file() {
   case "$(basename "${SHELL:-sh}")" in
     zsh) echo "$HOME/.zshrc" ;;
@@ -149,7 +189,7 @@ print_next_steps() {
   echo ""
   echo "다음 단계:"
   echo "  $command_name doctor       설치 상태 확인"
-  if [ -d "$install_dir/$helper_bundle" ]; then
+  if [ -d "$install_dir/$helper_bundle" ] || [ -n "$linux_system_cli" ]; then
     echo "  $command_name auth login   브라우저로 로그인"
   fi
   echo "  $command_name help         자주 쓰는 명령 보기"
@@ -210,10 +250,25 @@ main() {
   mkdir -p "$install_dir"
   # The staging link must name the real directory even for a relative override.
   install_dir="$(cd "$install_dir" && pwd)"
-  rm -f "$install_dir/riido"
-  install -m 0755 "$tmp_dir/package/riido" "$install_dir/riido"
-  install_package_files "$tmp_dir/package"
-  write_channel_marker
+  if [ "$os" = linux ]; then
+    install_linux_custody
+  fi
+  if [ -n "$linux_system_cli" ]; then
+    if [ "$install_dir/riido" != "$linux_system_cli" ]; then
+      link_stage="$(mktemp -d "$install_dir/.riido-link.XXXXXXXX")"
+      ln -s "$linux_system_cli" "$link_stage/riido"
+      mv -fT "$link_stage/riido" "$install_dir/riido"
+      rmdir "$link_stage"
+    fi
+  else
+    rm -f "$install_dir/riido"
+    install -m 0755 "$tmp_dir/package/riido" "$install_dir/riido"
+    install_package_files "$tmp_dir/package"
+    write_channel_marker
+    if [ "$os" = linux ] && [ -d "$tmp_dir/package/linux-custody" ]; then
+      echo "사용자 전용 설치입니다. 개인 로그인 설치에는 systemd와 TPM 2.0이 필요합니다."
+    fi
+  fi
   link_staging_command
   echo "riido-daemon installed: $install_dir/riido"
   [ "$channel" != staging ] || echo "riido-staging command: $link_dir/$command_name"

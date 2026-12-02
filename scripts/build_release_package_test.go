@@ -27,6 +27,11 @@ func TestReleasePackageIgnoresStaleHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, entry := range []string{"linux-custody/riido-cli-custody", "linux-custody/riido-cli-custody.socket", "linux-custody/io.riido.cli.custody.policy"} {
+		if !strings.Contains(string(out), entry+"\n") {
+			t.Fatalf("missing Linux custody asset %s", entry)
+		}
+	}
 	if strings.Contains(string(out), "CLI_AUTH_HELPER") {
 		t.Fatalf("stale helper leaked: %s", out)
 	}
@@ -59,6 +64,9 @@ func newReleaseBuildFixture(t *testing.T) string {
 		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.CopyFS(filepath.Join(root, "packaging", "linux-cli-custody"), os.DirFS("../packaging/linux-cli-custody")); err != nil {
+		t.Fatal(err)
 	}
 	for _, name := range []string{"LICENSE", "NOTICE.md"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0o644); err != nil {
@@ -111,6 +119,23 @@ func TestDarwinTagReleaseRejectsMissingHelper(t *testing.T) {
 			out, err := cmd.CombinedOutput()
 			if err == nil || !strings.Contains(string(out), "macOS tag release requires a signed CLI auth helper") {
 				t.Fatalf("missing helper not rejected: %v %s", err, out)
+			}
+			if _, err := os.Stat(filepath.Join(root, "dist")); !os.IsNotExist(err) {
+				t.Fatal("failed build produced release output")
+			}
+		})
+	}
+}
+
+func TestWindowsTagReleaseRequiresSignedPackage(t *testing.T) {
+	for _, arch := range []string{"amd64", "arm64"} {
+		t.Run(arch, func(t *testing.T) {
+			root := newReleaseBuildFixture(t)
+			cmd := releaseBuildCommand(t, root, "windows/"+arch+"/zip")
+			cmd.Env = append(cmd.Env, "GITHUB_REF=refs/tags/v1.2.3", "GITHUB_EVENT_NAME=push")
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "Windows tag release requires verified Authenticode inputs") {
+				t.Fatalf("unsigned release: %v %s", err, out)
 			}
 			if _, err := os.Stat(filepath.Join(root, "dist")); !os.IsNotExist(err) {
 				t.Fatal("failed build produced release output")

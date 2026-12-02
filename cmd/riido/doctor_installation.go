@@ -47,6 +47,12 @@ func (c contextIO) doctorInstallation(env contextcli.Environment) []doctorCheck 
 	_, manifestErr := os.Lstat(manifestPath)
 	bundleInfo, bundleErr := os.Lstat(bundle)
 	if errors.Is(manifestErr, os.ErrNotExist) && errors.Is(bundleErr, os.ErrNotExist) {
+		if runtime.GOOS == "linux" {
+			return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorSkip, Detail: "Linux 개인 로그인은 관리자 설치용 TPM2·polkit 시스템 서비스를 사용합니다. riido doctor --check-api로 실제 사용자 연결을 확인하세요"})
+		}
+		if runtime.GOOS == "windows" {
+			return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorUnsupported, Detail: "현재 Windows 배포에는 개인 로그인에 필요한 보호 도우미가 없습니다. Riido 웹에서 작업 에이전트를 이용하세요"})
+		}
 		return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorWarn, Detail: "인증 도우미가 없는 legacy 설치입니다. 설치 확인은 로그인 성공을 뜻하지 않습니다"})
 	}
 	fail := func(detail string) []doctorCheck {
