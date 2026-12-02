@@ -18,7 +18,7 @@ type workSearchFunc func(context.Context, userapi.WorkSearchRequest) (*userapi.W
 // early at the server scan budget. A first-page error fails the command as
 // before; a later error or the command deadline keeps the pages already read and
 // returns their continuation cursor, so the result stays incomplete but honest.
-func followWorkSearch(ctx context.Context, search workSearchFunc, q userapi.WorkSearchRequest) (*userapi.WorkSearchPage, error) {
+func followWorkSearch(ctx context.Context, search workSearchFunc, q userapi.WorkSearchRequest, firstMatches bool) (*userapi.WorkSearchPage, error) {
 	page, err := search(ctx, q)
 	if err != nil {
 		return nil, err
@@ -28,6 +28,9 @@ func followWorkSearch(ctx context.Context, search workSearchFunc, q userapi.Work
 		seen[item.Kind+":"+item.ID] = true
 	}
 	for !page.Complete && len(page.Items) < page.Limit {
+		if firstMatches && len(page.Items) > 0 {
+			break
+		}
 		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < searchFollowReserve {
 			break
 		}
