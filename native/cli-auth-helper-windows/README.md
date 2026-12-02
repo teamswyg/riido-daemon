@@ -2,7 +2,7 @@
 
 RIID-5971, parent RIID-5900. This is a measurement tool, not a CLI auth helper.
 The [custody contract](../../docs/30-architecture/cli-auth-custody.md) remains
-authoritative. Windows user authentication is still unavailable.
+authoritative. The separately packaged Windows helper and administrator registration are described in [the Windows package instructions](../../packaging/windows-cli-custody/README.md).
 
 ## What it measures
 

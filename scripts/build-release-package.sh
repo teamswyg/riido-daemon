@@ -47,6 +47,11 @@ if [ "$goos" = linux ]; then
   cp packaging/linux-cli-custody/* "$package_dir/linux-custody/"
   CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" go build -trimpath -o "$package_dir/linux-custody/riido-cli-custody" ./cmd/riido-linux-custody
 fi
+if [ "$goos" = windows ]; then
+  mkdir -p "$package_dir/windows-custody"
+  cp packaging/windows-cli-custody/* "$package_dir/windows-custody/"
+  CGO_ENABLED=0 GOOS=windows GOARCH="$goarch" go build -trimpath -ldflags "$ldflags" -o "$package_dir/riido-cli-auth-helper.exe" ./cmd/riido-windows-custody
+fi
 cp LICENSE NOTICE.md "$package_dir/"
 printf '%s\n' "$version" > "$package_dir/VERSION"
 if [ -n "$helper_bundle" ]; then

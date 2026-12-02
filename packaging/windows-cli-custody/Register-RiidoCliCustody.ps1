@@ -1,0 +1,35 @@
+#Requires -RunAsAdministrator
+#Requires -Version 7.1
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PublisherCertificateSha256,
+    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CliSha256,
+    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$HelperSha256
+)
+$ErrorActionPreference = 'Stop'
+if (-not [Environment]::Is64BitProcess) { throw 'Use native 64-bit PowerShell.' }
+$programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+$source = Split-Path -Parent $PSScriptRoot
+# A fresh directory under Program Files inherits the administrator-owned ACL.
+# Validate both copied images there before replacing the active registration.
+$folder = Join-Path $programs ('Riido CLI Custody ' + [Guid]::NewGuid().ToString('N'))
+New-Item -Type Directory -Path $folder -ErrorAction Stop | Out-Null
+$names = @{'riido.exe' = $CliSha256; 'riido-cli-auth-helper.exe' = $HelperSha256}
+foreach ($name in $names.Keys) {
+    $destination = Join-Path $folder $name
+    Copy-Item -LiteralPath (Join-Path $source $name) -Destination $destination
+    $signature = Get-AuthenticodeSignature -LiteralPath $destination
+    if ($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate) { throw "Invalid Authenticode signature for $name." }
+    $cert = $signature.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
+    $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+    if ($cert -ne $PublisherCertificateSha256 -or $hash -ne $names[$name]) { throw "Release identity mismatch for $name." }
+}
+$key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\Riido\CLI Custody\v1')
+try {
+    foreach ($name in $names.Keys) {
+        $key.SetValue($name,[Convert]::FromHexString($names[$name]),[Microsoft.Win32.RegistryValueKind]::Binary)
+    }
+    $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes($folder),[Microsoft.Win32.RegistryValueKind]::Binary)
+    $key.Flush()
+} finally { $key.Dispose() }
+Write-Output (Join-Path $folder 'riido.exe')
