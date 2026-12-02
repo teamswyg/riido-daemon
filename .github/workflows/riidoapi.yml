@@ -11,6 +11,10 @@ on:
       - "internal/contextbroker/**"
       - "internal/securecredential/**"
       - "native/cli-auth-helper-windows/**"
+      - "packaging/windows-cli-custody/**"
+      - "cmd/riido-windows-custody/**"
+      - "cmd/riido-linux-custody/**"
+      - "packaging/linux-cli-custody/**"
       - "internal/taskdb/**"
       - "internal/hostintegration/**"
       - "internal/validation/**"
@@ -29,6 +33,10 @@ on:
       - "internal/contextbroker/**"
       - "internal/securecredential/**"
       - "native/cli-auth-helper-windows/**"
+      - "packaging/windows-cli-custody/**"
+      - "cmd/riido-windows-custody/**"
+      - "cmd/riido-linux-custody/**"
+      - "packaging/linux-cli-custody/**"
       - "internal/taskdb/**"
       - "internal/hostintegration/**"
       - "internal/validation/**"
@@ -121,6 +129,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test -v ./cmd/riido -run 'TestUserSessionPlatformPaths|TestUserAuthorizationLauncher|TestUserDesktopLauncher|TestWindowsAuthorization' -count=1 -timeout=3m
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify registered signed CLI and custody helper with an ephemeral CI publisher
+        run: pwsh -NoProfile -File native/cli-auth-helper-windows/test-registration.ps1
       - name: Measure Windows CNG protection without UI or product credentials
         shell: cmd
         run: |
