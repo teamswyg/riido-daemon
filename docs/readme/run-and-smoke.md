@@ -10,6 +10,8 @@ Install the production CLI from the same safe CDN channel as Riido Desktop (macO
 curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_CHANNEL=latest sh
 ```
 
+Personal login on Linux requires a package with linux-custody, a systemd desktop with TPM 2.0, and administrator approval to install the system service and polkit policy. On Windows, select the official signed ZIP for the machine architecture and follow its windows-custody registration instructions. An administrator verifies the published certificate fingerprint and binary digests for each installed version. Then run the registered riido.exe as the intended user.
+
 For a script-managed production CLI, check the update first, then apply it:
 
 ```bash
