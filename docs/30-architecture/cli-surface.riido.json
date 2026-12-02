@@ -94,6 +94,72 @@
       ]
     },
     {
+      "name": "comment",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "Posts one plain-text work comment after a separate, short-lived browser consent and signed installation proof. The server atomically consumes the grant, checks current membership and records the idempotency receipt. Retries use the same work, body and key.",
+      "subcommands": [
+        "add"
+      ],
+      "usage_tokens": [
+        "riido comment add --work"
+      ],
+      "source_checks": [
+        "main-command-comment"
+      ]
+    },
+    {
+      "name": "run",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "Reads personal execution notes for an authorized task thread. Active external leases can report steps and replace a source-attributed brief with an expected version after one browser approval. Expired or missing source content is filtered before display.",
+      "subcommands": [
+        "step",
+        "brief"
+      ],
+      "usage_tokens": [
+        "riido run <step start|step done|brief get|brief put>"
+      ],
+      "source_checks": [
+        "main-command-run-record"
+      ]
+    },
+    {
+      "name": "job",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "Shows or waits for the current account’s queued job using a protected read session. Cancel requires separate browser approval and can only stop a queued job. A timed-out wait leaves the remote job running.",
+      "subcommands": [
+        "status",
+        "wait",
+        "cancel"
+      ],
+      "usage_tokens": [
+        "riido job <status|wait|cancel>"
+      ],
+      "source_checks": [
+        "main-command-job"
+      ]
+    },
+    {
+      "name": "session",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/standalonecli, internal/userauth",
+      "boundary": "A personal browser approval authorizes a single native session lease operation against the selected task and thread. Explicit release permits Riido to resume an external session. Heartbeat renews an active ten-minute lease. Push binds the queued summary to the same protected read login that resolved the thread. The monolith validates that grant when the worker delivers the summary. --wait reads its terminal job state.",
+      "subcommands": [
+        "link",
+        "heartbeat",
+        "release",
+        "push"
+      ],
+      "usage_tokens": [
+        "riido session <link|heartbeat|release|push>"
+      ],
+      "source_checks": [
+        "main-command-session"
+      ]
+    },
+    {
       "name": "resource",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
@@ -668,6 +734,21 @@
       "name": "installation-transfer-typed-proof",
       "file": "internal/securecredential/device_transfer.go",
       "contains": "\"installation-device-transfer-proof\""
+    },
+    {
+      "name": "main-command-comment",
+      "file": "cmd/riido/comment_command.go",
+      "contains": "func runComment("
+    },
+    {
+      "name": "main-command-job",
+      "file": "cmd/riido/job_command.go",
+      "contains": "func runJob("
+    },
+    {
+      "name": "main-command-run-record",
+      "file": "cmd/riido/run_record_command.go",
+      "contains": "func runRecordCommand("
     }
   ],
   "forbidden_source_tokens": [

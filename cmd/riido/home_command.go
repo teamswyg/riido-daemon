@@ -38,6 +38,10 @@ var friendlyHelpGroups = []helpGroup{
 		{"doctor", "설치·연결·로그인 진단"},
 	}},
 	{"조회", []helpEntry{
+		{"comment", "작업에 댓글 작성 (add)"},
+		{"job", "대기열 작업 상태 조회·대기·취소 (status, wait, cancel)"},
+		{"run", "실행 단계 보고 및 출처별 요약 (step, brief)"},
+		{"session", "외부 세션 연결·갱신·해제 (link, heartbeat, release, push)"},
 		{"work", "작업 (get, tree, relations, comments, replies, activity, search, body)"},
 		{"context", "작업 맥락 묶음 (get, part, changes)"},
 		{"meeting", "미팅 (list, get, comments, body)"},

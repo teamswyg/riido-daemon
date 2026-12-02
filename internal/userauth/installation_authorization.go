@@ -42,6 +42,9 @@ func (c *Client) BeginInstallationAuthorization(ctx context.Context, key Install
 		ChallengeHash: hex.EncodeToString(digest[:]), KeyFingerprint: key.KeyFingerprint,
 		RedirectURI: a.RedirectURI, CodeChallenge: query.Get("code_challenge"), State: a.state, ExpiresAt: intent.ExpiresAt,
 	}}
+	if scope := query.Get("scope"); IsWriteScope(scope) {
+		a.installation.proof.Scope = scope
+	}
 	query.Set("installation_intent", intent.ID)
 	address.RawQuery = query.Encode()
 	a.URL = address.String()
@@ -63,7 +66,7 @@ func (c *Client) validateInstallationConfiguration(key InstallationKey, sign Ins
 	if hex.EncodeToString(digest[:]) != key.KeyFingerprint {
 		return failure("STORAGE_ERROR")
 	}
-	if c.config.ClientID != "riido-cli" || len(c.config.Scopes) != 1 || c.config.Scopes[0] != "read" ||
+	if c.config.ClientID != "riido-cli" || len(c.config.Scopes) != 1 || (c.config.Scopes[0] != "read" && !IsWriteScope(c.config.Scopes[0])) ||
 		c.resource.Path != "" || c.resource.RawPath != "" || c.resource.RawQuery != "" || c.resource.ForceQuery {
 		return failure("INVALID_CONFIG")
 	}

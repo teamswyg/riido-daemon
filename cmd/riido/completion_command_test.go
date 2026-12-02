@@ -47,6 +47,13 @@ func TestCompletionOpaqueAndSecretInputsAreSilent(t *testing.T) {
 	}
 }
 
+func TestCommentCompletionAfterDryRun(t *testing.T) {
+	choices := clicompletion.Candidates(completionCatalog(), []string{"comment", "add", "--dry-run", "--js"})
+	if !slices.Contains(choices, "--json") {
+		t.Fatal("dry-run consumed the next flag", choices)
+	}
+}
+
 func TestCompletionPublicCatalogMatchesSSOT(t *testing.T) {
 	raw, err := os.ReadFile("../../docs/30-architecture/cli-surface.riido.json")
 	if err != nil {

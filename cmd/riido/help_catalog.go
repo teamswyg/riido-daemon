@@ -126,6 +126,20 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido thread list --work RIID-1234"},
 	},
+	"job": {
+		name: "job", summary: "대기열 작업의 반영 상태를 확인하거나 취소합니다.", usage: jobUsage,
+		subs: []subHelp{{"status", "현재 상태를 조회합니다.", "riido job status <JOB-ID>", nil, "riido job status <JOB-ID>"}, {"wait", "최종 상태까지 기다립니다.", "riido job wait <JOB-ID> [--timeout 5m]", nil, "riido job wait <JOB-ID> --timeout 5m"}, {"cancel", "반영을 시작하기 전 작업을 취소합니다.", "riido job cancel <JOB-ID> [--dry-run]", nil, "riido job cancel <JOB-ID> --dry-run"}},
+	},
+	"run": {name: "run", summary: "실행 단계와 출처별 요약을 기록합니다.", usage: runRecordUsage, subs: []subHelp{{"step", "단계 시작이나 완료를 기록합니다.", runRecordUsage, nil, "riido run step start '자료 검토' --help"}, {"brief", "출처별 결정과 추정 요약을 읽거나 기록합니다.", runRecordUsage, nil, "riido run brief get --help"}}},
+	"session": {
+		name: "session", summary: "외부 세션의 Riido 스레드 사용을 시작하고 종료합니다.", usage: sessionUsage,
+		subs: []subHelp{{"push", "외부 세션 요약을 스레드에 전송합니다.", sessionUsage, nil, "riido session push --work RIID-1234 --workspace <ID> --thread-id <ID> --lease-id <ID> --summary 요약 --wait"}, {"link", "스레드에 연결하고 lease ID를 받습니다.", sessionUsage, nil, "riido session link --work RIID-1234 --workspace <ID> --thread-id <ID>"}, {"heartbeat", "연결한 세션의 사용 시간을 연장합니다.", sessionUsage, nil, "riido session heartbeat --work RIID-1234 --workspace <ID> --thread-id <ID> --lease-id <ID>"}, {"release", "사용을 마친 세션을 명시적으로 해제합니다.", sessionUsage, nil, "riido session release --work RIID-1234 --workspace <ID> --thread-id <ID> --lease-id <ID>"}},
+	},
+	"comment": {
+		name: "comment", summary: "작업에 현재 계정의 댓글을 작성합니다.", usage: commentUsage,
+		subs:  []subHelp{{"add", "브라우저에서 이번 댓글 작성을 승인합니다.", commentUsage, nil, "riido comment add --work RIID-1234 --workspace <ID> --body '자료를 확인했습니다.' --idempotency-key review-1"}},
+		flags: []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag, {"--body <TEXT>", "댓글에 담을 일반 텍스트"}, {"--idempotency-key <KEY>", "재시도할 때 그대로 사용할 키"}, {"--dry-run", "계정과 대상 작업을 확인하고 미리 봅니다."}},
+	},
 	"resource": {
 		name: "resource", summary: "작업에 연결된 링크·첨부·Figma를 봅니다.", usage: "riido resource list --work <RIID-1234|ID> [옵션]",
 		subs:     []subHelp{{"list", "연결된 자료 목록을 봅니다.", "riido resource list --work <RIID-1234|ID>", nil, "riido resource list --work RIID-1234"}},

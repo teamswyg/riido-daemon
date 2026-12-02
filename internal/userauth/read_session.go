@@ -11,6 +11,7 @@ import (
 // SessionReadClient is valid only inside WithReadSession. Callers supply fixed
 // read-only operations and consume/close each response before returning.
 type SessionReadClient interface {
+	ReadGrantID() (string, error)
 	DoRead(context.Context, *http.Request) (*http.Response, error)
 	ReadTaskThreads(context.Context, string, string) ([]byte, int, error)
 	ReadTaskAgents(context.Context, string, string, string, string, func([]byte, int) error) error
@@ -34,7 +35,7 @@ func (m *Manager) WithReadSession(ctx context.Context, read func(SessionReadClie
 	if err != nil {
 		return err
 	}
-	session := &sessionReadClient{manager: m, generation: generation, sessionID: credential.SessionID, active: true}
+	session := &sessionReadClient{manager: m, generation: generation, sessionID: credential.SessionID, grantID: readGrantLocator(credential.AccessToken), active: true}
 	defer session.close()
 	if err := read(session); err != nil {
 		return err
@@ -46,6 +47,7 @@ type sessionReadClient struct {
 	mu         sync.Mutex
 	manager    *Manager
 	sessionID  string
+	grantID    string
 	generation uint64
 	active     bool
 }
