@@ -65,7 +65,7 @@ func (c contextIO) runUserSearch(raw []string) error {
 		if result.Complete && len(result.Items) == 0 {
 			fmt.Fprintln(w, "  검색 결과가 없습니다.")
 		}
-		if !result.Complete && len(result.Items) < result.Limit && !(firstMatches && len(result.Items) > 0) {
+		if !result.Complete && len(result.Items) < result.Limit && (!firstMatches || len(result.Items) == 0) {
 			fmt.Fprintln(w, "검색할 작업이 많아 제한 시간 안에 끝까지 찾지 못했습니다. 지금까지 찾은 결과입니다.")
 		}
 		if result.NextCursor != nil {
