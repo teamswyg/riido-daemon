@@ -16,7 +16,7 @@
 
 4. 별도의 테스트 연결로 중단된 응답과 복구를 확인한다. 일반 설치본의 `auth link`, `auth transfer --repair`, `auth repair`는 각각의 결과를 기록한다. 마지막에는 다른 기기와 계정의 기존 연결이 보존됐는지 확인한다.
 
-아래 사전 검사는 읽기만 수행한다. 기대하는 QA 사용자 이름과 두 앱의 절대 경로를 넘기면 현재 GUI 사용자, 앱 서명, 번들 식별자와 버전 순서를 점검한다. 테스트할 계정이나 기기를 전환하지 않는다.
+아래 사전 검사는 읽기만 수행한다. 기대하는 QA 사용자 이름과 두 앱의 절대 경로를 넘기면 두 앱의 번들 식별자 com.riido.staging.app과 Apple이 발급한 SWYG Developer ID Application 서명(팀 3PVV8DQPL6), 구형에서 신형으로의 버전 순서를 확인한다. 마지막으로 명령을 실행한 사용자와 현재 GUI 사용자가 모두 지정한 QA 사용자인지 확인한다. 테스트할 계정이나 기기를 전환하지 않는다.
 
 ```sh
 sh scripts/riido-cli-qa/check-transfer-host.sh '격리된 QA 사용자' '/경로/구형/Riido Staging.app' '/경로/신형/Riido Staging.app'
