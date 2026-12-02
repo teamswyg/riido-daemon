@@ -16,17 +16,20 @@ import (
 func TestUserSessionPlatformPaths(t *testing.T) {
 	root := t.TempDir()
 	exe, config, cache := filepath.Join(root, "bin", "riido"), filepath.Join(root, "config"), filepath.Join(root, "cache")
-	for _, os := range []string{"darwin", "windows"} {
+	for _, os := range []string{"darwin", "windows", "linux"} {
 		helper, locks, err := userSessionPathsForOS(os, exe, config, cache)
 		wantHelper, wantLocks := filepath.Join(filepath.Dir(exe), "RiidoCLIAuthHelper.app", "Contents", "MacOS", "riido-cli-auth-helper"), filepath.Join(config, "riido-cli", "auth-locks")
 		if os == "windows" {
 			wantHelper, wantLocks = filepath.Join(filepath.Dir(exe), "riido-cli-auth-helper.exe"), filepath.Join(cache, "riido-cli", "auth-locks")
 		}
+		if os == "linux" {
+			wantHelper = ""
+		}
 		if err != nil || helper != wantHelper || locks != wantLocks {
 			t.Fatal("platform path selection changed", os, err)
 		}
 	}
-	for _, tc := range [][4]string{{"linux", exe, config, cache}, {"windows", "relative", config, cache}, {"windows", exe, config, "relative"}, {"darwin", exe, "", cache}} {
+	for _, tc := range [][4]string{{"linux", exe, "relative", cache}, {"windows", "relative", config, cache}, {"windows", exe, config, "relative"}, {"darwin", exe, "", cache}} {
 		if _, _, err := userSessionPathsForOS(tc[0], tc[1], tc[2], tc[3]); !errors.Is(err, securecredential.ErrUnavailable) {
 			t.Fatal("unsupported or relative path accepted")
 		}

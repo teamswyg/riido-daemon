@@ -56,6 +56,11 @@ jobs:
             printf 'Disallowed Go dependencies:\n%s\n' "$disallowed"
             exit 1
           fi
+      - name: Verify Linux protected socket identity and isolated TPM signing
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends swtpm tpm2-tools libtss2-tcti-swtpm0
+          RIIDO_CUSTODY_LINUX_CI=1 go test ./internal/securecredential -run '^TestLinuxCustody' -count=1 -timeout=2m
       - name: Verify riidoapi public boundary
         run: |
           imports="$(go list -f '{{range .Imports}}{{println .}}{{end}}{{range .TestImports}}{{println .}}{{end}}{{range .XTestImports}}{{println .}}{{end}}' ./internal/riidoapi)"

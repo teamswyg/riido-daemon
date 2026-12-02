@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"os/exec"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -11,9 +13,31 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
-// Shell extensions may require STA. Keep initialization, launch and cleanup on
-// one OS thread; URL dispatch is never a command line interpreted by a shell.
+const internalAuthorizationDispatch = "--internal-dispatch-authorization"
+
+func runAuthorizationChild(args []string) bool {
+	if len(args) != 1 || args[0] != internalAuthorizationDispatch {
+		return false
+	}
+	if dispatchAuthorizationInput(context.Background(), os.Stdin, dispatchNativeAuthorizationURI) != nil {
+		os.Exit(1)
+	}
+	return true
+}
+
+// ShellExecuteExW can block in an OS extension beyond the login deadline.
+// Isolate it so cancellation kills and reaps the child and its COM thread.
 func openUserAuthorizationURI(ctx context.Context, address string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return standalonecli.ErrBrowserUnavailable
+	}
+	command := exec.CommandContext(ctx, exe, internalAuthorizationDispatch)
+	return runAuthorizationProcess(command, address)
+}
+
+// The child performs STA initialization and cleanup on the same OS thread.
+func dispatchNativeAuthorizationURI(ctx context.Context, address string) error {
 	return openWindowsAuthorizationURI(ctx, address, loadWindowsAuthorizationShell)
 }
 

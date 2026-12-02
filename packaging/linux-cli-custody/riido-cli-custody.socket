@@ -1,0 +1,15 @@
+[Unit]
+Description=Riido CLI protected user credential socket
+
+[Socket]
+ListenStream=/run/riido-cli-custody.sock
+SocketMode=0666
+SocketUser=root
+SocketGroup=root
+Accept=yes
+MaxConnections=32
+MaxConnectionsPerSource=4
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,49 @@
+"""Dispatch a public OAuth URI via a Linux desktop portal on private stdin."""
+import os
+import sys
+import uuid
+from gi.repository import Gio, GLib
+
+
+def open_uri(uri):
+    address = os.environ.get("DBUS_SESSION_BUS_ADDRESS", "")
+    if not address.startswith("unix:") or ";" in address:
+        return False
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    portal = "org.freedesktop.portal.Desktop"
+    interface = "org.freedesktop.portal.Request"
+    loop = GLib.MainLoop()
+    results = {}
+    token = "riido_" + uuid.uuid4().hex
+    peer = bus.get_unique_name()[1:].replace(".", "_")
+    handle = "/org/freedesktop/portal/desktop/request/" + peer + "/" + token
+
+    def response(conn, sender, path, iface, member, args):
+        results[path] = args.get_child_value(0).get_uint32()
+        if path == handle:
+            loop.quit()
+
+    subscription = bus.signal_subscribe(portal, interface, "Response", handle, None,
+                                        Gio.DBusSignalFlags.NONE, response)
+    try:
+        returned, = bus.call_sync(portal, "/org/freedesktop/portal/desktop",
+                                "org.freedesktop.portal.OpenURI", "OpenURI",
+                                GLib.Variant("(ssa{sv})", ("", uri, {"handle_token": GLib.Variant("s", token)})),
+                                GLib.VariantType.new("(o)"), Gio.DBusCallFlags.NONE,
+                                15000, None).unpack()
+        if returned != handle:
+            return False
+        if handle not in results:
+            loop.run()
+        return results.get(handle) == 0
+    finally:
+        bus.signal_unsubscribe(subscription)
+
+
+if __name__ == "__main__":
+    try:
+        request = sys.stdin.buffer.read(16385)
+        ok = 0 < len(request) <= 16384 and open_uri(request.decode("utf-8"))
+    except Exception:
+        ok = False
+    sys.exit(0 if ok else 1)

@@ -39,8 +39,14 @@ archive_stage="$(mktemp -d "$out_dir/.archive.XXXXXX")"
 trap 'rm -rf "$package_dir" "$archive_stage"' EXIT
 binary="riido"
 [ "$goos" != windows ] || binary="riido.exe"
+if [ "$goos" = linux ]; then export CGO_ENABLED=0; fi
 GOOS="$goos" GOARCH="$goarch" go build \
   -trimpath -ldflags "$ldflags" -o "$package_dir/$binary" ./cmd/riido
+if [ "$goos" = linux ]; then
+  mkdir -p "$package_dir/linux-custody"
+  cp packaging/linux-cli-custody/* "$package_dir/linux-custody/"
+  CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" go build -trimpath -o "$package_dir/linux-custody/riido-cli-custody" ./cmd/riido-linux-custody
+fi
 cp LICENSE NOTICE.md "$package_dir/"
 printf '%s\n' "$version" > "$package_dir/VERSION"
 if [ -n "$helper_bundle" ]; then

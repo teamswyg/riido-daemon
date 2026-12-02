@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "https://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Riido</vendor>
+  <vendor_url>https://app.riido.io/</vendor_url>
+  <action id="io.riido.cli.custody">
+    <description>Use this Linux account's Riido CLI credential or installation key</description>
+    <message>Authenticate as yourself to authorize this Riido CLI credential operation.</message>
+    <message xml:lang="ko">Riido CLI가 이 계정의 보호된 로그인 정보나 설치 키를 사용하도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

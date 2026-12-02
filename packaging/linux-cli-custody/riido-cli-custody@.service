@@ -1,0 +1,26 @@
+[Unit]
+Description=Riido CLI protected user credential service
+ConditionPathExists=/dev/tpmrm0
+ConditionFileIsExecutable=/usr/bin/systemd-creds
+
+[Service]
+Type=exec
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+RuntimeMaxSec=130s
+ExecStart=/usr/libexec/riido-cli-custody
+User=root
+Group=root
+UMask=0077
+StateDirectory=riido-cli-custody
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+PrivateNetwork=yes
+DevicePolicy=closed
+DeviceAllow=/dev/tpmrm0 rw
+LimitCORE=0

@@ -15,6 +15,11 @@ func userSessionPathsForOS(goos, executable, configDir, cacheDir string) (string
 		if filepath.IsAbs(configDir) {
 			return filepath.Join(filepath.Dir(executable), "RiidoCLIAuthHelper.app", "Contents", "MacOS", "riido-cli-auth-helper"), filepath.Join(configDir, "riido-cli", "auth-locks"), nil
 		}
+	case "linux":
+		if filepath.IsAbs(configDir) {
+			// A root-owned service on the system bus owns Linux credentials.
+			return "", filepath.Join(configDir, "riido-cli", "auth-locks"), nil
+		}
 	case "windows":
 		if filepath.IsAbs(cacheDir) {
 			return filepath.Join(filepath.Dir(executable), "riido-cli-auth-helper.exe"), filepath.Join(cacheDir, "riido-cli", "auth-locks"), nil

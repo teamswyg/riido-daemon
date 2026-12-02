@@ -27,6 +27,11 @@ func TestReleasePackageIgnoresStaleHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, entry := range []string{"linux-custody/riido-cli-custody", "linux-custody/riido-cli-custody.socket", "linux-custody/io.riido.cli.custody.policy"} {
+		if !strings.Contains(string(out), entry+"\n") {
+			t.Fatalf("missing Linux custody asset %s", entry)
+		}
+	}
 	if strings.Contains(string(out), "CLI_AUTH_HELPER") {
 		t.Fatalf("stale helper leaked: %s", out)
 	}
@@ -59,6 +64,9 @@ func newReleaseBuildFixture(t *testing.T) string {
 		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.CopyFS(filepath.Join(root, "packaging", "linux-cli-custody"), os.DirFS("../packaging/linux-cli-custody")); err != nil {
+		t.Fatal(err)
 	}
 	for _, name := range []string{"LICENSE", "NOTICE.md"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0o644); err != nil {

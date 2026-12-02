@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"runtime"
 
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -34,6 +35,12 @@ func userAuthError(err error) *contextcli.CLIError {
 	case errors.Is(err, userauth.ErrStoreLocked):
 		return contextcli.Fail(contextcli.CodeAuthRequired, "OS 사용자 확인(Touch ID 또는 암호)이 취소됐거나 끝나지 않았습니다", "확인 창에서 승인한 뒤 다시 실행하세요. --no-input 을 썼다면 빼고 대화형 터미널에서 실행하세요")
 	case errors.Is(err, securecredential.ErrUnavailable):
+		switch runtime.GOOS {
+		case "linux":
+			return contextcli.Fail(contextcli.CodeUnsupported, "Linux 인증 보호 서비스를 사용할 수 없습니다", "관리자에게 Linux 릴리스의 linux-custody 설치와 TPM2·polkit 상태를 확인해 달라고 요청하세요")
+		case "windows":
+			return contextcli.Fail(contextcli.CodeUnsupported, "Windows 배포에는 개인 로그인 보호 도우미가 없습니다", "Riido 웹에서 작업 에이전트를 이용하세요")
+		}
 		return contextcli.Fail(contextcli.CodeUnsupported, "서명된 CLI 인증 보호 도우미를 사용할 수 없습니다", "Riido CLI의 인증 보호 도우미 설치와 서명을 확인하세요")
 	case errors.Is(err, userapi.ErrPermission):
 		return contextcli.Fail(contextcli.CodePermissionDenied, "현재 사용자에게 이 자료의 열람 권한이 없습니다", "계정과 작업 권한을 확인하세요")
