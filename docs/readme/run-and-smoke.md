@@ -4,28 +4,31 @@
 
 [Back to README](../../README.md)
 
-Install latest macOS/Linux release:
+Install the standalone macOS CLI from the production safe CDN. On Linux, use the same command once a Linux archive for your architecture is published to that channel.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
+curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_CHANNEL=latest sh
 ```
 
-Existing installs use the same script to update in place. Stop the daemon, reinstall, then check the version:
+For personal login on Linux, choose a release containing linux-custody. The installer sets up the root-owned CLI, systemd service and polkit policy with administrator approval. Use a desktop session with Linux 6.5 or later, TPM 2.0, a polkit agent, a desktop portal and the system packages listed in the archive’s linux-custody/README.md. To update, rerun the installation command above, then check riido --version.
+
+For a script-installed macOS CLI on Apple Silicon or Intel, check and apply the production update from your terminal:
 
 ```bash
-riido daemon stop --force || true
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
-riido version
-riido daemon start
+riido update --check --channel latest
+riido update --channel latest
+riido --version
 ```
 
-`latest` is resolved through the GitHub Releases API because public daemon release currently uses the pre-release channel instead of GitHub's stable `/releases/latest` endpoint.
+On Windows x64 or ARM64, personal login becomes available when an official ZIP for your architecture includes the organization-signed riido.exe and riido-cli-auth-helper.exe, the signed WINDOWS_RELEASE.psd1 and the windows-custody registration script. For each installation or update, an administrator verifies the publisher fingerprint and signed release digests, then follows windows-custody/README.md in 64-bit PowerShell 7.1 or later. As the intended user, run the returned riido.exe path with auth login --browser.
 
-Install a specific release:
+The installer maps channel latest to the production safe CDN. GitHub’s Latest badge is independent. Desktop-managed packages follow the Desktop updater.
+
+To install a specific macOS or Linux package, set RIIDO_VERSION to a published GitHub release tag with an asset for your platform, then pass it to the installer. For Linux personal login, the selected release must include linux-custody.
 
 ```bash
-RIIDO_DAEMON_VERSION=v0.0.1 \
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
+RIIDO_VERSION=v0.1.39
+curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_VERSION="$RIIDO_VERSION" sh
 ```
 
 Desktop/MSIX launchers download the matching GitHub Release asset into app user data before launching it. Distribution details live in [`docs/30-architecture/release-artifacts.md`](../30-architecture/release-artifacts.md).
