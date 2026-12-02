@@ -20,7 +20,7 @@ func TestUserWorkURLRead(t *testing.T) {
 		{[]string{"context", "get", "--work"}, "milestones", "milestone"},
 		{[]string{"work", "get"}, "teams/SC/tasks", "task"},
 		{[]string{"work", "comments"}, "teams/SC/tasks", "task"},
-		{[]string{"resource", "list", "--work"}, "teams/SC/tasks", "subtask"},
+		{[]string{"resource", "list", "--work"}, "teams/NAVIGATION/tasks", "subtask"},
 		{[]string{"meeting", "list", "--work"}, "teams/SC/tasks", "task"},
 	} {
 		t.Run(tc.route+strings.Join(tc.command, "-"), func(t *testing.T) {
@@ -35,6 +35,9 @@ func TestUserWorkURLRead(t *testing.T) {
 					t.Fatal("invalid JSON")
 				}
 				if calls == 1 {
+					if _, ok := query.Variables["teamId"]; ok {
+						t.Fatal("the web route label must not be submitted as a team ID")
+					}
 					if !strings.Contains(query.Query, "resolveCLIWorkReference") || !strings.Contains(query.Query, "locatorVersion:2") || query.Variables["workspaceId"] != "workspace-one" || query.Variables["reference"] != "work-one" {
 						t.Fatalf("bad lookup %v", query)
 					}

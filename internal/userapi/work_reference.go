@@ -85,8 +85,11 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 		(q.WorkspaceID != "" && w.WorkspaceID != q.WorkspaceID) || (q.TeamID != "" && w.TeamID != nil && *w.TeamID != q.TeamID) {
 		return ResolvedWorkReference{}, ErrInvalidResponse
 	}
-	if u := q.WorkURL; u != nil && (w.ID != u.ID || (w.ComponentType != u.Kind && !(u.Kind == "task" && w.ComponentType == "subtask"))) {
-		return ResolvedWorkReference{}, ErrNotFound
+	if u := q.WorkURL; u != nil {
+		matchingKind := w.ComponentType == u.Kind || (u.Kind == "task" && w.ComponentType == "subtask")
+		if w.ID != u.ID || !matchingKind {
+			return ResolvedWorkReference{}, ErrNotFound
+		}
 	}
 	ref, _ := q.parsed()
 	if q.LocatorVersion == 2 && (w.ComponentType == "project" || w.ComponentType == "milestone") {
