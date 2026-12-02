@@ -1,6 +1,7 @@
 package securecredential
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"debug/elf"
@@ -51,7 +52,7 @@ func linuxPeer(fd int) (custodyPeer, error) {
 	p := custodyPeer{pidfd: int(pidfd), uid: cred.Uid, pid: cred.Pid}
 	syscall.CloseOnExec(p.pidfd)
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p.pid))
-	i := strings.LastIndexByte(string(b), ')')
+	i := bytes.LastIndexByte(b, ')')
 	if err == nil && i >= 0 {
 		fields := strings.Fields(string(b[i+1:]))
 		if len(fields) > 19 {

@@ -10,7 +10,7 @@ import (
 
 const linuxCustodySocket = "/run/riido-cli-custody.sock"
 
-func NewPlatformStore(_ string, locks string, interactive bool) Store {
+func NewPlatformStore(_, locks string, interactive bool) Store {
 	return Store{LockDir: locks, Interactive: interactive, systemTransport: callLinuxCustody}
 }
 

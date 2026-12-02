@@ -1,6 +1,7 @@
 package securecredential
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -59,19 +60,7 @@ func (t tpmTools) command(ctx context.Context, name string, auth []byte, args ..
 	cmd.Stderr = t.diagnostic
 	cmd.Env = []string{"TPM2TOOLS_AUTOFLUSH=yes", "PATH=/usr/sbin:/usr/bin"}
 	if auth != nil {
-		r, w, err := os.Pipe()
-		if err != nil {
-			return err
-		}
-		defer r.Close()
-		if _, err = w.Write(auth); err != nil {
-			w.Close()
-			return err
-		}
-		if err = w.Close(); err != nil {
-			return err
-		}
-		cmd.ExtraFiles = []*os.File{r}
+		cmd.Stdin = bytes.NewReader(auth)
 	}
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("TPM2 %s: %w", name, ErrUnavailable)
@@ -99,7 +88,7 @@ func (t tpmTools) create(ctx context.Context) ([]byte, error) {
 	}
 	k := tpmInstallation{Auth: []byte(hex.EncodeToString(entropy[:]))}
 	defer clear(k.Auth)
-	if err := t.command(ctx, "create", k.Auth, "-C", "parent.ctx", "-G", "ecc256:ecdsa-sha256", "-g", "sha256", "-a", "fixedtpm|fixedparent|sensitivedataorigin|userwithauth|sign", "-p", "file:/proc/self/fd/3", "-u", "child.pub", "-r", "child.priv"); err != nil {
+	if err := t.command(ctx, "create", k.Auth, "-C", "parent.ctx", "-G", "ecc256:ecdsa-sha256", "-g", "sha256", "-a", "fixedtpm|fixedparent|sensitivedataorigin|userwithauth|sign", "-p", "file:-", "-u", "child.pub", "-r", "child.priv"); err != nil {
 		return nil, err
 	}
 	if err := t.load(ctx); err != nil {
@@ -140,7 +129,7 @@ func (t tpmTools) sign(ctx context.Context, k tpmInstallation, message []byte) (
 	if err := os.WriteFile(filepath.Join(t.dir, "digest"), digest[:], 0o600); err != nil {
 		return nil, err
 	}
-	if err := t.command(ctx, "sign", k.Auth, "-c", "child.ctx", "-p", "file:/proc/self/fd/3", "-g", "sha256", "-d", "-f", "plain", "-o", "signature", "digest"); err != nil {
+	if err := t.command(ctx, "sign", k.Auth, "-c", "child.ctx", "-p", "file:-", "-g", "sha256", "-d", "-f", "plain", "-o", "signature", "digest"); err != nil {
 		return nil, err
 	}
 	sig, err := t.read("signature")
