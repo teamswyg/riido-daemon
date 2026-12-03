@@ -1,0 +1,68 @@
+package main
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+)
+
+func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
+	for _, test := range []struct {
+		args   []string
+		action string
+	}{
+		{[]string{"create", "--title", "첫 작업", "--member-ids", "member1,member2", "--status-id", "status1"}, "create"},
+		{[]string{"update", "RD-22", "--description", "새 설명", "--label-ids", ""}, "update"},
+		{[]string{"start", "RD-22"}, "start"},
+		{[]string{"done", "RD-22"}, "done"},
+	} {
+		h := newContextHarness(t, nil)
+		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
+			t.Fatal("preview opened credentials")
+			return nil, nil
+		}
+		args := append(slices.Clone(test.args), "--workspace", "workspace1", "--team-id", "team1", "--dry-run", "--json")
+		if err := runWork(h.io, args); err != nil {
+			t.Fatal(err)
+		}
+		var out struct {
+			Data struct {
+				Action, WorkspaceID, TeamID, Reference string
+				DryRun                                 bool
+				Changes                                map[string]any
+			}
+		}
+		if err := json.Unmarshal(h.stdout.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if !out.Data.DryRun || out.Data.Action != test.action || out.Data.WorkspaceID != "workspace1" || out.Data.TeamID != "team1" {
+			t.Fatalf("invalid preview %s", h.stdout.String())
+		}
+		if test.action == "update" && (out.Data.Reference != "RD-22" || out.Data.Changes["description"] != "새 설명" || out.Data.Changes["labelIds"] == nil) {
+			t.Fatalf("lost explicit change %s", h.stdout.String())
+		}
+	}
+}
+
+func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
+	for _, args := range [][]string{
+		{"create", "--title", "  "},
+		{"update", "RD-22"},
+		{"start", "RD-22", "--title", "wrong"},
+		{"update", "RD-22", "--label-ids", "a,a"},
+		{"create", "--title", "ok", "--status-id", "../bad"},
+	} {
+		h := newContextHarness(t, nil)
+		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
+			t.Fatal("invalid input opened credentials")
+			return nil, nil
+		}
+		if err := runWork(h.io, append(args, "--workspace", "w", "--team-id", "t", "--dry-run", "--json")); err == nil || !strings.Contains(h.stderr.String()+h.stdout.String(), "USAGE") {
+			t.Fatalf("expected usage for %v: %v %s", args, err, h.stderr.String())
+		}
+	}
+}
