@@ -220,7 +220,7 @@ func runHelp(w io.Writer, args []string) error {
 		printCommandUsage(w, false)
 		return nil
 	}
-	if len(args) > 0 && term.Interactive {
+	if len(args) > 0 {
 		if topic, ok := commandHelpCatalog[args[0]]; ok && len(args) <= 2 {
 			if len(args) == 2 {
 				if sub := topic.sub(args[1]); sub != nil {
