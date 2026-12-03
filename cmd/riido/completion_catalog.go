@@ -69,6 +69,12 @@ func completionCatalog() []clicompletion.Command {
 	}
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
+	for _, kind := range []string{"teams", "projects", "milestones"} {
+		user("work options "+kind, "--workspace --page --limit")
+	}
+	for _, kind := range []string{"members", "statuses", "priorities", "labels"} {
+		user("work options "+kind, "--workspace --team --team-id --page --limit")
+	}
 	for _, sub := range []workCommand{workCommandList, workCommandMine} {
 		user("work "+string(sub), "--team --team-id --workspace --cursor --limit --member-id --status-id --label-id")
 	}
@@ -107,7 +113,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}
 	for i := range result {
-		if (strings.HasPrefix(result[i].Path, "work ") && result[i].Path != "work list" && result[i].Path != "work mine") || result[i].Path == "context get" {
+		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine") || result[i].Path == "context get" {
 			result[i].Values["--locator-version"] = []string{"1", "2"}
 		}
 	}

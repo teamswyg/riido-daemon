@@ -1,0 +1,72 @@
+package userapi
+
+import (
+	"context"
+	"math"
+)
+
+const workOptionsQuery = `query RiidoCLIWorkOptions($workspaceId:String!,$teamId:String,$kind:String!,$page:Int!,$limit:Int!){
+ getCLIWorkOptions(workspaceId:$workspaceId,teamId:$teamId,kind:$kind,page:$page,limit:$limit){workspaceId teamId kind page nextPage items{id name}}
+}`
+
+type WorkOptionsRequest struct {
+	WorkspaceID string `json:"workspaceId"`
+	TeamID      string `json:"teamId,omitempty"`
+	Kind        string `json:"kind"`
+	Page        int    `json:"page"`
+	Limit       int    `json:"limit"`
+}
+
+func (q WorkOptionsRequest) Valid() bool {
+	if !teamWorkID.MatchString(q.WorkspaceID) || q.Limit < 1 || q.Limit > 100 || q.Page < 1 || q.Page > math.MaxInt32/q.Limit {
+		return false
+	}
+	switch q.Kind {
+	case "teams", "projects", "milestones":
+		return q.TeamID == ""
+	case "members", "statuses", "labels", "priorities":
+		return teamWorkID.MatchString(q.TeamID)
+	default:
+		return false
+	}
+}
+
+type WorkOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+type WorkOptionsPage struct {
+	WorkspaceID string       `json:"workspaceId"`
+	TeamID      *string      `json:"teamId"`
+	Kind        string       `json:"kind"`
+	Page        int          `json:"page"`
+	NextPage    *int         `json:"nextPage"`
+	Items       []WorkOption `json:"items"`
+}
+
+func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOptionsPage, error) {
+	if !q.Valid() {
+		return nil, ErrInvalidRequest
+	}
+	var data struct {
+		Page *WorkOptionsPage `json:"getCLIWorkOptions"`
+	}
+	if err := r.read(ctx, workOptionsQuery, q, &data); err != nil {
+		return nil, err
+	}
+	page := data.Page
+	if page == nil || page.WorkspaceID != q.WorkspaceID || page.Kind != q.Kind || page.Page != q.Page || (page.TeamID != nil) != (q.TeamID != "") || page.TeamID != nil && *page.TeamID != q.TeamID || page.Items == nil || len(page.Items) > q.Limit {
+		return nil, ErrInvalidResponse
+	}
+	if page.NextPage != nil && (*page.NextPage != q.Page+1 || len(page.Items) != q.Limit) {
+		return nil, ErrInvalidResponse
+	}
+	seen := make(map[string]bool, len(page.Items))
+	for _, item := range page.Items {
+		if !teamWorkID.MatchString(item.ID) || seen[item.ID] {
+			return nil, ErrInvalidResponse
+		}
+		seen[item.ID] = true
+	}
+	return page, nil
+}

@@ -10,6 +10,10 @@ func (s *Service) Search(ctx context.Context, q userapi.WorkSearchRequest) (*use
 	return s.reader.Search(ctx, q)
 }
 
+func (s *Service) WorkOptions(ctx context.Context, q userapi.WorkOptionsRequest) (*userapi.WorkOptionsPage, error) {
+	return s.reader.WorkOptions(ctx, q)
+}
+
 func (s *Service) TeamWorkList(ctx context.Context, q userapi.TeamWorkListRequest) (*userapi.TeamWorkListPage, error) {
 	return s.reader.TeamWorkList(ctx, q)
 }

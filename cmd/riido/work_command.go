@@ -11,6 +11,7 @@ type workCommand string
 
 const (
 	workCommandGet       workCommand = "get"
+	workCommandOptions   workCommand = "options"
 	workCommandList      workCommand = "list"
 	workCommandMine      workCommand = "mine"
 	workCommandBranch    workCommand = "branch"
@@ -36,6 +37,8 @@ func runWork(c contextIO, args []string) error {
 		return c.runContextRead(agentExplicitWorkCall(sub), args[1:])
 	}
 	switch sub {
+	case workCommandOptions:
+		return c.runUserWorkOptions(args[1:])
 	case workCommandList, workCommandMine:
 		return c.runUserWorkList(sub, args[1:])
 	case workCommandBranch:

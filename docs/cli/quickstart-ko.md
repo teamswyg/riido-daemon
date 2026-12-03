@@ -42,6 +42,8 @@ riido work search --workspace "$WORKSPACE_ID" --query '내 작업의 제목이�
 ```sh
 WORK_ID='검색 결과의 작업 id'
 TEAM_ID='같은 줄의 team'
+riido work options teams --workspace "$WORKSPACE_ID"
+riido work options statuses --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work get "$WORK_ID" --team-id "$TEAM_ID"
