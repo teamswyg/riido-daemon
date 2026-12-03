@@ -113,7 +113,7 @@ riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --
 riido work done "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 ```
 
-팀에 진행 또는 완료 상태가 여러 개면 `riido work options statuses`로 ID를 확인한 뒤 `--status-id`로 선택하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
+진행과 완료는 팀에서 정한 순서의 첫 진행·완료 상태를 사용합니다. 다른 상태를 선택하려면 `riido work options statuses`로 ID를 확인하고 `--status-id`로 지정하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
 
 ## 문제가 생기면
 
