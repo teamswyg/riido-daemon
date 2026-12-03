@@ -10,7 +10,7 @@ const branchQuery = `query RiidoCLIWorkBranch($componentId:String!,$teamId:Strin
  }
 }`
 
-func (r Reader) Branch(ctx context.Context, id string, team *string, workspace *string, version int) (string, error) {
+func (r Reader) Branch(ctx context.Context, id string, team, workspace *string, version int) (string, error) {
 	var data struct {
 		Scope *struct {
 			RootID      string
