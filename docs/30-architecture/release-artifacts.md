@@ -26,6 +26,7 @@ Define how riido-daemon public release assets are built, published, installed, a
 
 ## Assertions
 
+- Riido CLI v0.1.40 initially publishes macOS and Linux only. The CDN preserves the current Windows packages and their checksums until signed packages are available.
 - Release assets are generated from v* tags and dry-run built on pull requests.
 - Provider CLIs and secrets are never bundled in riido-daemon release archives.
 - GitHub Releases are the immutable daemon binary source; CDN latest is only a mutable mirror.

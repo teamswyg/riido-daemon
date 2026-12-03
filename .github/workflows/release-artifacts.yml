@@ -24,6 +24,13 @@ jobs:
           - linux/arm64/tar
           - windows/amd64/zip
           - windows/arm64/zip
+        wait_for_windows_signing:
+          - ${{ github.ref == 'refs/tags/v0.1.40' }}
+        exclude:
+          - wait_for_windows_signing: true
+            target: windows/amd64/zip
+          - wait_for_windows_signing: true
+            target: windows/arm64/zip
     steps:
       - uses: actions/checkout@v6.0.3
 

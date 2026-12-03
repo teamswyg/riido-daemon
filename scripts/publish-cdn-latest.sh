@@ -11,6 +11,13 @@ distribution="${RIIDO_CLOUDFRONT_DISTRIBUTION_ID:-EWFLNFS69DNTL}"
 dry_run="${RIIDO_CDN_DRY_RUN:-false}"
 assets="riido-daemon_darwin_arm64.tar.gz riido-daemon_darwin_amd64.tar.gz riido-daemon_linux_arm64.tar.gz riido-daemon_linux_amd64.tar.gz riido-daemon_windows_amd64.zip riido-daemon_windows_arm64.zip SHA256SUMS"
 
+# The first v0.1.40 release contains only macOS and Linux packages.
+phased=false
+if [[ ${RIIDO_RELEASE_TAG:-} == v0.1.40 && ! -e "$dist/riido-daemon_windows_amd64.zip" && ! -e "$dist/riido-daemon_windows_arm64.zip" ]]; then
+  phased=true
+  assets="riido-daemon_darwin_arm64.tar.gz riido-daemon_darwin_amd64.tar.gz riido-daemon_linux_arm64.tar.gz riido-daemon_linux_amd64.tar.gz SHA256SUMS"
+fi
+
 fail() { echo "$*" >&2; exit 1; }
 
 sha256_value() {
@@ -61,14 +68,35 @@ verify_assets() {
   done
 }
 
-publish_assets() {
+publish_assets() (
+  local manifest="$dist/SHA256SUMS"
+  if [[ "$phased" == true ]]; then
+    # Keep the checksums of the Windows packages still served by this CDN.
+    local previous merged arch windows_hash
+    previous=$(mktemp)
+    merged=$(mktemp)
+    trap 'rm -f "$previous" "$merged"' EXIT
+    aws s3 cp "s3://$bucket/$prefix/SHA256SUMS" "$previous"
+    cp "$manifest" "$merged"
+    for arch in amd64 arm64; do
+      windows_hash=$(awk -v name="riido-daemon_windows_${arch}.zip" '$2 == name { print $1 }' "$previous")
+      [[ "$windows_hash" =~ ^[0-9a-f]{64}$ ]] || fail "Missing or invalid previous Windows checksum for $arch"
+      if awk -v name="riido-daemon_windows_${arch}.zip" '$2 == name {found=1} END {exit !found}' "$manifest"; then
+        fail "Unexpected Windows checksum in phased release"
+      fi
+      printf '%s  riido-daemon_windows_%s.zip\n' "$windows_hash" "$arch" >> "$merged"
+    done
+    manifest="$merged"
+  fi
   for asset in $assets; do
+    local source="$dist/$asset"
+    [[ "$asset" != SHA256SUMS ]] || source="$manifest"
     if [ "$dry_run" = "true" ]; then
-      aws s3 cp "$dist/$asset" "s3://$bucket/$prefix/$asset" \
+      aws s3 cp "$source" "s3://$bucket/$prefix/$asset" \
         --cache-control no-cache --dryrun
       continue
     fi
-    aws s3 cp "$dist/$asset" "s3://$bucket/$prefix/$asset" \
+    aws s3 cp "$source" "s3://$bucket/$prefix/$asset" \
       --cache-control no-cache
   done
   if [ "$dry_run" != "true" ] && [ -n "$distribution" ]; then
@@ -76,7 +104,7 @@ publish_assets() {
       --distribution-id "$distribution" \
       --paths "/$prefix/*"
   fi
-}
+)
 
 write_evidence() {
   [ -z "$evidence_out" ] && return
