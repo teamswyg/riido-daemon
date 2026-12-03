@@ -74,6 +74,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		notes: []string{keyNote},
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
+			{"branch", "작업의 Git 브랜치명을 출력합니다.", "riido work branch <RIID-1234|ID|URL>", nil, "riido work branch RIID-1234"},
 			{"search", "제목·키·본문으로 작업을 찾습니다.", "riido work search --query <TEXT>", []helpEntry{{"--query <TEXT>", "검색어"}, {"--limit <N>", "결과 개수"}, {"--cursor <C>", "다음 페이지"}}, "riido work search --query \"로그인\""},
 			{"tree", "상위·하위 작업을 봅니다.", "riido work tree <RIID-1234|ID>", nil, "riido work tree RIID-1234"},
 			{"relations", "연관 작업을 봅니다.", "riido work relations <RIID-1234|ID>", nil, "riido work relations RIID-1234"},

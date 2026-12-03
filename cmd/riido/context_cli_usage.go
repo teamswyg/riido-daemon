@@ -31,11 +31,12 @@ func printContextUsage(w io.Writer) {
 }
 
 func printWorkUsage(w io.Writer) {
+	fmt.Fprintln(w, "  riido work branch <RIID-1234|ID|URL> [--team-id <TEAM-ID>] [--json]")
 	fmt.Fprintln(w, "  사용자 모드: riido work get <Riido 작업·프로젝트·목표 URL>. URL의 워크스페이스를 사용하며 해당 환경의 로그인이 필요합니다. 작업 URL은 --work에도 사용할 수 있습니다.")
 	fmt.Fprintln(w, "  riido work search --workspace <WORKSPACE-ID> --query <TEXT> [--cursor C] [--limit N] [--json]   (user live authorized title/key/body search; agent unsupported)")
 	fmt.Fprintln(w, "  User work search/get/tree/relations/activity/body/comments/replies: --locator-version 2 --workspace <WORKSPACE-ID> enables native workspace-owned projects/milestones; default 1 keeps the existing API.")
 	fmt.Fprintln(w, "  riido work tree <ID> --team-id <TEAM-ID> [--json]   (user live one-hop hierarchy; up to 10 selected children; no pagination)")
-	fmt.Fprintln(w, "  riido work <get|body|tree|relations|comments|replies|activity|search> ...")
+	fmt.Fprintln(w, "  riido work <get|branch|body|tree|relations|comments|replies|activity|search> ...")
 	fmt.Fprintln(w, "    riido work get|tree|relations <RIID-1234|ID> [--json]")
 	fmt.Fprintln(w, "    riido work get <ID> --team-id <TEAM-ID> [--json]   (standalone user API)")
 	fmt.Fprintln(w, "    riido work relations <ID> --team-id <TEAM-ID> [--json]   (user live direct relations; no pagination; agent keeps snapshot reads)")
