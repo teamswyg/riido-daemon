@@ -20,6 +20,7 @@ type CommentResult struct {
 
 func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, key string, dryRun bool) (CommentResult, error) {
 	var result CommentResult
+	var parent string
 	if strings.TrimSpace(body) == "" || len(body) > 128<<10 || key == "" || strings.TrimSpace(key) != key || len(key) > 128 {
 		return result, userapi.ErrInvalidRequest
 	}
@@ -41,7 +42,7 @@ func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, k
 			if target.TeamID == nil {
 				return userapi.ErrInvalidRequest
 			}
-			work, team = target.ID, *target.TeamID
+			work, team, workspace = target.ID, *target.TeamID, target.WorkspaceID
 		}
 		target, err := reader.Work(ctx, work, team)
 		if err != nil {
@@ -49,6 +50,28 @@ func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, k
 		}
 		if target.ID != work || (target.ComponentType != "task" && target.ComponentType != "subtask") {
 			return userapi.ErrInvalidRequest
+		}
+		if !dryRun {
+			if target.WorkspaceID != "" && workspace != "" && target.WorkspaceID != workspace {
+				return userapi.ErrInvalidResponse
+			}
+			if target.WorkspaceID != "" {
+				workspace = target.WorkspaceID
+			}
+			if workspace == "" {
+				owner, e := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: target.KeyNumber, TeamID: team})
+				if e != nil {
+					return e
+				}
+				if owner.ID != work || owner.TeamID == nil || *owner.TeamID != team {
+					return userapi.ErrInvalidResponse
+				}
+				workspace = owner.WorkspaceID
+			}
+			parent, err = client.ReadGrantID()
+			if err != nil {
+				return err
+			}
 		}
 		result = CommentResult{AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
 		return nil
@@ -59,7 +82,7 @@ func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, k
 	if dryRun {
 		return result, nil
 	}
-	err = s.withWriteApproval(ctx, userauth.CommentWriteScope, func(writer *userauth.Client, grant userauth.Credential) error {
+	err = s.withWriteApproval(ctx, userauth.CommentWriteScope, workspace, parent, func(writer *userauth.Client, grant userauth.Credential) error {
 		var err error
 		result.CommentID, err = writer.SubmitComment(ctx, grant, userauth.CommentWrite{ComponentID: work, TeamID: team, ExpectedUserID: result.AccountID, Body: body, Key: key})
 		return err

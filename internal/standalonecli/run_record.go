@@ -20,7 +20,15 @@ func (s *Service) RunRecord(ctx context.Context, workspace, work, team, thread, 
 	if !userapi.ValidThreadReadID(thread) {
 		return RunResult{}, userapi.ErrInvalidRequest
 	}
+	var parent string
 	result, err := readCPWorkReference(ctx, s, workspace, work, []string{team}, userauth.ErrThreadReadUnsupported, func(ctx context.Context, c userauth.SessionReadClient, w, task string) (RunResult, error) {
+		if action != "run-brief-get" && !dry {
+			id, e := c.ReadGrantID()
+			if e != nil {
+				return RunResult{}, e
+			}
+			parent = id
+		}
 		who, err := (userapi.Reader{Endpoint: s.reader.Endpoint, Client: c}).Whoami(ctx)
 		if err != nil {
 			return RunResult{}, err
@@ -44,7 +52,7 @@ func (s *Service) RunRecord(ctx context.Context, workspace, work, team, thread, 
 	if dry {
 		return result, nil
 	}
-	err = s.withWriteApproval(ctx, userauth.SessionWriteScope, func(c *userauth.Client, g userauth.Credential) error {
+	err = s.withWriteApproval(ctx, userauth.SessionWriteScope, result.WorkspaceID, parent, func(c *userauth.Client, g userauth.Credential) error {
 		v, e := c.WriteRunRecord(ctx, g, userauth.SessionWrite{WorkspaceID: result.WorkspaceID, TaskID: result.WorkID, ThreadID: result.ThreadID, Action: action, Key: key, LeaseID: lease}, result.AccountID, in)
 		result.Record = v
 		return e

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
+	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/securecredential"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
@@ -66,12 +67,20 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	if err != nil {
 		return nil, err
 	}
-	native := securecredential.NewPlatformStore(helper, locks, !args.NoInput)
+	stdin, _ := c.stdin.(*os.File)
+	stderr, _ := c.stderr.(*os.File)
+	interactive := !args.NoInput && cliui.ForegroundTerminal(stdin) && cliui.ForegroundTerminal(stderr)
+	native := securecredential.NewPlatformStore(helper, locks, interactive)
 	store, err := standalonecli.NewProtectedStore(native, origin, authOrigin)
 	if err != nil {
 		return nil, err
 	}
-	return standalonecli.New(standalonecli.Config{APIOrigin: origin, AuthOrigin: authOrigin, Store: store, OpenBrowser: c.announcingBrowser(args.JSON, openUserBrowser), OpenDesktop: openUserDesktop})
+	config := standalonecli.Config{APIOrigin: origin, AuthOrigin: authOrigin, Store: store}
+	if interactive {
+		config.OpenBrowser = c.announcingBrowser(args.JSON, openUserBrowser)
+		config.OpenDesktop = openUserDesktop
+	}
+	return standalonecli.New(config)
 }
 
 func openUserDesktop(ctx context.Context, request userauth.DesktopAuthorizationRequest) error {

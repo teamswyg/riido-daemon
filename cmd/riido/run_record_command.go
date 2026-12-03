@@ -59,7 +59,7 @@ func runRecordCommand(c contextIO, raw []string) error {
 		return nil
 	}
 	dry := args.Bool("--dry-run")
-	if c.environment().Mode == contextcli.ModeAgent || (write && !dry && args.NoInput) {
+	if c.environment().Mode == contextcli.ModeAgent {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "실행 기록은 사용자 계정에서 읽고, 변경할 때 브라우저 승인이 필요합니다", runRecordUsage))
 	}
 	target, team, e := userCPWorkTarget(args)

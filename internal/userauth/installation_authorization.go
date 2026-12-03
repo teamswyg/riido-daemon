@@ -17,6 +17,17 @@ type installationAuthorization struct {
 }
 
 func (c *Client) BeginInstallationAuthorization(ctx context.Context, key InstallationKey, sign InstallationSigner) (*Authorization, error) {
+	return c.beginInstallation(ctx, key, sign, "", "")
+}
+
+func (c *Client) BeginWorkspaceWriteAuthorization(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string) (*Authorization, error) {
+	if len(c.config.Scopes) != 1 || !IsWriteScope(c.config.Scopes[0]) || !threadReadID(workspace) || !threadReadID(parent) {
+		return nil, failure("INVALID_CONFIG")
+	}
+	return c.beginInstallation(ctx, key, sign, workspace, parent)
+}
+
+func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string) (*Authorization, error) {
 	if err := c.validateInstallationConfiguration(key, sign); err != nil {
 		return nil, err
 	}
@@ -26,7 +37,7 @@ func (c *Client) BeginInstallationAuthorization(ctx context.Context, key Install
 	}
 	address, _ := url.Parse(a.URL)
 	query := address.Query()
-	intent, err := c.createInstallationIntent(a.ctx, key, query)
+	intent, err := c.createBoundInstallationIntent(a.ctx, key, query, workspace, parent)
 	if err != nil {
 		a.Close()
 		return nil, err

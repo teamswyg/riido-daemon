@@ -10,7 +10,7 @@ import (
 
 const (
 	whoamiQuery = `query RiidoCLIWhoami { getMyAccountInfo { id email username loginType lastViewedWorkspaceId } }`
-	workQuery   = `query RiidoCLIWork($componentId:String!,$teamId:String!){getComponent(componentId:$componentId,teamId:$teamId,getComponentDto:{getDocument:"true"}){id componentType title keyNumber description createdAt updatedAt document{id HTMLContent tiptapDocumentId} startDate endDate estimate totalPriorityScore isDone isArchived status{id statusName statusType} componentMembers{id memberOrder teamMember{id status workspaceProfile{nickname status}}} componentLabels{id labelOrder label{id labelName}}}}`
+	workQuery   = `query RiidoCLIWork($componentId:String!,$teamId:String!){getComponent(componentId:$componentId,teamId:$teamId,getComponentDto:{getDocument:"true"}){id workspaceId componentType title keyNumber description createdAt updatedAt document{id HTMLContent tiptapDocumentId} startDate endDate estimate totalPriorityScore isDone isArchived status{id statusName statusType} componentMembers{id memberOrder teamMember{id status workspaceProfile{nickname status}}} componentLabels{id labelOrder label{id labelName}}}}`
 )
 
 func (r Reader) Whoami(ctx context.Context) (Identity, error) {

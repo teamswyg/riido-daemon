@@ -39,6 +39,7 @@ type Identity struct {
 	LastViewedWorkspaceID string `json:"lastViewedWorkspaceId,omitempty"`
 }
 type Work struct {
+	WorkspaceID        string       `json:"workspaceId,omitempty"`
 	ID                 string       `json:"id"`
 	Title              string       `json:"title"`
 	ComponentType      string       `json:"componentType,omitempty"`
