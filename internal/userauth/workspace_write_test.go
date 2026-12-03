@@ -19,14 +19,12 @@ func TestWorkspaceWriteConsentSharedByConcurrentCommands(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	for range 3 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			g, e := NewManager(client, slot).WorkspaceWriteAccess(t.Context(), CommentWriteScope, authorize)
 			if e != nil || g.RefreshToken != "" || g.AccessToken != "old-access" {
 				t.Errorf("write access: %v", e)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if prompts.Load() != 1 {

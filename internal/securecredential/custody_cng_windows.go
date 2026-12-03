@@ -28,13 +28,20 @@ type cngAPI struct {
 }
 
 func wideString(s string) *uint16 { p, _ := syscall.UTF16PtrFromString(s); return p }
-func openCNG() (*cngAPI, error) {
+func custodySystemDLL(name string) (*syscall.LazyDLL, error) {
 	buf := make([]uint16, 32768)
 	n, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemDirectoryW").Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 	if n == 0 || n >= uintptr(len(buf)) {
 		return nil, ErrUnavailable
 	}
-	api := &cngAPI{dll: syscall.NewLazyDLL(filepath.Join(syscall.UTF16ToString(buf[:n]), "ncrypt.dll"))}
+	return syscall.NewLazyDLL(filepath.Join(syscall.UTF16ToString(buf[:n]), name)), nil
+}
+func openCNG() (*cngAPI, error) {
+	dll, err := custodySystemDLL("ncrypt.dll")
+	if err != nil {
+		return nil, err
+	}
+	api := &cngAPI{dll: dll}
 	if err := api.dll.Load(); err != nil {
 		return nil, ErrUnavailable
 	}

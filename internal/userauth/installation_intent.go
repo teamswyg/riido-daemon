@@ -18,10 +18,6 @@ type installationIntent struct {
 	KeyFingerprint string `json:"key_fingerprint"`
 }
 
-func (c *Client) createInstallationIntent(ctx context.Context, key InstallationKey, query url.Values) (installationIntent, error) {
-	return c.createBoundInstallationIntent(ctx, key, query, "", "")
-}
-
 func (c *Client) createBoundInstallationIntent(ctx context.Context, key InstallationKey, query url.Values, workspace, parent string) (installationIntent, error) {
 	var result installationIntent
 	payload := map[string]string{"key_algorithm": key.Algorithm, "public_key": key.PublicKey}

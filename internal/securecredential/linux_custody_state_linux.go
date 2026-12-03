@@ -83,6 +83,9 @@ func (s linuxCustodyState) write(ctx context.Context, name string, value []byte)
 
 func (s linuxCustodyState) perform(ctx context.Context, name string, req request, value []byte) (any, error) {
 	grant := name + "-grant"
+	if isAccessOperation(req.Operation) {
+		grant = name + "-access"
+	}
 	switch req.Operation {
 	case "status":
 		_, err := os.Stat(filepath.Join(s.dir, grant))
@@ -92,19 +95,25 @@ func (s linuxCustodyState) perform(ctx context.Context, name string, req request
 		return map[string]bool{"present": true}, err
 	case "confirm":
 		return map[string]bool{"confirmed": true}, nil
-	case "load":
+	case "load", "access-load":
 		b, err := s.read(ctx, grant)
-		if errors.Is(err, os.ErrNotExist) {
+		if errors.Is(err, os.ErrNotExist) && req.Operation == "load" {
 			return map[string]bool{"present": false}, nil
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, err
 		}
 		if err != nil || len(b) == 0 || len(b) > maxValueBytes {
 			return nil, ErrUnavailable
 		}
 		defer clear(b)
 		return map[string]any{"present": true, "value": base64.StdEncoding.EncodeToString(b)}, nil
-	case "save":
+	case "save", "access-save":
+		if req.Operation == "access-save" && !validCachedAccess(value) {
+			return nil, ErrUnavailable
+		}
 		return map[string]bool{"present": true}, s.write(ctx, grant, value)
-	case "delete":
+	case "delete", "access-delete":
 		err := os.Remove(filepath.Join(s.dir, grant))
 		if errors.Is(err, os.ErrNotExist) {
 			err = nil

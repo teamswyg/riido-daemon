@@ -43,7 +43,10 @@ func (s *ProtectedStore) workspaceWriteStore(workspace, parent, scope string) (u
 		return nil, securecredential.ErrUnavailable
 	}
 	slot := *n
-	identity, _ := json.Marshal([]string{"riido-cli-workspace-write.v1", s.Resource, s.authOrigin(), workspace, parent, scope})
+	identity, err := json.Marshal([]string{"riido-cli-workspace-write.v1", s.Resource, s.authOrigin(), workspace, parent, scope})
+	if err != nil {
+		return nil, securecredential.ErrUnavailable
+	}
 	slot.Key = protectedItemKey(string(identity))
 	return &ProtectedStore{Native: &slot, CustodyLock: &slot, Resource: s.Resource, AuthOrigin: userauth.AuthOriginBrowser}, nil
 }

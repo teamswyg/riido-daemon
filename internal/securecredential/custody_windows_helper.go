@@ -57,16 +57,19 @@ func windowsRequest(input []byte) (any, error) {
 		return nil, ErrUnavailable
 	}
 	switch req.Operation {
-	case "status", "load", "delete", "confirm":
+	case "status", "load", "delete", "confirm", "access-load", "access-delete":
 		if len(value) != 0 {
 			return nil, ErrUnavailable
 		}
-	case "save", "installation-key", "installation-proof":
+	case "save", "installation-key", "installation-proof", "access-save":
 		if len(value) == 0 {
 			return nil, ErrUnavailable
 		}
 	default:
 		return nil, ErrUnavailable
+	}
+	if isAccessOperation(req.Operation) {
+		return windowsCachedAccess(req, value)
 	}
 	if !req.Interactive && req.Operation != "status" {
 		return nil, ErrInteractionRequired
