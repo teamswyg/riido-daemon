@@ -61,7 +61,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "WORK_ID='검색 결과의 작업 id'\nTEAM_ID='같은 줄의 team'\nriido work options teams --workspace \"$WORKSPACE_ID\"\nriido work options statuses --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work list --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work mine --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work get \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work branch \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work comments \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work activity \"$WORK_ID\" --team-id \"$TEAM_ID\""
+      "code": "WORK_ID='검색 결과의 작업 id'\nTEAM_ID='같은 줄의 team'\nriido work get \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work comments \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work activity \"$WORK_ID\" --team-id \"$TEAM_ID\""
     },
     {
       "kind": "paragraph",
@@ -71,6 +71,15 @@
       "kind": "code",
       "language": "sh",
       "code": "riido work search --workspace \"$WORKSPACE_ID\" --locator-version 2 --query '내 프로젝트나 목표의 제목'\nriido work get '검색 결과의 id' --workspace \"$WORKSPACE_ID\" --locator-version 2"
+    },
+    {
+      "kind": "paragraph",
+      "text": "팀 작업 목록, 내 작업, 선택 가능한 상태와 Git 브랜치명 조회는 v0.1.40 이후에 추가한 기능입니다. 설치한 CLI에서 `riido capabilities`를 실행해 아래 명령이 표시되는지 확인하세요. 목록과 선택지 조회에는 해당 기능이 배포된 Riido 서버도 필요합니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido work options teams --workspace \"$WORKSPACE_ID\"\nriido work options statuses --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work list --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work mine --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work branch \"$WORK_ID\" --team-id \"$TEAM_ID\""
     },
     {
       "kind": "heading",

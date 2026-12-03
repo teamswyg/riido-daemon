@@ -42,12 +42,7 @@ riido work search --workspace "$WORKSPACE_ID" --query '내 작업의 제목이�
 ```sh
 WORK_ID='검색 결과의 작업 id'
 TEAM_ID='같은 줄의 team'
-riido work options teams --workspace "$WORKSPACE_ID"
-riido work options statuses --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido work list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work get "$WORK_ID" --team-id "$TEAM_ID"
-riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
@@ -57,6 +52,16 @@ riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```sh
 riido work search --workspace "$WORKSPACE_ID" --locator-version 2 --query '내 프로젝트나 목표의 제목'
 riido work get '검색 결과의 id' --workspace "$WORKSPACE_ID" --locator-version 2
+```
+
+팀 작업 목록, 내 작업, 선택 가능한 상태와 Git 브랜치명 조회는 v0.1.40 이후에 추가한 기능입니다. 설치한 CLI에서 `riido capabilities`를 실행해 아래 명령이 표시되는지 확인하세요. 목록과 선택지 조회에는 해당 기능이 배포된 Riido 서버도 필요합니다.
+
+```sh
+riido work options teams --workspace "$WORKSPACE_ID"
+riido work options statuses --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
 ## 4. 미팅과 연결 자료 읽기
