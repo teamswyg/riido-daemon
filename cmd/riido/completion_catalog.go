@@ -69,7 +69,7 @@ func completionCatalog() []clicompletion.Command {
 	}
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
-	for _, sub := range []workCommand{workCommandGet, workCommandTree, workCommandRelations} {
+	for _, sub := range []workCommand{workCommandGet, workCommandBranch, workCommandTree, workCommandRelations} {
 		user(string(mainCommandWork)+" "+string(sub), "--team-id --team --workspace")
 	}
 	user(string(mainCommandWork)+" "+string(workCommandComments), "--team-id --team --workspace --page --limit --kind --version")

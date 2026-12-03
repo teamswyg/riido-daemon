@@ -61,7 +61,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "WORK_ID='검색 결과의 작업 id'\nTEAM_ID='같은 줄의 team'\nriido work get \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work comments \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work activity \"$WORK_ID\" --team-id \"$TEAM_ID\""
+      "code": "WORK_ID='검색 결과의 작업 id'\nTEAM_ID='같은 줄의 team'\nriido work get \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work branch \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work comments \"$WORK_ID\" --team-id \"$TEAM_ID\"\nriido work activity \"$WORK_ID\" --team-id \"$TEAM_ID\""
     },
     {
       "kind": "paragraph",

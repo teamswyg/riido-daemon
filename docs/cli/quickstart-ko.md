@@ -43,6 +43,7 @@ riido work search --workspace "$WORKSPACE_ID" --query '내 작업의 제목이�
 WORK_ID='검색 결과의 작업 id'
 TEAM_ID='같은 줄의 team'
 riido work get "$WORK_ID" --team-id "$TEAM_ID"
+riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
