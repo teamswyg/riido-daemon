@@ -2,18 +2,32 @@ package standalonecli
 
 import (
 	"context"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func (s *Service) CreateWork(ctx context.Context, workspace, team, key string, fields userauth.WorkFields) (string, error) {
-	change := userauth.WorkChange{WorkFields: fields, Action: "CREATE", WorkspaceID: workspace, TeamID: team, Key: key}
+func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, team, key string, fields userauth.WorkFields) (string, error) {
+	change := userauth.WorkChange{WorkFields: fields, Action: action, WorkspaceID: workspace, TeamID: team, Key: key}
 	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
 		reader := userapi.Reader{Endpoint: s.origin + "/graphql", Client: client}
 		person, err := reader.Whoami(ctx)
 		if err != nil {
 			return err
+		}
+		if action != "CREATE" {
+			target, err := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: reference, WorkspaceID: workspace, TeamID: team, LocatorVersion: 2, IncludeVersion: true})
+			if err != nil {
+				return err
+			}
+			if target.TeamID == nil || *target.TeamID != team || (target.ComponentType != "task" && target.ComponentType != "subtask") {
+				return userapi.ErrInvalidRequest
+			}
+			if _, err := time.Parse(time.RFC3339Nano, target.UpdatedAt); err != nil {
+				return userapi.ErrInvalidResponse
+			}
+			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
 		}
 		change.ExpectedUserID = person.ID
 		change.ParentGrantID, err = client.ReadGrantID()

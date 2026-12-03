@@ -18,12 +18,14 @@ type WorkFields struct {
 
 type WorkChange struct {
 	WorkFields
-	Action         string `json:"action"`
-	WorkspaceID    string `json:"workspaceId"`
-	TeamID         string `json:"teamId"`
-	ExpectedUserID string `json:"expectedUserId"`
-	ParentGrantID  string `json:"parentGrantId"`
-	Key            string `json:"idempotencyKey"`
+	Action            string `json:"action"`
+	WorkspaceID       string `json:"workspaceId"`
+	TeamID            string `json:"teamId"`
+	ExpectedUserID    string `json:"expectedUserId"`
+	ParentGrantID     string `json:"parentGrantId"`
+	ComponentID       string `json:"componentId,omitempty"`
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt,omitempty"`
+	Key               string `json:"idempotencyKey"`
 }
 
 func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
@@ -62,7 +64,9 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 		switch out.Errors[0].Extensions.Code {
 		case "authentication_required", "permission_denied", "not_found":
 			return "", failure("WORK_CHANGE_DENIED")
-		case "invalid_request", "already_exists", "conflict":
+		case "conflict":
+			return "", failure("WORK_CHANGE_CONFLICT")
+		case "invalid_argument", "invalid_request", "already_exists":
 			return "", failure("WORK_CHANGE_INVALID")
 		default:
 			return "", failure("WORK_CHANGE_UNCONFIRMED")

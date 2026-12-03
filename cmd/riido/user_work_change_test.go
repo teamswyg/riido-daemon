@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -44,6 +45,20 @@ func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
 		}
 		if test.action == "update" && (out.Data.Reference != "RD-22" || out.Data.Changes["description"] != "새 설명" || out.Data.Changes["labelIds"] == nil) {
 			t.Fatalf("lost explicit change %s", h.stdout.String())
+		}
+	}
+}
+
+func TestWorkEditCommandsReachTheUserSession(t *testing.T) {
+	for _, args := range [][]string{{"update", "RD-22", "--title", "다음 할 일"}, {"start", "RD-22"}, {"done", "RD-22", "--status-id", "completed-id"}} {
+		h := newContextHarness(t, nil)
+		called := false
+		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
+			called = true
+			return nil, errors.New("test session")
+		}
+		if err := runWork(h.io, append(args, "--workspace", "ws", "--team-id", "team", "--idempotency-key", "retry-1")); err == nil || !called {
+			t.Fatalf("did not dispatch %s to the personal session", args[0])
 		}
 	}
 }

@@ -22,9 +22,9 @@ var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 var workChangeUsage = map[workCommand]string{
 	workCommandCreate: "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate: "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] --dry-run",
-	workCommandStart:  "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] --dry-run",
-	workCommandDone:   "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] --dry-run",
+	workCommandUpdate: "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandStart:  "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandDone:   "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
 
 type workChangePreview struct {
@@ -39,12 +39,9 @@ type workChangePreview struct {
 func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	id := contextcli.NewRequestID()
 	usage := workChangeUsage[action]
-	fields := []string{"--team-id", "--status-id"}
+	fields := []string{"--team-id", "--status-id", "--idempotency-key"}
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
-	if create {
-		fields = append(fields, "--idempotency-key")
-	}
 	if create || edit {
 		fields = append(fields, "--title", "--description", "--member-ids", "--label-ids")
 	}
@@ -126,11 +123,11 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("중복 방지 키는 영문, 숫자, 마침표, 밑줄, 하이픈으로 1~128자까지 지정하세요")
 		}
 	}
-	if create && !args.Bool("--dry-run") {
-		return c.submitWorkCreate(id, args, plan, key)
-	}
 	if !args.Bool("--dry-run") {
-		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "이 개발 버전은 작업 변경 입력의 미리보기를 제공합니다", usage))
+		if edit && (plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil) {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "본문·참여자·라벨 수정은 미리보기만 사용할 수 있습니다", usage))
+		}
+		return c.submitWorkChange(id, args, plan, key)
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, plan), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "입력 미리보기 · %s · 워크스페이스 %s · 팀 %s", action, cliui.Safe(plan.WorkspaceID), cliui.Safe(plan.TeamID))
@@ -142,7 +139,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	})
 }
 
-func (c contextIO) submitWorkCreate(id string, args contextcli.Args, plan workChangePreview, key string) error {
+func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workChangePreview, key string) error {
 	service, err := c.openUserSession(args)
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthError(err))
@@ -153,7 +150,7 @@ func (c contextIO) submitWorkCreate(id string, args contextcli.Args, plan workCh
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	workID, err := service.CreateWork(ctx, plan.WorkspaceID, plan.TeamID, key, plan.Changes)
+	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.Reference, plan.WorkspaceID, plan.TeamID, key, plan.Changes)
 	if err != nil {
 		var apiErr *userauth.Error
 		if errors.As(err, &apiErr) {
@@ -162,8 +159,10 @@ func (c contextIO) submitWorkCreate(id string, args contextcli.Args, plan workCh
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnavailable, "작업 저장 결과를 확인할 수 없습니다", "같은 입력과 --idempotency-key "+key+"로 재시도하세요"))
 			case "WORK_CHANGE_DENIED":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
+			case "WORK_CHANGE_CONFLICT":
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "작업이 변경됐거나 이미 사용한 요청 키입니다", "작업을 다시 조회하고 변경 내용을 확인하세요"))
 			case "WORK_CHANGE_INVALID":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력 또는 중복 방지 키를 확인하세요", workChangeUsage[workCommandCreate]))
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력과 팀 상태를 확인하세요", workChangeUsage[plan.Action]))
 			}
 		}
 		return c.fail(args.JSON, id, userAuthError(err))
