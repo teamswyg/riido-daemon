@@ -87,7 +87,7 @@
         "search"
       ],
       "usage_tokens": [
-        "riido work <get|list|mine|branch|body|tree|relations|comments|replies|activity|search>",
+        "riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search>",
         "riido work activity <ID> --team-id <TEAM-ID>",
         "riido work search --workspace <WORKSPACE-ID> --query <TEXT>"
       ],
