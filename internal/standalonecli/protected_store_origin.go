@@ -3,6 +3,7 @@ package standalonecli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/url"
 
 	"github.com/teamswyg/riido-daemon/internal/securecredential"
@@ -34,6 +35,20 @@ func NewProtectedStore(native securecredential.Store, resource, authOrigin strin
 	transfer := native
 	transfer.Key = protectedItemKey("riido-cli-transfer:" + authOrigin + ":" + resource)
 	return &ProtectedStore{TransferNative: &transfer, Native: &credential, RepairNative: &repair, CustodyLock: &custody, RepairLock: &operation, Resource: resource, AuthOrigin: authOrigin}, nil
+}
+
+func (s *ProtectedStore) workspaceWriteStore(workspace, parent, scope string) (userauth.CredentialStore, error) {
+	n, ok := s.Native.(*securecredential.Store)
+	if !ok || n == nil || !userauth.IsWriteScope(scope) || workspace == "" || parent == "" {
+		return nil, securecredential.ErrUnavailable
+	}
+	slot := *n
+	identity, err := json.Marshal([]string{"riido-cli-workspace-write.v1", s.Resource, s.authOrigin(), workspace, parent, scope})
+	if err != nil {
+		return nil, securecredential.ErrUnavailable
+	}
+	slot.Key = protectedItemKey(string(identity))
+	return &ProtectedStore{Native: &slot, CustodyLock: &slot, Resource: s.Resource, AuthOrigin: userauth.AuthOriginBrowser}, nil
 }
 
 func protectedItemKey(namespace string) string {

@@ -45,7 +45,7 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 		}
 		for _, v := range threads.Threads {
 			if v.ThreadID == thread && v.TaskID == task {
-				if action == "push" && !dry {
+				if !dry {
 					readGrantID, err = client.ReadGrantID()
 					if err != nil {
 						return SessionWriteResult{}, err
@@ -59,7 +59,7 @@ func (s *Service) ChangeExternalSession(ctx context.Context, workspace, work, te
 	if err != nil || dry {
 		return result, err
 	}
-	err = s.withWriteApproval(ctx, userauth.SessionWriteScope, func(c *userauth.Client, g userauth.Credential) error {
+	err = s.withWriteApproval(ctx, userauth.SessionWriteScope, result.WorkspaceID, readGrantID, func(c *userauth.Client, g userauth.Credential) error {
 		target := userauth.SessionWrite{WorkspaceID: result.WorkspaceID, TaskID: result.WorkID, ThreadID: result.ThreadID, Action: action, Key: key, LeaseID: lease}
 		if action == "push" {
 			job, err := c.SubmitSessionPush(ctx, g, target, result.AccountID, readGrantID, summary)

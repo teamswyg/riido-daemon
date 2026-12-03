@@ -2,20 +2,25 @@ package standalonecli
 
 import (
 	"context"
+	"errors"
 
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-// Every operation gets its own browser approval and transient grant.
-func (s *Service) withWriteApproval(ctx context.Context, scope string, submit func(*userauth.Client, userauth.Credential) error) error {
+var ErrWriteConsentRequired = errors.New("workspace write consent is required")
+
+func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, parent string, submit func(*userauth.Client, userauth.Credential) error) error {
 	if !userauth.IsWriteScope(scope) || submit == nil {
 		return userapi.ErrInvalidRequest
 	}
-	if s.openBrowser == nil {
-		return ErrBrowserUnavailable
+	slots, ok := s.store.(interface {
+		workspaceWriteStore(string, string, string) (userauth.CredentialStore, error)
+	})
+	if !ok {
+		return userauth.ErrStoreLocked
 	}
-	installKey, err := s.store.EnsureInstallationKey(ctx, s.origin)
+	slot, err := slots.workspaceWriteStore(workspace, parent, scope)
 	if err != nil {
 		return err
 	}
@@ -23,27 +28,39 @@ func (s *Service) withWriteApproval(ctx context.Context, scope string, submit fu
 	if err != nil {
 		return err
 	}
-	flow, err := writer.BeginInstallationAuthorization(ctx, installKey, func(ctx context.Context, proof userauth.InstallationProof) (string, error) {
-		return s.store.SignInstallationProof(ctx, installKey, proof)
+	manager := userauth.NewManager(writer, slot)
+	grant, err := manager.WorkspaceWriteAccess(ctx, scope, func() (userauth.Credential, error) {
+		if s.openBrowser == nil {
+			return userauth.Credential{}, ErrWriteConsentRequired
+		}
+		installKey, err := s.store.EnsureInstallationKey(ctx, s.origin)
+		if err != nil {
+			return userauth.Credential{}, err
+		}
+		flow, err := writer.BeginWorkspaceWriteAuthorization(ctx, installKey, func(ctx context.Context, proof userauth.InstallationProof) (string, error) {
+			return s.store.SignInstallationProof(ctx, installKey, proof)
+		}, workspace, parent)
+		if err != nil {
+			return userauth.Credential{}, err
+		}
+		defer flow.Close()
+		if err := s.openBrowser(ctx, flow.URL); err != nil {
+			return userauth.Credential{}, ErrBrowserUnavailable
+		}
+		return flow.Wait(ctx)
 	})
 	if err != nil {
 		return err
 	}
-	defer flow.Close()
-	if err := s.openBrowser(ctx, flow.URL); err != nil {
-		return ErrBrowserUnavailable
-	}
-	grant, err := flow.Wait(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		cleanup, cancel := cleanupContext(ctx)
-		defer cancel()
-		_ = writer.Revoke(cleanup, grant.AccessToken)
-	}()
 	if grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
 		return userapi.ErrInvalidResponse
 	}
-	return submit(writer, grant)
+	err = submit(writer, grant)
+	if errors.Is(err, userauth.ErrReauthRequired) {
+		if forgetErr := manager.ForgetRejectedWrite(ctx, grant); forgetErr != nil {
+			return forgetErr
+		}
+		return ErrWriteConsentRequired
+	}
+	return err
 }

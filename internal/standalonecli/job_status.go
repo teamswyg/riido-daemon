@@ -12,7 +12,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func (s *Service) jobRead(ctx context.Context, id string, identify bool) (userauth.JobStatus, string, error) {
+func (s *Service) jobRead(ctx context.Context, id string, identify bool, parent *string) (userauth.JobStatus, string, error) {
 	var job userauth.JobStatus
 	var actor string
 	if !userauth.ValidJobID(id) {
@@ -51,6 +51,9 @@ func (s *Service) jobRead(ctx context.Context, id string, identify bool) (userau
 		user, err := (userapi.Reader{Endpoint: s.reader.Endpoint, Client: session}).Whoami(ctx)
 		if err == nil {
 			actor = user.ID
+			if parent != nil {
+				*parent, err = session.ReadGrantID()
+			}
 		}
 		return err
 	})
@@ -64,7 +67,12 @@ func (s *Service) Job(ctx context.Context, id, action string, dry bool) (useraut
 	if (action != "status" && action != "cancel" && action != "wait") || dry && action != "cancel" {
 		return userauth.JobStatus{}, userapi.ErrInvalidRequest
 	}
-	job, actor, err := s.jobRead(ctx, id, action == "cancel" || action == "wait")
+	var parent string
+	var capture *string
+	if action == "cancel" && !dry {
+		capture = &parent
+	}
+	job, actor, err := s.jobRead(ctx, id, action == "cancel" || action == "wait", capture)
 	if err != nil || action == "status" || dry {
 		return job, err
 	}
@@ -75,7 +83,7 @@ func (s *Service) Job(ctx context.Context, id, action string, dry bool) (useraut
 		if job.State != "queued" {
 			return userauth.JobStatus{}, &userauth.Error{Code: "JOB_ALREADY_STARTED"}
 		}
-		err = s.withWriteApproval(ctx, userauth.SessionWriteScope, func(c *userauth.Client, g userauth.Credential) error {
+		err = s.withWriteApproval(ctx, userauth.SessionWriteScope, job.WorkspaceID, parent, func(c *userauth.Client, g userauth.Credential) error {
 			var e error
 			job, e = c.CancelJob(ctx, g, job, actor)
 			return e
@@ -93,7 +101,7 @@ func (s *Service) Job(ctx context.Context, id, action string, dry bool) (useraut
 		case <-time.After(2 * time.Second):
 		}
 		var current string
-		job, current, err = s.jobRead(ctx, id, true)
+		job, current, err = s.jobRead(ctx, id, true, nil)
 		if err != nil {
 			return userauth.JobStatus{}, err
 		}

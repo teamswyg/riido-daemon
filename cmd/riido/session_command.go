@@ -50,8 +50,11 @@ func runExternalSession(c contextIO, raw []string) error {
 		return fail(usageErr)
 	}
 	dry := args.Bool("--dry-run")
-	if c.environment().Mode == contextcli.ModeAgent || (!dry && args.NoInput) {
+	if c.environment().Mode == contextcli.ModeAgent {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "외부 세션 변경은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
+	}
+	if action == "heartbeat" {
+		args.NoInput = true
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {

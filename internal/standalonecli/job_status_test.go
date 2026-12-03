@@ -47,7 +47,7 @@ func TestJobReadWaitAndCancelPreview(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
-	if got, _, err := service.jobRead(context.Background(), "bad", false); !errors.Is(err, userapi.ErrInvalidRequest) || got.ID != "" {
+	if got, _, err := service.jobRead(context.Background(), "bad", false, nil); !errors.Is(err, userapi.ErrInvalidRequest) || got.ID != "" {
 		t.Fatalf("invalid ID: %+v %v", got, err)
 	}
 	for _, tc := range []struct {

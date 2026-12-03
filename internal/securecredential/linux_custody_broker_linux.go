@@ -180,11 +180,11 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 		return linuxResponse(false, nil, "INVALID_REQUEST")
 	}
 	switch req.Operation {
-	case "status", "load", "delete", "confirm":
+	case "status", "load", "delete", "confirm", "access-load", "access-delete":
 		if len(value) != 0 {
 			return linuxResponse(false, nil, "INVALID_REQUEST")
 		}
-	case "save", "installation-key", "installation-proof":
+	case "save", "installation-key", "installation-proof", "access-save":
 		if len(value) == 0 {
 			return linuxResponse(false, nil, "INVALID_REQUEST")
 		}
@@ -200,6 +200,16 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 	// unauthenticated slot. Atomic replacement makes a lock-free stat sufficient.
 	if req.Operation == "status" {
 		data, err := state.perform(ctx, name, req, value)
+		if err != nil {
+			return linuxResponse(false, nil, "UNAVAILABLE")
+		}
+		return linuxResponse(true, data, "")
+	}
+	if isAccessOperation(req.Operation) {
+		data, err := state.perform(ctx, name, req, value)
+		if errors.Is(err, os.ErrNotExist) {
+			return linuxResponse(false, nil, "NOT_FOUND")
+		}
 		if err != nil {
 			return linuxResponse(false, nil, "UNAVAILABLE")
 		}

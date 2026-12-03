@@ -42,7 +42,7 @@ func runJob(c contextIO, raw []string) error {
 		return fail(contextcli.Fail(contextcli.CodeUsage, "session push에서 받은 job ID가 필요합니다", jobUsage))
 	}
 	dry := args.Bool("--dry-run")
-	if c.environment().Mode == contextcli.ModeAgent || action == "cancel" && !dry && args.NoInput {
+	if c.environment().Mode == contextcli.ModeAgent {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "작업은 사용자 계정으로 조회하고 취소할 때 브라우저에서 승인합니다", "사용자 터미널에서 실행하세요"))
 	}
 	s, err := c.openUserSession(args)

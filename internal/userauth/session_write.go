@@ -103,6 +103,9 @@ func (c *Client) exchangeSessionTicket(ctx context.Context, grant Credential, t 
 	if err != nil {
 		return "", err
 	}
+	if status == http.StatusUnauthorized {
+		return "", oauthError(status, raw)
+	}
 	var exchange struct {
 		Data struct {
 			Ticket string `json:"createCLISessionWriteTicket"`

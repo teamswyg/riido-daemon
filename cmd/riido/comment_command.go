@@ -32,7 +32,7 @@ func runComment(c contextIO, raw []string) error {
 		return nil
 	}
 	dryRun := args.Bool("--dry-run")
-	if c.environment().Mode == contextcli.ModeAgent || (args.NoInput && !dryRun) {
+	if c.environment().Mode == contextcli.ModeAgent {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "댓글 작성은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
 	}
 

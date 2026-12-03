@@ -16,6 +16,8 @@ import (
 
 func userAuthError(err error) *contextcli.CLIError {
 	switch {
+	case errors.Is(err, standalonecli.ErrWriteConsentRequired):
+		return contextcli.Fail(contextcli.CodeAuthRequired, "이 워크스페이스의 쓰기 권한 승인이 필요합니다", "사용자 터미널에서 같은 쓰기 명령을 --no-input 없이 실행하세요. 세션 자동 연장은 먼저 session link로 승인하세요.")
 	case errors.Is(err, standalonecli.ErrDesktopUnavailable):
 		return contextcli.Fail(contextcli.CodeUnavailable, "이 환경의 Riido Desktop 인증을 열 수 없습니다", "호환되는 Riido 앱 설치·로그인을 확인하거나 riido auth login --browser 를 실행하세요")
 	case errors.Is(err, cliconfig.ErrInvalid), errors.Is(err, cliconfig.ErrUnavailable), errors.Is(err, cliconfig.ErrConflict):

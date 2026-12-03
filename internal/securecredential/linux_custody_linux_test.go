@@ -83,7 +83,7 @@ func TestLinuxCustodyRejectsUnconfirmedAndUnknownRequests(t *testing.T) {
 		op          string
 		interactive bool
 		code        string
-	}{{"status", false, ""}, {"load", false, "INTERACTION_REQUIRED"}, {"sign", true, "INVALID_REQUEST"}, {"access-load", false, "INVALID_REQUEST"}} {
+	}{{"status", false, ""}, {"load", false, "INTERACTION_REQUIRED"}, {"sign", true, "INVALID_REQUEST"}, {"access-load", false, "NOT_FOUND"}} {
 		raw, _ := json.Marshal(request{Version: 1, Operation: tc.op, Key: string(bytes.Repeat([]byte{'a'}, 64)), Interactive: tc.interactive})
 		out := handleLinuxRequest(t.Context(), p, fd, dir, raw)
 		var resp response
