@@ -128,6 +128,9 @@ func Capabilities(cliVersion string) CapabilitiesData {
 	for _, sub := range []string{"get", "tree", "relations", "comments", "activity", "search"} {
 		commands = append(commands, agentRead("work "+sub))
 	}
+	for _, sub := range []string{"work list", "work mine"} {
+		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 팀에서 작업 키와 제목을 페이지 단위로 조회합니다."})
+	}
 	commands = append(commands, CommandCapability{Name: "work branch", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업에 저장된 Git 브랜치명을 출력합니다."})
 	commands = append(commands, CommandCapability{Name: "work replies", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업 ID, --team-id, --comment-id가 필요합니다; 기존 component 조회에는 페이지가 없고 --kind 선택 시 --page/--limit과 원 --version을 사용합니다; 서버 댓글 조회 계약 배포가 필요합니다"})
 	commands = append(commands, CommandCapability{Name: "work body", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업 ID, --team-id, 원 version·byte offset으로 본문과 큰 typed 자료를 읽습니다; contentPage.selector는 댓글의 --comment-id/--page/--comments-limit 또는 미팅 보드의 --board-cursor/--board-limit으로 보존하세요; 서버 read-scope 계약 배포가 필요합니다; agent mode는 현재 권한의 live 부분 자료이며 work get의 version을 사용합니다"})
