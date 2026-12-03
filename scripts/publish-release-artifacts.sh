@@ -22,6 +22,15 @@ curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/
 Desktop/MSIX consumers should download the matching GitHub Release asset into
 app user data and launch it without requiring administrator privileges.
 EOF
+    if [ "$GITHUB_REF_NAME" = v0.1.40 ]; then
+      cat > "$notes_file" <<'NOTES'
+Riido CLI v0.1.40은 macOS와 Linux의 x64·ARM64용으로 공개합니다. Windows용 새 버전은 조직 서명 후 추가할 예정입니다.
+
+같은 로그인과 워크스페이스에서 승인한 댓글·세션 쓰기 권한을 다시 사용할 수 있습니다. 비대화형 호출에서 추가 인증이 필요하면 터미널로 안내합니다.
+
+[설치, 로그인 및 사용법](https://github.com/teamswyg/riido-daemon/blob/v0.1.40/docs/cli/quickstart-ko.md)
+NOTES
+    fi
     # Signed macOS inputs are staged in a draft before the tag is pushed.
     # Never replace assets of an already published immutable release.
     [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ] || {
