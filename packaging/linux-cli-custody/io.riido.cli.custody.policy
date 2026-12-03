@@ -43,4 +43,14 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.work-write">
+    <description>Authorize Riido CLI to change workspace tasks (work:write)</description>
+    <message>Authenticate as yourself to allow Riido CLI to change workspace tasks (work:write).</message>
+    <message xml:lang="ko">Riido CLI의 작업 변경을 승인합니다 (work:write). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
 </policyconfig>
