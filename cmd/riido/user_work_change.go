@@ -1,33 +1,39 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 var workChangeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
+var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+
 var workChangeUsage = map[workCommand]string{
-	workCommandCreate: "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] --dry-run",
+	workCommandCreate: "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandUpdate: "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] --dry-run",
 	workCommandStart:  "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] --dry-run",
 	workCommandDone:   "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] --dry-run",
 }
 
 type workChangePreview struct {
-	Action      workCommand    `json:"action"`
-	WorkspaceID string         `json:"workspaceId"`
-	TeamID      string         `json:"teamId"`
-	Reference   string         `json:"reference,omitempty"`
-	Changes     map[string]any `json:"changes"`
-	DryRun      bool           `json:"dryRun"`
+	Action      workCommand         `json:"action"`
+	WorkspaceID string              `json:"workspaceId"`
+	TeamID      string              `json:"teamId"`
+	Reference   string              `json:"reference,omitempty"`
+	Changes     userauth.WorkFields `json:"changes"`
+	DryRun      bool                `json:"dryRun"`
 }
 
 func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
@@ -36,6 +42,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	fields := []string{"--team-id", "--status-id"}
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
+	if create {
+		fields = append(fields, "--idempotency-key")
+	}
 	if create || edit {
 		fields = append(fields, "--title", "--description", "--member-ids", "--label-ids")
 	}
@@ -56,7 +65,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if !workChangeID.MatchString(args.Workspace) || !workChangeID.MatchString(args.Value("--team-id")) {
 		return fail("대상 워크스페이스와 팀 ID가 필요합니다")
 	}
-	plan := workChangePreview{Action: action, WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Changes: map[string]any{}, DryRun: true}
+	plan := workChangePreview{Action: action, WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), DryRun: true}
 	if create {
 		if len(args.Positionals) != 0 || strings.TrimSpace(args.Value("--title")) == "" {
 			return fail("새 작업의 제목이 필요합니다")
@@ -76,19 +85,23 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		if strings.TrimSpace(title) == "" {
 			return fail("제목은 비워 둘 수 없습니다")
 		}
-		plan.Changes["title"] = title
+		plan.Changes.Title = &title
 	}
 	if args.HasValue("--description") {
-		plan.Changes["description"] = args.Value("--description")
+		description := args.Value("--description")
+		plan.Changes.Description = &description
 	}
 	if args.HasValue("--status-id") {
 		status := args.Value("--status-id")
 		if !workChangeID.MatchString(status) {
 			return fail("상태 ID를 확인하세요")
 		}
-		plan.Changes["statusId"] = status
+		plan.Changes.StatusID = &status
 	}
-	for _, field := range []struct{ flag, key string }{{"--member-ids", "memberIds"}, {"--label-ids", "labelIds"}} {
+	for _, field := range []struct {
+		flag   string
+		target **[]string
+	}{{"--member-ids", &plan.Changes.MemberIDs}, {"--label-ids", &plan.Changes.LabelIDs}} {
 		if !args.HasValue(field.flag) {
 			continue
 		}
@@ -101,10 +114,20 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 				values = append(values, id)
 			}
 		}
-		plan.Changes[field.key] = values
+		*field.target = &values
 	}
-	if edit && len(plan.Changes) == 0 {
+	if edit && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
+	}
+	key := id
+	if args.HasValue("--idempotency-key") {
+		key = args.Value("--idempotency-key")
+		if !workRequestKey.MatchString(key) {
+			return fail("중복 방지 키는 영문, 숫자, 마침표, 밑줄, 하이픈으로 1~128자까지 지정하세요")
+		}
+	}
+	if create && !args.Bool("--dry-run") {
+		return c.submitWorkCreate(id, args, plan, key)
 	}
 	if !args.Bool("--dry-run") {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "이 개발 버전은 작업 변경 입력의 미리보기를 제공합니다", usage))
@@ -117,4 +140,37 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		body, _ := json.MarshalIndent(plan.Changes, "", "  ")
 		fmt.Fprintf(w, "\n%s\n", cliui.Safe(string(body)))
 	})
+}
+
+func (c contextIO) submitWorkCreate(id string, args contextcli.Args, plan workChangePreview, key string) error {
+	service, err := c.openUserSession(args)
+	if err != nil {
+		return c.fail(args.JSON, id, userAuthError(err))
+	}
+	timeout := args.Timeout
+	if !args.HasValue("--timeout") {
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	workID, err := service.CreateWork(ctx, plan.WorkspaceID, plan.TeamID, key, plan.Changes)
+	if err != nil {
+		var apiErr *userauth.Error
+		if errors.As(err, &apiErr) {
+			switch apiErr.Code {
+			case "WORK_CHANGE_UNCONFIRMED":
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnavailable, "작업 저장 결과를 확인할 수 없습니다", "같은 입력과 --idempotency-key "+key+"로 재시도하세요"))
+			case "WORK_CHANGE_DENIED":
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
+			case "WORK_CHANGE_INVALID":
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력 또는 중복 방지 키를 확인하세요", workChangeUsage[workCommandCreate]))
+			}
+		}
+		return c.fail(args.JSON, id, userAuthError(err))
+	}
+	result := struct {
+		WorkID         string `json:"workId"`
+		IdempotencyKey string `json:"idempotencyKey"`
+	}{workID, key}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintln(w, workID) })
 }

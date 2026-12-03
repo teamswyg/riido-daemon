@@ -74,7 +74,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		notes: []string{keyNote},
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
-			{"create", "새 작업 입력을 미리 봅니다.", workChangeUsage[workCommandCreate], nil, "riido work create --title '리뷰' --dry-run"},
+			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
 			{"update", "기존 작업의 변경 입력을 미리 봅니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --title '검토 요청' --dry-run"},
 			{"start", "작업 시작 요청을 미리 봅니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --dry-run"},
 			{"done", "작업 완료 요청을 미리 봅니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --dry-run"},
