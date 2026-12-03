@@ -9,3 +9,7 @@ import (
 func (s *Service) Search(ctx context.Context, q userapi.WorkSearchRequest) (*userapi.WorkSearchPage, error) {
 	return s.reader.Search(ctx, q)
 }
+
+func (s *Service) TeamWorkList(ctx context.Context, q userapi.TeamWorkListRequest) (*userapi.TeamWorkListPage, error) {
+	return s.reader.TeamWorkList(ctx, q)
+}
