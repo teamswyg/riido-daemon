@@ -38,6 +38,16 @@ func TestCommandHelpCatalogMatchesLegacyUsage(t *testing.T) {
 	}
 }
 
+func TestExplicitSubcommandHelpToPipe(t *testing.T) {
+	var out bytes.Buffer
+	if err := runHelp(&out, []string{"work", "get"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "riido work get") || strings.Contains(out.String(), "\x1b[") {
+		t.Fatalf("unexpected plain help: %q", out.String())
+	}
+}
+
 func requireLegacyFlag(t *testing.T, usage, command string, flag helpEntry) {
 	t.Helper()
 	token := strings.Fields(flag.name)[0]

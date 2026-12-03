@@ -11,9 +11,10 @@ distribution="${RIIDO_CLOUDFRONT_DISTRIBUTION_ID:-EWFLNFS69DNTL}"
 dry_run="${RIIDO_CDN_DRY_RUN:-false}"
 assets="riido-daemon_darwin_arm64.tar.gz riido-daemon_darwin_amd64.tar.gz riido-daemon_linux_arm64.tar.gz riido-daemon_linux_amd64.tar.gz riido-daemon_windows_amd64.zip riido-daemon_windows_arm64.zip SHA256SUMS"
 
-# The first v0.1.40 release contains only macOS and Linux packages.
+# The checksum manifest belongs to this release tag, including historical replays.
 phased=false
-if [[ ${RIIDO_RELEASE_TAG:-} == v0.1.40 && ! -e "$dist/riido-daemon_windows_amd64.zip" && ! -e "$dist/riido-daemon_windows_arm64.zip" ]]; then
+if [[ -n ${RIIDO_RELEASE_TAG:-} && ! -e "$dist/riido-daemon_windows_amd64.zip" && ! -e "$dist/riido-daemon_windows_arm64.zip" && -f "$dist/SHA256SUMS" ]] &&
+   ! grep -Eq 'riido-daemon_windows_' "$dist/SHA256SUMS"; then
   phased=true
   assets="riido-daemon_darwin_arm64.tar.gz riido-daemon_darwin_amd64.tar.gz riido-daemon_linux_arm64.tar.gz riido-daemon_linux_amd64.tar.gz SHA256SUMS"
 fi

@@ -15,7 +15,7 @@ riido --version
 
 설치 마지막에 PATH 설정이 표시되면 안내된 명령을 실행하고 새 터미널을 여세요. macOS에서 설치 스크립트로 설치한 CLI는 `riido update --check --channel latest`로 새 버전을 확인하고 `riido update --channel latest`로 업데이트하세요. Linux에서는 위의 운영 설치 명령을 다시 실행한 뒤 `riido --version`으로 버전을 확인하세요. 운영 명령은 `riido`, QA 명령은 `riido-staging`입니다.
 
-v0.1.40은 macOS와 Linux부터 공개합니다. Windows용 v0.1.40은 서명 후 추가할 예정입니다. Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 아래 웹 에이전트 경로를 사용하세요.
+현재 공개 대상은 macOS와 Linux입니다. Windows 설치 파일은 조직 서명을 마친 뒤 추가합니다. Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 아래 웹 에이전트 경로를 사용하세요.
 
 ## 2. 로그인하고 내 워크스페이스 찾기
 
@@ -42,12 +42,7 @@ riido work search --workspace "$WORKSPACE_ID" --query '내 작업의 제목이�
 ```sh
 WORK_ID='검색 결과의 작업 id'
 TEAM_ID='같은 줄의 team'
-riido work options teams --workspace "$WORKSPACE_ID"
-riido work options statuses --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido work list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work get "$WORK_ID" --team-id "$TEAM_ID"
-riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
@@ -57,6 +52,16 @@ riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```sh
 riido work search --workspace "$WORKSPACE_ID" --locator-version 2 --query '내 프로젝트나 목표의 제목'
 riido work get '검색 결과의 id' --workspace "$WORKSPACE_ID" --locator-version 2
+```
+
+팀 작업 목록, 내 작업, 선택 가능한 상태와 Git 브랜치명 조회는 v0.1.40 이후에 추가한 기능입니다. 설치한 CLI에서 `riido capabilities`를 실행해 아래 명령이 표시되는지 확인하세요. 목록과 선택지 조회에는 해당 기능이 배포된 Riido 서버도 필요합니다.
+
+```sh
+riido work options teams --workspace "$WORKSPACE_ID"
+riido work options statuses --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
 ## 4. 미팅과 연결 자료 읽기

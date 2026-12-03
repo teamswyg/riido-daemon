@@ -81,6 +81,60 @@ func TestPublishCDNLatestDryRunSyncWritesEvidenceWithoutInvalidation(t *testing.
 	}
 }
 
+func TestMacOSLinuxReleasePreservesPublishedWindowsChecksums(t *testing.T) {
+	const version = "v1.2.4"
+	dist := newCDNDistFixture(t, version)
+	manifest := filepath.Join(dist, "SHA256SUMS")
+	original := string(readFile(t, manifest))
+	archiveManifest := filepath.Join(t.TempDir(), "previous")
+	if err := os.WriteFile(archiveManifest, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var unix []string
+	for line := range strings.SplitSeq(original, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		if strings.Contains(fields[1], "_windows_") {
+			if err := os.Remove(filepath.Join(dist, fields[1])); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			unix = append(unix, line)
+		}
+	}
+	if err := os.WriteFile(manifest, []byte(strings.Join(unix, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	merged := filepath.Join(t.TempDir(), "merged")
+	writeExecutable(t, filepath.Join(bin, "aws"), `#!/bin/sh
+set -eu
+case "$3" in
+ s3://*/SHA256SUMS) cp "$PREVIOUS" "$4";;
+ *) case "$4" in */SHA256SUMS) cp "$3" "$MERGED";; *windows*) exit 1;; esac;;
+esac
+`)
+	run := func() ([]byte, error) {
+		cmd := exec.Command("bash", "publish-cdn-latest.sh", "sync")
+		cmd.Env = append(os.Environ(), "RIIDO_CDN_DIST_DIR="+dist, "RIIDO_RELEASE_TAG="+version, "RIIDO_CDN_DRY_RUN=true", "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "PREVIOUS="+archiveManifest, "MERGED="+merged)
+		return cmd.CombinedOutput()
+	}
+	if out, err := run(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if got := string(readFile(t, merged)); got != original {
+		t.Fatalf("published manifest differs: %s", got)
+	}
+	if err := os.WriteFile(manifest, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(); err == nil {
+		t.Fatal("manifest names missing Windows archives")
+	}
+}
+
 func TestPublishCDNRejectsBareMacPackageBeforeAnyUpload(t *testing.T) {
 	dist := newCDNDistFixture(t, "v1.2.3")
 	asset := "riido-daemon_darwin_arm64.tar.gz"
