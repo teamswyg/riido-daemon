@@ -29,7 +29,7 @@ func (a *Actor) prepareWorkspace(ctx context.Context, status runtimeactor.Status
 		return nil, err
 	}
 	var retained workdir.Workspace
-	resumed, err := a.restoreNativeSessionWorkspace(req, capView, &retained)
+	resumed, err := a.restoreNativeSessionWorkspace(req, status.RuntimeID, capView, &retained)
 	if err != nil {
 		return nil, err
 	}

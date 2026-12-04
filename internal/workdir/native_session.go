@@ -26,4 +26,12 @@ type NativeSession struct {
 type NativeRuntimeHint struct {
 	Executable string
 	Version    string
+	Contract   NativeRuntimeContract `json:"-"`
+}
+
+// NativeRuntimeContract is read from the bound origin journal, never from caller metadata.
+type NativeRuntimeContract struct {
+	RuntimeID, PolicyBundleVersion                           string
+	ProtocolKind, AdapterID, AdapterVersion, ProtocolVersion string
+	ProviderVersion                                          string
 }
