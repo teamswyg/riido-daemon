@@ -50,15 +50,15 @@ func TestIntegrationCodexUpgradeNativeConversation(t *testing.T) {
 			t.Fatal(err)
 		}
 		req.Cwd = prepared.workspace.Workdir
-		cap := status.Capabilities[0]
+		capView := status.Capabilities[0]
 		if i == 0 {
 			originalCwd = req.Cwd
-			originalFingerprint = cap.CapabilityFingerprint
+			originalFingerprint = capView.CapabilityFingerprint
 			if err = os.WriteFile(filepath.Join(originalCwd, "marker"), []byte("retained"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			if req.Cwd != originalCwd || cap.CapabilityFingerprint == originalFingerprint {
+			if req.Cwd != originalCwd || capView.CapabilityFingerprint == originalFingerprint {
 				t.Fatal("cwd or current fingerprint lost")
 			}
 			req.ExpectedCapabilityFingerprint = originalFingerprint
@@ -66,7 +66,7 @@ func TestIntegrationCodexUpgradeNativeConversation(t *testing.T) {
 				t.Fatalf("stale live pin accepted: %v", err)
 			}
 		}
-		req.ExpectedCapabilityFingerprint = cap.CapabilityFingerprint
+		req.ExpectedCapabilityFingerprint = capView.CapabilityFingerprint
 		h, err := rt.Submit(ctx, *req)
 		if err != nil {
 			t.Fatal(err)
@@ -90,7 +90,7 @@ func TestIntegrationCodexUpgradeNativeConversation(t *testing.T) {
 		if b, err := os.ReadFile(filepath.Join(originalCwd, "marker")); err != nil || string(b) != "retained" {
 			t.Fatal("native work lost")
 		}
-		t.Logf("turn=%d version=%s same_native_id=%s same_cwd=true live_pin_checked=%v", i, cap.Version, sessionID, i > 0)
+		t.Logf("turn=%d version=%s same_native_id=%s same_cwd=true live_pin_checked=%v", i, capView.Version, sessionID, i > 0)
 		stopCtx, stop := context.WithTimeout(context.Background(), time.Second)
 		_ = rt.Stop(stopCtx)
 		stop()
