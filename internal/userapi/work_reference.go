@@ -12,7 +12,10 @@ import (
 
 const workReferenceQuery = `query RiidoCLIWorkReference($reference:String!,$workspaceId:String,$teamId:String){resolveCLIWorkReference(reference:$reference,workspaceId:$workspaceId,teamId:$teamId){schemaVersion workspaceId teamId id key keyNumber componentType}}`
 
-const workReferenceV2Query = `query RiidoCLIWorkReference($reference:String!,$workspaceId:String,$teamId:String){resolveCLIWorkReference(reference:$reference,workspaceId:$workspaceId,teamId:$teamId,locatorVersion:2){schemaVersion workspaceId teamId id key keyNumber componentType}}`
+const (
+	workReferenceV2Fields = `query RiidoCLIWorkReference($reference:String!,$workspaceId:String,$teamId:String){resolveCLIWorkReference(reference:$reference,workspaceId:$workspaceId,teamId:$teamId,locatorVersion:2){schemaVersion workspaceId teamId id key keyNumber componentType`
+	workReferenceV2Query  = workReferenceV2Fields + "}}"
+)
 
 var ErrAmbiguousWorkReference = errors.New("multiple readable works match this key; specify the work ID and team")
 
@@ -22,6 +25,7 @@ type WorkReferenceRequest struct {
 	Reference      string              `json:"reference"`
 	WorkspaceID    string              `json:"workspaceId,omitempty"`
 	TeamID         string              `json:"teamId,omitempty"`
+	IncludeVersion bool                `json:"-"`
 	LocatorVersion int                 `json:"-"`
 	WorkURL        *contextcli.WorkURL `json:"-"`
 }
@@ -58,6 +62,7 @@ type ResolvedWorkReference struct {
 	Key           string  `json:"key"`
 	KeyNumber     string  `json:"keyNumber"`
 	ComponentType string  `json:"componentType"`
+	UpdatedAt     string  `json:"updatedAt,omitempty"`
 }
 
 func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest) (ResolvedWorkReference, error) {
@@ -70,6 +75,9 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 	query := workReferenceQuery
 	if q.LocatorVersion == 2 {
 		query = workReferenceV2Query
+		if q.IncludeVersion {
+			query = workReferenceV2Fields + " updatedAt}}"
+		}
 	}
 	if err := r.read(ctx, query, q, &data); err != nil {
 		if errors.Is(err, ErrConflict) {

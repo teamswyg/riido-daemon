@@ -36,6 +36,10 @@ type InstallationProof struct {
 	ExpiresAt      int64  `json:"expires_at"`
 }
 
+func installationWriteScope(scope string) bool {
+	return scope == "comment:write" || scope == "session:write" || scope == "work:write"
+}
+
 func installationResource(resource string) bool {
 	u, err := url.Parse(resource)
 	if err != nil || len(resource) > 2048 || u.Hostname() == "" || u.User != nil || u.Opaque != "" ||
@@ -128,7 +132,7 @@ func (p InstallationProof) message(k InstallationPublicKey, now time.Time) ([]by
 	scope := p.Scope
 	if scope == "" {
 		scope = "read"
-	} else if scope != "comment:write" && scope != "session:write" {
+	} else if !installationWriteScope(scope) {
 		return nil, ErrUnavailable
 	}
 	codeHash, stateHash := sha256.Sum256([]byte(p.Code)), sha256.Sum256([]byte(p.State))
