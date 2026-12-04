@@ -29,7 +29,7 @@ func TestCodexUpgradeRetainsWorkspaceAndBindingAcrossRestart(t *testing.T) {
 	req.Provider = "codex"
 	first := prepareAndPinHistory(t, a, s, req)
 	marker := filepath.Join(first.workspace.Workdir, "retained.txt")
-	if err := os.WriteFile(marker, []byte("original work"), 0600); err != nil {
+	if err := os.WriteFile(marker, []byte("original work"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	original, _, _ := a.cfg.Workdir.(workdir.NativeSessions).LookupNativeSession("codex", "session")
@@ -101,7 +101,7 @@ func TestCodexUpgradeRejectsScopeAndContractChanges(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "foreign-journal":
-				if err := os.WriteFile(filepath.Join(first.workspace.IR, "events.jsonl"), []byte(`{"CapabilityFingerprint":"foreign"}`), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(first.workspace.IR, "events.jsonl"), []byte(`{"CapabilityFingerprint":"foreign"}`), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

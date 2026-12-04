@@ -129,3 +129,7 @@ control plane's exact receipt-route 404/405 is unsupported/unknown and does not
 block an already acknowledged business terminal. Other transport/status/ACK
 failures retain the existing retry. This observation proves neither remote
 provider completion nor OS descendant termination, and grants no CLI permission.
+
+## Codex runtime continuity (RIID-8997)
+
+A compatible CLI update between executions is checked against the origin journal as specified by [native session history](agent-session-history.md#codex-cli-updates-riid-8997). The original native ID, ownership and cwd stay fixed. Current-runtime admission and live binary fencing still apply; this does not authorize replay or a fresh conversation.
