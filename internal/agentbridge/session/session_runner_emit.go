@@ -56,21 +56,29 @@ func (r *sessionRunner) emit(ev agentbridge.Event) {
 	if ev.Kind.IsSemanticActivity() {
 		r.resetIdle()
 	}
-	select {
-	case r.sess.events <- ev:
-	case <-r.ctx.Done():
-		r.interruptDelivery(r.ctx, contextTerminationEvent(r.ctx))
-		return
-	case req := <-r.sess.cancel:
-		r.interruptDelivery(req.ctx, agentbridge.Event{Kind: agentbridge.EventCancellation, Err: cancellationMessage(req.cause)})
-		return
-	case <-r.hardC:
-		r.interruptDelivery(r.ctx, agentbridge.Event{Kind: agentbridge.EventTimeout, Err: "hard timeout"})
-		return
-	case <-r.idleC:
-		r.onSemanticIdle()
-	case <-r.idleRecoveryC:
-		r.finishIdleTimeout()
+	for {
+		select {
+		case r.sess.events <- ev:
+			return
+		case <-r.ctx.Done():
+			r.interruptDelivery(r.ctx, contextTerminationEvent(r.ctx))
+			return
+		case req := <-r.sess.cancel:
+			r.interruptDelivery(req.ctx, agentbridge.Event{Kind: agentbridge.EventCancellation, Err: cancellationMessage(req.cause)})
+			return
+		case <-r.hardC:
+			r.interruptDelivery(r.ctx, agentbridge.Event{Kind: agentbridge.EventTimeout, Err: "hard timeout"})
+			return
+		case <-r.idleC:
+			r.onProviderIdle()
+			if r.state.Terminal {
+				return
+			}
+			// Grace and recovery keep the run alive; neither delivers this event.
+		case <-r.idleRecoveryC:
+			r.finishIdleTimeout()
+			return
+		}
 	}
 }
 
