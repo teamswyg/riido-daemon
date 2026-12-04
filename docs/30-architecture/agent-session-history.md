@@ -29,8 +29,7 @@ its retained repository.
 A known resumed session reuses its original working directory (and therefore its
 native CLI project history/config home), while each new run keeps its own event,
 output and verification artifacts. Host execution checks take a fresh baseline
-of the retained clone; no clone/reset discards previous work. Repository or
-runtime changes, missing retained directories and conflicting pins block resume
+of the retained clone; no clone/reset discards previous work. Repository grants, incompatible runtime changes, missing retained directories and conflicting pins block resume
 with a diagnostic. There is no fallback to a fresh session for a known broken
 binding. Operator archive cleanup remains authoritative: an expired directory
 may be removed and the next resume then reports the missing history.
@@ -214,3 +213,7 @@ the shared selection tests and the session/supervisor delivery regression suites
 A resumed provider session reopens its retained workdir. Pull request checkout
 and task-branch recovery run only during workspace preparation for a fresh
 provider session, so a linked PR cannot replace a resumed session's files.
+
+## Codex CLI updates (RIID-8997)
+
+Between executions, a newer stable same-major Codex can resume the original native ID and cwd when the bound origin journal proves the same runtime, policy bundle, adapter and protocol contract. The binding stays immutable; each run uses the current capability fingerprint for admission and drift fencing. Missing evidence fails closed. The [provider-session contract](../20-domain/provider-runtime/runtime-actor-boundary/provider-session-preservation.md) owns the exact comparison and rollback rules.

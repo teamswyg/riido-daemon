@@ -47,7 +47,7 @@ func (a *Actor) nativeSessionRecord(req *bridge.TaskRequest, capView runtimeacto
 	}, nil
 }
 
-func (a *Actor) restoreNativeSessionWorkspace(req *bridge.TaskRequest, capView runtimeactor.Capability, ws *workdir.Workspace) (bool, error) {
+func (a *Actor) restoreNativeSessionWorkspace(req *bridge.TaskRequest, runtimeID string, capView runtimeactor.Capability, ws *workdir.Workspace) (bool, error) {
 	delete(req.Metadata, metadataSessionOriginRun)
 	if req.ResumeSessionID == "" {
 		return false, nil
@@ -85,6 +85,9 @@ func (a *Actor) restoreNativeSessionWorkspace(req *bridge.TaskRequest, capView r
 	}
 	want.OriginRunID = record.OriginRunID
 	want.CheckoutUnavailable = record.CheckoutUnavailable
+	if a.compatibleCodexResume(record, runtimeID, capView) {
+		want.Fingerprint = record.Fingerprint
+	}
 	cwd := record.Workdir
 	record.Workdir = ""
 	record.RuntimeHint = workdir.NativeRuntimeHint{}
@@ -127,6 +130,17 @@ func (a *Actor) pinTaskNativeSession(task *runningTask, ev agentbridge.Event) er
 	}
 	record, err := a.nativeSessionRecord(task.request, task.events.capability, ev.SessionID)
 	if err == nil {
+		// Keep ownership immutable after a proven runtime upgrade. Subsequent
+		// follow-ups recompute compatibility rather than trusting a persisted bypass.
+		if task.request.ResumeSessionID == ev.SessionID {
+			previous, found, lookupErr := store.LookupNativeSession(string(task.request.Provider), ev.SessionID)
+			if lookupErr != nil {
+				return fmt.Errorf("%w: invalid local binding", errNativeSessionBinding)
+			}
+			if found && a.compatibleCodexResume(previous, task.events.runtimeID, task.events.capability) {
+				record.Fingerprint = previous.Fingerprint
+			}
+		}
 		record.RuntimeHint = workdir.NativeRuntimeHint{Executable: task.events.capability.Executable, Version: task.events.capability.Version}
 		err = store.PinNativeSession(record)
 	}

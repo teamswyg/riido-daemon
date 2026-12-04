@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 )
 
-// Hints locate candidates only. The stored session fingerprint remains authoritative.
+// Executable hints only locate candidates. Compatibility evidence comes exclusively
+// from the origin journal bound to the immutable session fingerprint.
 func (a *FSAdapter) codexRuntimeHint(record NativeSession) NativeRuntimeHint {
 	root, err := os.OpenRoot(a.root)
 	if err != nil {
@@ -15,19 +16,25 @@ func (a *FSAdapter) codexRuntimeHint(record NativeSession) NativeRuntimeHint {
 	}
 	defer root.Close()
 	var hint NativeRuntimeHint
-	if readRuntimeHeader(root, nativeSessionPath(record.Provider, record.SessionID)+".runtime", &hint) && hint.Version != "" {
-		return hint
-	}
+	readRuntimeHeader(root, nativeSessionPath(record.Provider, record.SessionID)+".runtime", &hint)
 	// Pre-hint bindings already have the detected CLI version in the first IR event.
 	path, err := filepath.Rel(a.root, filepath.Join(filepath.Dir(record.Workdir), "ir", "events.jsonl"))
 	if err != nil {
-		return NativeRuntimeHint{}
+		return hint
 	}
-	var event struct{ ProviderVersion, CapabilityFingerprint string }
+	var event struct {
+		NativeRuntimeContract
+		CapabilityFingerprint, TaskID, RunID, ProviderKind string
+	}
 	if readRuntimeHeader(root, path, &event) && event.CapabilityFingerprint == record.Fingerprint {
-		return NativeRuntimeHint{Version: event.ProviderVersion}
+		if hint.Version == "" {
+			hint.Version = event.ProviderVersion
+		}
+		if event.TaskID == record.TaskID && event.RunID == record.OriginRunID && event.ProviderKind == record.Provider {
+			hint.Contract = event.NativeRuntimeContract
+		}
 	}
-	return NativeRuntimeHint{}
+	return hint
 }
 
 func readRuntimeHeader(root *os.Root, path string, value any) bool {

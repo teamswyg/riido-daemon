@@ -37,8 +37,15 @@ func (a *Actor) selectNativeResume(ctx context.Context, rt *runtimeactor.Actor, 
 	record.RuntimeHint = workdir.NativeRuntimeHint{}
 	record.Workdir = ""
 	want.OriginRunID = record.OriginRunID
+	want.CheckoutUnavailable = record.CheckoutUnavailable
 	if want != record {
 		return nil, fmt.Errorf("%w: task, agent or repository grant changed", errNativeSessionBinding)
+	}
+	// A compatible update uses normal current-runtime admission and its live pin.
+	// Never relabel the new binary with the original execution fingerprint.
+	record.RuntimeHint = hint
+	if a.compatibleCodexResume(record, status.RuntimeID, status.Capabilities[idx]) {
+		return nil, nil
 	}
 	selected, err := rt.ResolveNativeResume(ctx, "codex", record.Fingerprint, hint.Executable, hint.Version)
 	if err != nil {
