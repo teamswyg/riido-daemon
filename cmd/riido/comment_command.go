@@ -5,13 +5,22 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-const commentUsage = "riido comment add --work <KEY|ID> --workspace <WORKSPACE-ID>|--team-id <TEAM-ID> --body <TEXT> --idempotency-key <KEY> [--dry-run] [--json]"
+const (
+	commentTarget      = " --work <KEY|ID> --workspace <WORKSPACE-ID>|--team-id <TEAM-ID>"
+	commentOptions     = " --idempotency-key <KEY> [--dry-run] [--json]"
+	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT>" + commentOptions
+	commentReplyUsage  = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT>" + commentOptions
+	commentUpdateUsage = "riido comment update" + commentTarget + " --comment-id <ID> --body <TEXT>" + commentOptions
+	commentDeleteUsage = "riido comment delete" + commentTarget + " --comment-id <ID>" + commentOptions
+	commentUsage       = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage
+)
 
 func runComment(c contextIO, raw []string) error {
 	requestID := contextcli.NewRequestID()
@@ -20,20 +29,36 @@ func runComment(c contextIO, raw []string) error {
 		fmt.Fprintln(c.stderr, commentUsage)
 		return nil
 	}
-	if raw[0] != "add" {
+	action := raw[0]
+	values := []string{"--work", "--team-id", "--idempotency-key"}
+	var usage string
+	switch action {
+	case "add":
+		usage = commentAddUsage
+		values = append(values, "--body")
+	case "reply":
+		usage = commentReplyUsage
+		values = append(values, "--parent-id", "--body")
+	case "update":
+		usage = commentUpdateUsage
+		values = append(values, "--comment-id", "--body")
+	case "delete":
+		usage = commentDeleteUsage
+		values = append(values, "--comment-id")
+	default:
 		return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 명령을 확인하세요", commentUsage))
 	}
-	args, err := c.parseUserWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--body", "--idempotency-key"}, Bools: []string{"--dry-run"}}, true)
+	args, err := c.parseUserWorkArgs(raw[1:], contextcli.ArgSpec{Values: values, Bools: []string{"--dry-run"}}, true)
 	if err != nil {
 		return fail(err)
 	}
 	if args.Help {
-		fmt.Fprintln(c.stderr, commentUsage)
+		fmt.Fprintln(c.stderr, usage)
 		return nil
 	}
 	dryRun := args.Bool("--dry-run")
 	if c.environment().Mode == contextcli.ModeAgent {
-		return fail(contextcli.Fail(contextcli.CodeUnsupported, "댓글 작성은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
+		return fail(contextcli.Fail(contextcli.CodeUnsupported, "댓글 변경은 사용자 모드에서 실행하세요", "사용자 프로필로 실행하세요"))
 	}
 
 	target, team, err := userWorkTarget(args, args.Value("--work"))
@@ -41,8 +66,8 @@ func runComment(c contextIO, raw []string) error {
 		return fail(err)
 	}
 	body, key := args.Value("--body"), args.Value("--idempotency-key")
-	if body == "" || key == "" {
-		return fail(contextcli.Fail(contextcli.CodeUsage, "본문과 중복 방지 키가 필요합니다", commentUsage))
+	if (action != "delete" && strings.TrimSpace(body) == "") || key == "" || (action == "reply" && args.Value("--parent-id") == "") || ((action == "delete" || action == "update") && args.Value("--comment-id") == "") {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 변경에 필요한 입력을 확인하세요", usage))
 	}
 	service, openErr := c.openUserSession(args)
 	if openErr != nil {
@@ -54,26 +79,32 @@ func runComment(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	result, writeErr := service.AddComment(ctx, target, team, args.Workspace, body, key, dryRun)
+	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{Action: strings.ToUpper(action), Body: body, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
 	if writeErr != nil {
 		var remote *userauth.Error
 		if errors.As(writeErr, &remote) {
 			switch remote.Code {
 			case "COMMENT_DENIED":
-				return fail(contextcli.Fail(contextcli.CodePermissionDenied, "현재 계정으로 이 작업에 댓글을 작성할 권한이 없습니다", "로그인 계정과 작업 멤버십을 확인하세요"))
+				return fail(contextcli.Fail(contextcli.CodePermissionDenied, "현재 계정으로 이 댓글을 변경할 권한이 없습니다", "로그인 계정과 작업 멤버십을 확인하세요"))
 			case "COMMENT_INVALID":
 				return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 입력이나 중복 방지 키를 확인하세요", "재시도할 때는 첫 요청의 본문과 키를 사용하세요"))
 			case "COMMENT_NOT_CONFIRMED":
-				return fail(contextcli.Fail(contextcli.CodeUnavailable, "댓글 작성 결과를 확인할 수 없습니다", "동일한 --idempotency-key와 본문으로 재시도하세요"))
+				return fail(contextcli.Fail(contextcli.CodeUnavailable, "댓글 변경 결과를 확인할 수 없습니다", "동일한 --idempotency-key와 본문으로 재시도하세요"))
 			}
 		}
 		return fail(userAuthError(writeErr))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, result), func(w io.Writer, _ any) {
 		if result.DryRun {
+			if result.TargetCommentID != "" {
+				fmt.Fprintf(w, "%s · 댓글 %s\n", action, result.TargetCommentID)
+			}
+			if result.ParentID != "" {
+				fmt.Fprintf(w, "답글 · 원본 댓글 %s\n", result.ParentID)
+			}
 			fmt.Fprintf(w, "댓글 미리보기 · 작업 %q · 계정 %q\n%q\n", result.WorkID, result.AccountID, body)
 			return
 		}
-		fmt.Fprintf(w, "작성한 댓글 ID: %s\n", result.CommentID)
+		fmt.Fprintf(w, "%s · 댓글 ID %s\n", action, result.CommentID)
 	})
 }

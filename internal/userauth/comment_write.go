@@ -10,36 +10,64 @@ import (
 )
 
 const (
-	CommentWriteScope = "comment:write"
-	SessionWriteScope = "session:write"
-	WorkWriteScope    = "work:write"
+	CommentWriteScope  = "comment:write"
+	SessionWriteScope  = "session:write"
+	WorkWriteScope     = "work:write"
+	WorkManageScope    = "work:manage"
+	CommentManageScope = "comment:manage"
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope || value == WorkManageScope || value == CommentManageScope
 }
 
 type CommentWrite struct {
 	ComponentID    string `json:"componentId"`
 	TeamID         string `json:"teamId"`
 	ExpectedUserID string `json:"expectedUserId"`
-	Body           string `json:"body"`
+	Body           string `json:"body,omitempty"`
 	Key            string `json:"idempotencyKey"`
+	ParentID       string `json:"parentId,omitempty"`
+	Action         string `json:"action,omitempty"`
+	WorkspaceID    string `json:"workspaceId,omitempty"`
+	ParentGrantID  string `json:"parentGrantId,omitempty"`
+	CommentID      string `json:"commentId,omitempty"`
+}
+
+func (q CommentWrite) Scope() string {
+	switch q.Action {
+	case "", "ADD", "REPLY":
+		return CommentWriteScope
+	case "UPDATE", "DELETE":
+		return CommentManageScope
+	default:
+		return ""
+	}
 }
 
 // A scope-specific client accepts only its fixed GraphQL operation. The
 // authorization is never added to the read-session store.
 func (c *Client) SubmitComment(ctx context.Context, grant Credential, input CommentWrite) (string, error) {
-	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != CommentWriteScope || grant.Scope != CommentWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
+	if len(c.config.Scopes) != 1 || input.Scope() == "" || c.config.Scopes[0] != input.Scope() || grant.Scope != input.Scope() || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
 		return "", failure("INVALID_RESPONSE")
 	}
-	const mutation = `mutation CLIAddCommentOnce($componentId:String!,$teamId:String!,$body:String!,$expectedUserId:String!,$idempotencyKey:String!) {
-        addComponentCommentOnce(componentId:$componentId,teamId:$teamId,body:$body,expectedUserId:$expectedUserId,idempotencyKey:$idempotencyKey)
+	mutation := `mutation CLIAddCommentOnce($componentId:String!,$teamId:String!,$body:String!,$parentId:String,$expectedUserId:String!,$idempotencyKey:String!) {
+        addComponentCommentOnce(componentId:$componentId,teamId:$teamId,body:$body,parentId:$parentId,expectedUserId:$expectedUserId,idempotencyKey:$idempotencyKey)
     }`
-	payload, err := json.Marshal(struct {
-		Query     string       `json:"query"`
-		Variables CommentWrite `json:"variables"`
-	}{mutation, input})
+	field := "addComponentCommentOnce"
+	var variables any
+	if input.Scope() == CommentManageScope {
+		field = "applyCLICommentChange"
+		mutation = "mutation CLIChangeComment($input:CLICommentChangeInput!){applyCLICommentChange(input:$input)}"
+		variables = map[string]CommentWrite{"input": input}
+	} else {
+		input.Action = ""
+		input.ParentGrantID = ""
+		input.WorkspaceID = ""
+		input.CommentID = ""
+		variables = input
+	}
+	payload, err := json.Marshal(map[string]any{"query": mutation, "variables": variables})
 	if err != nil {
 		return "", err
 	}
@@ -62,9 +90,7 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 		return "", oauthError(res.StatusCode, raw)
 	}
 	var out struct {
-		Data struct {
-			ID string `json:"addComponentCommentOnce"`
-		} `json:"data"`
+		Data   map[string]string `json:"data"`
 		Errors []struct {
 			Extensions struct {
 				Code string `json:"code"`
@@ -78,13 +104,17 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 		switch out.Errors[0].Extensions.Code {
 		case "authentication_required", "permission_denied", "not_found":
 			return "", failure("COMMENT_DENIED")
-		case "invalid_request", "conflict", "already_exists":
+		case "invalid_argument", "invalid_request", "conflict", "already_exists":
 			return "", failure("COMMENT_INVALID")
 		}
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
-	if len(out.Data.ID) < 8 || len(out.Data.ID) > 64 || strings.Trim(out.Data.ID, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+	id := out.Data[field]
+	if input.Scope() == CommentManageScope && id != input.CommentID {
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
-	return out.Data.ID, nil
+	if len(id) < 8 || len(id) > 64 || strings.Trim(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+		return "", failure("COMMENT_NOT_CONFIRMED")
+	}
+	return id, nil
 }

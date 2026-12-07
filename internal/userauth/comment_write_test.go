@@ -94,3 +94,58 @@ func TestTransientCommentBrowserApprovalAndFixedMutation(t *testing.T) {
 		t.Fatalf("unexpected post count %d", posted)
 	}
 }
+
+func TestWorkspaceCommentChangeUsesApprovedActionAndTarget(t *testing.T) {
+	for _, action := range []string{"REPLY", "UPDATE", "DELETE"} {
+		t.Run(action, func(t *testing.T) {
+			change := CommentWrite{Action: action, ExpectedUserID: "account", TeamID: "team", ComponentID: "task", WorkspaceID: "workspace", ParentGrantID: "login", Key: "retry"}
+			if action != "DELETE" {
+				change.Body = "text"
+			}
+			change.CommentID = "own_comment"
+			if action == "REPLY" {
+				change.ParentID = "parent_id"
+				change.CommentID = ""
+			}
+			posts := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				posts++
+				var payload struct {
+					Query     string
+					Variables map[string]json.RawMessage
+				}
+				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+					t.Fatal(err)
+				}
+				if action == "REPLY" {
+					if string(payload.Variables["parentId"]) != `"parent_id"` || !strings.Contains(payload.Query, "parentId:$parentId") {
+						t.Error("reply lost parent")
+					}
+					fmt.Fprint(w, `{"data":{"addComponentCommentOnce":"new_reply"}}`)
+					return
+				}
+				var received CommentWrite
+				if err := json.Unmarshal(payload.Variables["input"], &received); err != nil || received != change || !strings.Contains(payload.Query, "applyCLICommentChange(") {
+					t.Error("management input changed", err)
+				}
+				fmt.Fprint(w, `{"data":{"applyCLICommentChange":"own_comment"}}`)
+			}))
+			defer server.Close()
+			cfg := configFor(server)
+			cfg.Scopes = []string{change.Scope()}
+			c, err := NewClient(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			grant := Credential{AccessToken: "fixture", TokenType: "Bearer", Scope: change.Scope()}
+			wrong := grant
+			wrong.Scope = "read"
+			if _, err = c.SubmitComment(t.Context(), wrong, change); err == nil {
+				t.Fatal("accepted read grant")
+			}
+			if _, err = c.SubmitComment(t.Context(), grant, change); err != nil || posts != 1 {
+				t.Fatalf("posts %d: %v", posts, err)
+			}
+		})
+	}
+}

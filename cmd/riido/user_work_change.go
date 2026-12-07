@@ -21,10 +21,12 @@ var workChangeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 var workChangeUsage = map[workCommand]string{
-	workCommandCreate: "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate: "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandStart:  "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandDone:   "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
+	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
 
 type workChangePreview struct {
@@ -39,7 +41,10 @@ type workChangePreview struct {
 func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	id := contextcli.NewRequestID()
 	usage := workChangeUsage[action]
-	fields := []string{"--team-id", "--status-id", "--idempotency-key"}
+	fields := []string{"--team-id", "--idempotency-key"}
+	if action != workCommandArchive && action != workCommandRestore {
+		fields = append(fields, "--status-id")
+	}
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create || edit {

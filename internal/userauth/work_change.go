@@ -28,8 +28,17 @@ type WorkChange struct {
 	Key               string `json:"idempotencyKey"`
 }
 
+func (change WorkChange) Scope() string {
+	switch change.Action {
+	case "ARCHIVE", "RESTORE":
+		return WorkManageScope
+	default:
+		return WorkWriteScope
+	}
+}
+
 func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
-	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != WorkWriteScope || grant.Scope != WorkWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
+	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != input.Scope() || grant.Scope != input.Scope() || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
 		return "", failure("UNSAFE_REQUEST")
 	}
 	const operation = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"

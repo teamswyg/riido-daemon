@@ -31,7 +31,7 @@ func printContextUsage(w io.Writer) {
 }
 
 func printWorkUsage(w io.Writer) {
-	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone} {
+	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
 		fmt.Fprintln(w, "  "+workChangeUsage[action])
 	}
 	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")

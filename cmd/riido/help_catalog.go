@@ -76,6 +76,8 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
 			{"update", "작업의 제목이나 상태를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
+			{"archive", "작업을 보관합니다.", workChangeUsage[workCommandArchive], nil, "riido work archive RD-22 --workspace <ID> --team-id <ID> --dry-run"},
+			{"restore", "보관한 작업을 복구합니다.", workChangeUsage[workCommandRestore], nil, "riido work restore RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},
 			{"done", "작업을 팀의 완료 상태로 전환합니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --workspace <ID> --team-id <ID>"},
 			{"list", "팀의 작업과 하위 작업을 봅니다.", "riido work list --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work list --team-id <ID>"},
@@ -145,7 +147,12 @@ var commandHelpCatalog = map[string]commandHelp{
 	},
 	"comment": {
 		name: "comment", summary: "작업에 현재 계정의 댓글을 작성합니다.", usage: commentUsage,
-		subs:  []subHelp{{"add", "브라우저에서 이번 댓글 작성을 승인합니다.", commentUsage, nil, "riido comment add --work RIID-1234 --workspace <ID> --body '자료를 확인했습니다.' --idempotency-key review-1"}},
+		subs: []subHelp{
+			{"add", "작업에 댓글을 작성합니다.", commentAddUsage, nil, "riido comment add --work RIID-1234 --workspace <ID> --body '자료를 확인했습니다.' --idempotency-key review-1"},
+			{"reply", "작업 댓글에 답글을 작성합니다.", commentReplyUsage, nil, ""},
+			{"update", "내 댓글이나 답글을 수정합니다.", commentUpdateUsage, nil, ""},
+			{"delete", "내 댓글이나 답글을 삭제합니다.", commentDeleteUsage, nil, ""},
+		},
 		flags: []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag, {"--body <TEXT>", "댓글에 담을 일반 텍스트"}, {"--idempotency-key <KEY>", "재시도할 때 그대로 사용할 키"}, {"--dry-run", "계정과 대상 작업을 확인하고 미리 봅니다."}},
 	},
 	"resource": {

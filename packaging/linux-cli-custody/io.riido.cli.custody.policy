@@ -53,4 +53,24 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.work-manage">
+    <description>Authorize Riido CLI to manage task details and archive or restore workspace tasks (work:manage)</description>
+    <message>Authenticate as yourself to allow Riido CLI to manage task details and archive or restore workspace tasks (work:manage).</message>
+    <message xml:lang="ko">Riido CLI의 작업 상세 편집 및 보관·복구를 승인합니다 (work:manage). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.comment-manage">
+    <description>Authorize Riido CLI to edit or delete your own workspace comments (comment:manage)</description>
+    <message>Authenticate as yourself to allow Riido CLI to edit or delete your own workspace comments (comment:manage).</message>
+    <message xml:lang="ko">Riido CLI의 내 댓글 수정·삭제를 승인합니다 (comment:manage). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
 </policyconfig>
