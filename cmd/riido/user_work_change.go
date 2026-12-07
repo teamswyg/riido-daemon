@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,8 +25,8 @@ var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -48,7 +50,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create || edit {
-		fields = append(fields, "--title", "--description", "--member-ids", "--label-ids")
+		fields = append(fields, "--title", "--description", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
 	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: []string{"--dry-run"}})
 	if cliErr != nil {
@@ -93,6 +95,14 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		description := args.Value("--description")
 		plan.Changes.Description = &description
 	}
+	if args.HasValue("--priority-id") || args.HasValue("--priority-score") {
+		priorityID := args.Value("--priority-id")
+		score, err := strconv.ParseFloat(args.Value("--priority-score"), 64)
+		if !workChangeID.MatchString(priorityID) || err != nil || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 5 {
+			return fail("우선순위 ID와 0~5 사이의 점수를 함께 지정하세요")
+		}
+		plan.Changes.PriorityID, plan.Changes.PriorityScore = &priorityID, &score
+	}
 	if args.HasValue("--status-id") {
 		status := args.Value("--status-id")
 		if !workChangeID.MatchString(status) {
@@ -121,6 +131,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if edit && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
 	}
+	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
+		return fail("제목·상태 변경과 참여자·라벨·우선순위 변경은 별도로 요청하세요")
+	}
 	key := id
 	if args.HasValue("--idempotency-key") {
 		key = args.Value("--idempotency-key")
@@ -129,8 +142,8 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 	}
 	if !args.Bool("--dry-run") {
-		if edit && (plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil) {
-			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "본문·참여자·라벨 수정은 미리보기만 사용할 수 있습니다", usage))
+		if edit && plan.Changes.Description != nil {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "본문 수정은 미리보기만 사용할 수 있습니다", usage))
 		}
 		return c.submitWorkChange(id, args, plan, key)
 	}

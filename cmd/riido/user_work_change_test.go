@@ -69,6 +69,10 @@ func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 		{"update", "RD-22"},
 		{"start", "RD-22", "--title", "wrong"},
 		{"update", "RD-22", "--label-ids", "a,a"},
+		{"update", "RD-22", "--priority-id", "impact", "--priority-score", "5.00000001"},
+		{"update", "RD-22", "--priority-id", "impact", "--priority-score", "-1"},
+		{"update", "RD-22", "--priority-id", "impact"},
+		{"update", "RD-22", "--priority-score", "1"},
 		{"create", "--title", "ok", "--status-id", "../bad"},
 	} {
 		h := newContextHarness(t, nil)

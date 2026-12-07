@@ -9,11 +9,13 @@ import (
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
-	Title       *string   `json:"title,omitempty"`
-	Description *string   `json:"description,omitempty"`
-	StatusID    *string   `json:"statusId,omitempty"`
-	MemberIDs   *[]string `json:"memberIds,omitempty"`
-	LabelIDs    *[]string `json:"labelIds,omitempty"`
+	PriorityID    *string   `json:"priorityId,omitempty"`
+	PriorityScore *float64  `json:"priorityScore,omitempty"`
+	Title         *string   `json:"title,omitempty"`
+	Description   *string   `json:"description,omitempty"`
+	StatusID      *string   `json:"statusId,omitempty"`
+	MemberIDs     *[]string `json:"memberIds,omitempty"`
+	LabelIDs      *[]string `json:"labelIds,omitempty"`
 }
 
 type WorkChange struct {
@@ -29,6 +31,9 @@ type WorkChange struct {
 }
 
 func (change WorkChange) Scope() string {
+	if change.Action == "UPDATE" && (change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
+		return WorkManageScope
+	}
 	switch change.Action {
 	case "ARCHIVE", "RESTORE":
 		return WorkManageScope
