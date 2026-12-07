@@ -41,7 +41,7 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	const bodyVersion = "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0"
 	var bodyReads int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/teams/team-one/documents/component/task-one/body" && r.Method == "GET" && r.Header.Get("Authorization") == "Bearer "+read.AccessToken {
+		if r.URL.Path == "/teams/team-one/documents/component/task-one/body" && r.Method == http.MethodGet && r.Header.Get("Authorization") == "Bearer "+read.AccessToken {
 			bodyReads++
 			fmt.Fprintf(w, `{"success":true,"resource_id":"task-one","team_id":"team-one","resource_type":"component","revision":%q}`, bodyVersion)
 			return
@@ -103,5 +103,4 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	if bodyReads != 1 || len(saves) != 3 || saves[2].ExpectedBodyRevision != bodyVersion || saves[2].Scope() != userauth.WorkManageScope || saves[2].Description == nil || *saves[2].Description != markdown {
 		t.Fatal("missing body revision or approval binding")
 	}
-
 }
