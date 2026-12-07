@@ -12,13 +12,15 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-const commentTarget = " --work <KEY|ID> --workspace <WORKSPACE-ID>|--team-id <TEAM-ID>"
-const commentOptions = " --idempotency-key <KEY> [--dry-run] [--json]"
-const commentAddUsage = "riido comment add" + commentTarget + " --body <TEXT>" + commentOptions
-const commentReplyUsage = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT>" + commentOptions
-const commentUpdateUsage = "riido comment update" + commentTarget + " --comment-id <ID> --body <TEXT>" + commentOptions
-const commentDeleteUsage = "riido comment delete" + commentTarget + " --comment-id <ID>" + commentOptions
-const commentUsage = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage
+const (
+	commentTarget      = " --work <KEY|ID> --workspace <WORKSPACE-ID>|--team-id <TEAM-ID>"
+	commentOptions     = " --idempotency-key <KEY> [--dry-run] [--json]"
+	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT>" + commentOptions
+	commentReplyUsage  = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT>" + commentOptions
+	commentUpdateUsage = "riido comment update" + commentTarget + " --comment-id <ID> --body <TEXT>" + commentOptions
+	commentDeleteUsage = "riido comment delete" + commentTarget + " --comment-id <ID>" + commentOptions
+	commentUsage       = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage
+)
 
 func runComment(c contextIO, raw []string) error {
 	requestID := contextcli.NewRequestID()
