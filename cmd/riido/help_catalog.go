@@ -75,7 +75,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
-			{"update", "작업의 제목, 상태, 참여자, 라벨, 우선순위를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
+			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"archive", "작업을 보관합니다.", workChangeUsage[workCommandArchive], nil, "riido work archive RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"restore", "보관한 작업을 복구합니다.", workChangeUsage[workCommandRestore], nil, "riido work restore RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},

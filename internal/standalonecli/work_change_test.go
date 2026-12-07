@@ -17,10 +17,15 @@ import (
 type taskChangeStore struct {
 	*testStore
 	write *testStore
+	scope string
 }
 
 func (s *taskChangeStore) workspaceWriteStore(workspace, parent, scope string) (userauth.CredentialStore, error) {
-	if workspace != "workspace-one" || parent != "parent-login" || scope != userauth.WorkWriteScope {
+	want := s.scope
+	if want == "" {
+		want = userauth.WorkWriteScope
+	}
+	if workspace != "workspace-one" || parent != "parent-login" || scope != want {
 		return nil, fmt.Errorf("unexpected approval slot")
 	}
 	return s.write, nil
@@ -33,7 +38,14 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	write := userauth.Credential{TokenType: "Bearer", SessionID: "write-fixture", AccessToken: "write-fixture", RefreshToken: "refresh-fixture", Scope: userauth.WorkWriteScope, ExpiresAt: read.ExpiresAt}
 	store := &taskChangeStore{testStore: &testStore{present: true, credential: read}, write: &testStore{present: true, credential: write}}
 	var saves []userauth.WorkChange
+	const bodyVersion = "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0"
+	var bodyReads int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/teams/team-one/documents/component/task-one/body" && r.Method == http.MethodGet && r.Header.Get("Authorization") == "Bearer "+read.AccessToken {
+			bodyReads++
+			fmt.Fprintf(w, `{"success":true,"resource_id":"task-one","team_id":"team-one","resource_type":"component","revision":%q}`, bodyVersion)
+			return
+		}
 		var req struct {
 			Query     string
 			Variables struct{ Input userauth.WorkChange }
@@ -81,5 +93,14 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 		if save.Action != save.Key || save.ComponentID != "task-one" || save.ExpectedUpdatedAt != version || save.ExpectedUserID != "user-one" || save.ParentGrantID != "parent-login" || save.WorkspaceID != "workspace-one" || save.TeamID != "team-one" {
 			t.Fatal("wrong target, revision, or binding")
 		}
+	}
+	store.scope = userauth.WorkManageScope
+	store.write.credential.Scope = store.scope
+	markdown := "**검토**"
+	if _, err := service.ChangeWork(t.Context(), "UPDATE", "RD-22", "workspace-one", "team-one", "body-once", userauth.WorkFields{Description: &markdown}); err != nil {
+		t.Fatal(err)
+	}
+	if bodyReads != 1 || len(saves) != 3 || saves[2].ExpectedBodyRevision != bodyVersion || saves[2].Scope() != userauth.WorkManageScope || saves[2].Description == nil || *saves[2].Description != markdown {
+		t.Fatal("missing body revision or approval binding")
 	}
 }

@@ -20,18 +20,19 @@ type WorkFields struct {
 
 type WorkChange struct {
 	WorkFields
-	Action            string `json:"action"`
-	WorkspaceID       string `json:"workspaceId"`
-	TeamID            string `json:"teamId"`
-	ExpectedUserID    string `json:"expectedUserId"`
-	ParentGrantID     string `json:"parentGrantId"`
-	ComponentID       string `json:"componentId,omitempty"`
-	ExpectedUpdatedAt string `json:"expectedUpdatedAt,omitempty"`
-	Key               string `json:"idempotencyKey"`
+	Action               string `json:"action"`
+	WorkspaceID          string `json:"workspaceId"`
+	TeamID               string `json:"teamId"`
+	ExpectedUserID       string `json:"expectedUserId"`
+	ParentGrantID        string `json:"parentGrantId"`
+	ComponentID          string `json:"componentId,omitempty"`
+	ExpectedBodyRevision string `json:"expectedBodyRevision,omitempty"`
+	ExpectedUpdatedAt    string `json:"expectedUpdatedAt,omitempty"`
+	Key                  string `json:"idempotencyKey"`
 }
 
 func (change WorkChange) Scope() string {
-	if change.Action == "UPDATE" && (change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
+	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
 		return WorkManageScope
 	}
 	switch change.Action {

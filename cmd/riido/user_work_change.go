@@ -26,7 +26,7 @@ var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -131,8 +131,8 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if edit && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
 	}
-	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
-		return fail("제목·상태 변경과 참여자·라벨·우선순위 변경은 별도로 요청하세요")
+	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
+		return fail("제목·상태 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
 	}
 	key := id
 	if args.HasValue("--idempotency-key") {
@@ -142,9 +142,6 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 	}
 	if !args.Bool("--dry-run") {
-		if edit && plan.Changes.Description != nil {
-			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "본문 수정은 미리보기만 사용할 수 있습니다", usage))
-		}
 		return c.submitWorkChange(id, args, plan, key)
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, plan), func(w io.Writer, _ any) {

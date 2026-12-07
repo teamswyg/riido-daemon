@@ -28,6 +28,12 @@ func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, 
 				return userapi.ErrInvalidResponse
 			}
 			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
+			if fields.Description != nil && action == "UPDATE" {
+				change.ExpectedBodyRevision, err = reader.WorkBodyRevision(ctx, team, target.ID)
+				if err != nil {
+					return err
+				}
+			}
 		}
 		change.ExpectedUserID = person.ID
 		change.ParentGrantID, err = client.ReadGrantID()
