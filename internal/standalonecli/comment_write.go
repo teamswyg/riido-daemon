@@ -10,19 +10,37 @@ import (
 )
 
 type CommentResult struct {
-	WorkID    string `json:"work_id"`
-	TeamID    string `json:"team_id"`
-	AccountID string `json:"account_id"`
-	Key       string `json:"idempotency_key"`
-	DryRun    bool   `json:"dry_run"`
-	CommentID string `json:"comment_id,omitempty"`
+	WorkID          string `json:"work_id"`
+	TeamID          string `json:"team_id"`
+	AccountID       string `json:"account_id"`
+	Key             string `json:"idempotency_key"`
+	DryRun          bool   `json:"dry_run"`
+	TargetCommentID string `json:"target_comment_id,omitempty"`
+	ParentID        string `json:"parent_id,omitempty"`
+	Action          string `json:"action,omitempty"`
+	CommentID       string `json:"comment_id,omitempty"`
 }
 
-func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, key string, dryRun bool) (CommentResult, error) {
+func (s *Service) ChangeComment(ctx context.Context, work, team, workspace string, change userauth.CommentWrite, dryRun bool) (CommentResult, error) {
+	body, key := change.Body, change.Key
 	var result CommentResult
 	var parent string
-	if strings.TrimSpace(body) == "" || len(body) > 128<<10 || key == "" || strings.TrimSpace(key) != key || len(key) > 128 {
+	if change.Scope() == "" || (change.Action != "DELETE" && strings.TrimSpace(body) == "") || (change.Action == "DELETE" && body != "") || len(body) > 128<<10 || key == "" || strings.TrimSpace(key) != key || len(key) > 128 {
 		return result, userapi.ErrInvalidRequest
+	}
+	switch change.Action {
+	case "REPLY":
+		if !userapi.ValidThreadReadID(change.ParentID) || change.CommentID != "" {
+			return result, userapi.ErrInvalidRequest
+		}
+	case "UPDATE", "DELETE":
+		if !userapi.ValidThreadReadID(change.CommentID) || change.ParentID != "" {
+			return result, userapi.ErrInvalidRequest
+		}
+	case "ADD", "":
+		if change.ParentID != "" || change.CommentID != "" {
+			return result, userapi.ErrInvalidRequest
+		}
 	}
 	ref, bad := contextcli.ParseWorkRef(work)
 	if bad != nil {
@@ -51,29 +69,29 @@ func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, k
 		if target.ID != work || (target.ComponentType != "task" && target.ComponentType != "subtask") {
 			return userapi.ErrInvalidRequest
 		}
-		if !dryRun {
-			if target.WorkspaceID != "" && workspace != "" && target.WorkspaceID != workspace {
+		if target.WorkspaceID != "" && workspace != "" && target.WorkspaceID != workspace {
+			return userapi.ErrInvalidResponse
+		}
+		if target.WorkspaceID != "" {
+			workspace = target.WorkspaceID
+		}
+		if !dryRun && workspace == "" {
+			owner, e := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: target.KeyNumber, TeamID: team})
+			if e != nil {
+				return e
+			}
+			if owner.ID != work || owner.TeamID == nil || *owner.TeamID != team {
 				return userapi.ErrInvalidResponse
 			}
-			if target.WorkspaceID != "" {
-				workspace = target.WorkspaceID
-			}
-			if workspace == "" {
-				owner, e := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: target.KeyNumber, TeamID: team})
-				if e != nil {
-					return e
-				}
-				if owner.ID != work || owner.TeamID == nil || *owner.TeamID != team {
-					return userapi.ErrInvalidResponse
-				}
-				workspace = owner.WorkspaceID
-			}
+			workspace = owner.WorkspaceID
+		}
+		if !dryRun {
 			parent, err = client.ReadGrantID()
 			if err != nil {
 				return err
 			}
 		}
-		result = CommentResult{AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
+		result = CommentResult{TargetCommentID: change.CommentID, ParentID: change.ParentID, Action: change.Action, AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
 		return nil
 	})
 	if err != nil {
@@ -82,9 +100,11 @@ func (s *Service) AddComment(ctx context.Context, work, team, workspace, body, k
 	if dryRun {
 		return result, nil
 	}
-	err = s.withWriteApproval(ctx, userauth.CommentWriteScope, workspace, parent, func(writer *userauth.Client, grant userauth.Credential) error {
+	err = s.withWriteApproval(ctx, change.Scope(), workspace, parent, func(writer *userauth.Client, grant userauth.Credential) error {
 		var err error
-		result.CommentID, err = writer.SubmitComment(ctx, grant, userauth.CommentWrite{ComponentID: work, TeamID: team, ExpectedUserID: result.AccountID, Body: body, Key: key})
+		change.ComponentID, change.TeamID, change.ExpectedUserID = work, team, result.AccountID
+		change.ParentGrantID, change.WorkspaceID = parent, workspace
+		result.CommentID, err = writer.SubmitComment(ctx, grant, change)
 		return err
 	})
 	if err != nil {

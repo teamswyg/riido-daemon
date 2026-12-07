@@ -14,6 +14,8 @@ const (
 	workCommandUpdate    workCommand = "update"
 	workCommandStart     workCommand = "start"
 	workCommandDone      workCommand = "done"
+	workCommandArchive   workCommand = "archive"
+	workCommandRestore   workCommand = "restore"
 	workCommandGet       workCommand = "get"
 	workCommandOptions   workCommand = "options"
 	workCommandList      workCommand = "list"
@@ -41,7 +43,7 @@ func runWork(c contextIO, args []string) error {
 		return c.runContextRead(agentExplicitWorkCall(sub), args[1:])
 	}
 	switch sub {
-	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone:
+	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
 	case workCommandOptions:
 		return c.runUserWorkOptions(args[1:])

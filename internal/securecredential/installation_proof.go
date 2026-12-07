@@ -37,7 +37,7 @@ type InstallationProof struct {
 }
 
 func installationWriteScope(scope string) bool {
-	return scope == "comment:write" || scope == "session:write" || scope == "work:write"
+	return scope == "comment:write" || scope == "session:write" || scope == "work:write" || scope == "work:manage" || scope == "comment:manage"
 }
 
 func installationResource(resource string) bool {

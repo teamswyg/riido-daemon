@@ -37,7 +37,7 @@ func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, 
 		return "", err
 	}
 	var savedID string
-	err = s.withWriteApproval(ctx, userauth.WorkWriteScope, workspace, change.ParentGrantID, func(writer *userauth.Client, grant userauth.Credential) error {
+	err = s.withWriteApproval(ctx, change.Scope(), workspace, change.ParentGrantID, func(writer *userauth.Client, grant userauth.Credential) error {
 		var e error
 		savedID, e = writer.SubmitWorkChange(ctx, grant, change)
 		return e
