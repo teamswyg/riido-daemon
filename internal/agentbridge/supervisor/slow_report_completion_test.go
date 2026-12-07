@@ -35,7 +35,7 @@ func (r *blockedTextReporter) ReportEvent(ctx context.Context, task string, ev a
 // Exercise the real session -> supervisor -> reporter chain with more output
 // than both event buffers can hold. The provider finishes while HTTP is stuck.
 func TestCompletionBypassesBlockedProgressReport(t *testing.T) {
-	reporter, child, _ := startBlockedProgressRun(t, 5*time.Second)
+	reporter, child, _ := startBlockedProgressRun(t, 5*time.Second, 0)
 	sent := time.Now()
 	for range 700 {
 		child.EmitStdout([]byte("event"))
@@ -52,11 +52,12 @@ func TestCompletionBypassesBlockedProgressReport(t *testing.T) {
 	}
 }
 
-func startBlockedProgressRun(t *testing.T, hardTimeout time.Duration) (*blockedTextReporter, *process.FakeRunning, *controlplane.MemorySource) {
+func startBlockedProgressRun(t *testing.T, hardTimeout, semanticIdle time.Duration) (*blockedTextReporter, *process.FakeRunning, *controlplane.MemorySource) {
 	t.Helper()
 	source := controlplane.NewMemorySource()
 	req := taskResultRequest()
 	req.Timeout = hardTimeout
+	req.SemanticIdle = semanticIdle
 	source.Enqueue(req)
 	reporter := &blockedTextReporter{reporterProbe: newReporterProbe(), entered: make(chan struct{}), release: make(chan struct{})}
 	child := process.NewFakeRunning()
@@ -86,9 +87,13 @@ func startBlockedProgressRun(t *testing.T, hardTimeout time.Duration) (*blockedT
 }
 
 func TestBlockedProgressKeepsHardTimeoutAndCancellation(t *testing.T) {
-	for _, mode := range []string{"timeout", "cancel"} {
+	for _, mode := range []string{"timeout", "cancel", "idle"} {
 		t.Run(mode, func(t *testing.T) {
-			reporter, _, source := startBlockedProgressRun(t, 750*time.Millisecond)
+			hardTimeout, semanticIdle := 750*time.Millisecond, time.Duration(0)
+			if mode == "idle" {
+				hardTimeout, semanticIdle = 5*time.Second, 750*time.Millisecond
+			}
+			reporter, _, source := startBlockedProgressRun(t, hardTimeout, semanticIdle)
 			want := agentbridge.ResultTimeout
 			if mode == "cancel" {
 				want = agentbridge.ResultCancelled
@@ -98,6 +103,9 @@ func TestBlockedProgressKeepsHardTimeoutAndCancellation(t *testing.T) {
 			case res := <-reporter.results:
 				if res.Status != want {
 					t.Fatalf("status=%s want=%s", res.Status, want)
+				}
+				if mode == "idle" && res.Error != "semantic idle timeout" {
+					t.Fatalf("idle diagnostic lost: %+v", res)
 				}
 			case <-time.After(2 * time.Second):
 				t.Fatal("actual termination stuck behind progress")
