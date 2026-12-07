@@ -12,10 +12,11 @@ import (
 const (
 	CommentWriteScope = "comment:write"
 	SessionWriteScope = "session:write"
+	WorkWriteScope    = "work:write"
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope
 }
 
 type CommentWrite struct {

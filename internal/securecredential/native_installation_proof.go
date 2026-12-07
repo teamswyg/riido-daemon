@@ -12,7 +12,7 @@ func nativeInstallationProof(slot string, raw []byte) (InstallationProof, error)
 		return proof, ErrUnavailable
 	}
 	if _, ok := fields["scope"]; ok {
-		if len(fields) != required+1 || (proof.Scope != "comment:write" && proof.Scope != "session:write") {
+		if len(fields) != required+1 || !installationWriteScope(proof.Scope) {
 			return proof, ErrUnavailable
 		}
 	} else if len(fields) != required {

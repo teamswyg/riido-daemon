@@ -1317,7 +1317,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "RIID-8961 requests read access at login and adds comment or session writes separately for each workspace. Native storage isolates each grant by installation login, origin, workspace and scope. The server checks the login and workspace on each mutation. Background commands only use non-interactive credentials. Short-lived access items use the macOS Keychain, current-user Windows DPAPI, or the trusted Linux broker and TPM2. Refresh and signing remain protected by the existing OS user-presence policy."
+          "text": "RIID-8961 requests read access at login and adds comment or session writes separately for each workspace. Native storage isolates each grant by installation login, origin, workspace and scope. The server checks the login and workspace on each mutation. Background commands only use non-interactive credentials. Short-lived access items use the macOS Keychain, current-user Windows DPAPI, or the trusted Linux broker and TPM2. Refresh and signing remain protected by the existing OS user-presence policy. Task changes use an independent work:write proof bound to the selected workspace and login. The user command `riido work create` submits a team task after workspace approval. A repeated request with the same input and idempotency key returns the original ID. Use --dry-run to inspect inputs locally."
         }
       ]
     }

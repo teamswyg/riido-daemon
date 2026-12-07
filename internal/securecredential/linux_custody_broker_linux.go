@@ -227,6 +227,8 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 		switch proof.Scope {
 		case "comment:write":
 			action += ".comment-write"
+		case "work:write":
+			action += ".work-write"
 		case "session:write":
 			action += ".session-write"
 		default:

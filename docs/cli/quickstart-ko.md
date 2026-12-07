@@ -100,6 +100,21 @@ riido session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$T
 
 push가 돌려준 작업 ID로 riido job status <JOB-ID> 또는 riido job wait <JOB-ID>를 실행하세요. 대기 중에는 riido job cancel <JOB-ID>로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido run --help에서 확인하세요.
 
+## 7. 작업을 만들고 완료하기
+
+설치한 CLI의 `riido capabilities`에 `work create`, `work update`, `work start`, `work done`이 표시되고 서버가 작업 변경을 지원할 때 사용할 수 있습니다. v0.1.40에서는 이 명령을 제공하지 않습니다. 처음 저장할 때 브라우저에서 작업을 변경할 워크스페이스를 확인하고 승인하세요. 같은 계정과 기기의 유효한 로그인에서는 이 권한을 계속 사용합니다.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --dry-run
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토'
+WORK_ID='생성 명령이 출력한 작업 ID'
+riido work start "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 최종 검토'
+riido work done "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+```
+
+진행과 완료는 팀에서 정한 순서의 첫 진행·완료 상태를 사용합니다. 다른 상태를 선택하려면 `riido work options statuses`로 ID를 확인하고 `--status-id`로 지정하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
+
 ## 문제가 생기면
 
 - 명령을 찾을 수 없으면 `"$HOME/.riido/bin/riido" --version`을 확인하고 설치 시 안내한 PATH 설정을 적용하세요.

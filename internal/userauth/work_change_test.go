@@ -1,0 +1,51 @@
+package userauth
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestWorkChangeKeepsWorkspaceApprovalAndEmptyAssignment(t *testing.T) {
+	const origin = "https://monolith.riido.io"
+	attempts := 0
+	reply := `{"data":{"applyCLIWorkChange":"created-task"}}`
+	client := &Client{config: Config{Resource: origin, Scopes: []string{WorkWriteScope}}, http: &http.Client{Transport: sessionRoundTrip(func(r *http.Request) (*http.Response, error) {
+		attempts++
+		var req struct {
+			Query     string
+			Variables struct{ Input map[string]any }
+		}
+		if r.URL.String() != origin+"/graphql" || r.Header.Get("Authorization") != "Bearer approved" || json.NewDecoder(r.Body).Decode(&req) != nil {
+			t.Fatal("wrong destination or input")
+		}
+		v := req.Variables.Input
+		if !strings.Contains(req.Query, "applyCLIWorkChange") || v["teamId"] != "team" || v["expectedUserId"] != "user" || v["parentGrantId"] != "login" || v["workspaceId"] != "ws" || v["idempotencyKey"] != "key" {
+			t.Fatal("invalid approval target")
+		}
+		members, ok := v["memberIds"].([]any)
+		if !ok || len(members) != 0 || v["labelIds"] != nil {
+			t.Fatal("lost explicit assignment or changed labels")
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(reply))}, nil
+	})}}
+	title := "new"
+	empty := []string{}
+	q := WorkChange{Action: "CREATE", WorkspaceID: "ws", TeamID: "team", ExpectedUserID: "user", ParentGrantID: "login", Key: "key", WorkFields: WorkFields{Title: &title, MemberIDs: &empty}}
+	g := Credential{AccessToken: "approved", TokenType: "Bearer", Scope: WorkWriteScope}
+	if id, e := client.SubmitWorkChange(t.Context(), g, q); e != nil || id != "created-task" {
+		t.Fatal("create failed", e)
+	}
+	reply = `{"errors":[{"extensions":{"code":"conflict"}}]}`
+	if _, e := client.SubmitWorkChange(t.Context(), g, q); e == nil {
+		t.Fatal("conflict appears successful")
+	}
+	for _, scope := range []string{"read", CommentWriteScope, SessionWriteScope} {
+		g.Scope = scope
+		if _, e := client.SubmitWorkChange(t.Context(), g, q); e == nil || attempts != 2 {
+			t.Fatal("used wrong grant", scope)
+		}
+	}
+}

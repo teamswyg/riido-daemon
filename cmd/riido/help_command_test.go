@@ -60,7 +60,7 @@ func TestCommandHelpFollowsGitHubCLILayout(t *testing.T) {
 	var buf bytes.Buffer
 	printCommandHelp(&buf, cliui.Plain, commandHelpCatalog["work"])
 	out := buf.String()
-	order := []string{"작업과 댓글", "\n사용법\n", "\n명령\n", "  get ", "\n옵션\n", "--workspace <ID>", "\n예시\n", "$ riido work get RIID-1234", "\n더 알아보기\n"}
+	order := []string{"작업을 만들고 수정하며 댓글과 활동을 조회합니다.", "\n사용법\n", "\n명령\n", "  get ", "\n옵션\n", "--workspace <ID>", "\n예시\n", "$ riido work get RIID-1234", "\n더 알아보기\n"}
 	last := -1
 	for _, part := range order {
 		i := strings.Index(out, part)

@@ -10,6 +10,10 @@ import (
 type workCommand string
 
 const (
+	workCommandCreate    workCommand = "create"
+	workCommandUpdate    workCommand = "update"
+	workCommandStart     workCommand = "start"
+	workCommandDone      workCommand = "done"
 	workCommandGet       workCommand = "get"
 	workCommandOptions   workCommand = "options"
 	workCommandList      workCommand = "list"
@@ -37,6 +41,8 @@ func runWork(c contextIO, args []string) error {
 		return c.runContextRead(agentExplicitWorkCall(sub), args[1:])
 	}
 	switch sub {
+	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone:
+		return c.runUserWorkChange(sub, args[1:])
 	case workCommandOptions:
 		return c.runUserWorkOptions(args[1:])
 	case workCommandList, workCommandMine:

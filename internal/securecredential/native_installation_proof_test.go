@@ -12,7 +12,7 @@ func TestNativeInstallationProofScope(t *testing.T) {
 	now := time.Unix(proof.ExpiresAt-60, 0)
 	slot := installationStorageKey(proof.Resource)
 	seen := map[string]bool{}
-	for _, scope := range []string{"", "comment:write", "session:write"} {
+	for _, scope := range []string{"", "comment:write", "session:write", "work:write"} {
 		proof.Scope = scope
 		raw, err := json.Marshal(proof)
 		if err != nil {

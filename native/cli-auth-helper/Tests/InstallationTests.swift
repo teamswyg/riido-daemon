@@ -74,14 +74,16 @@ func runInstallationTests() {
     let commentSignature = try! P256.Signing.ECDSASignature(derRepresentation: installationFixtureSignature(commentSigned.data?.signature ?? ""))
     check(fixturePrivateKey.publicKey.isValidSignature(commentSignature, for: commentBytes), "signs explicit single-comment consent")
     check(!fixturePrivateKey.publicKey.isValidSignature(commentSignature, for: message), "comment grant is independent of read proof")
-    var sessionObject = proofObject
-    sessionObject["scope"] = "session:write"
-    let sessionProof = try! InstallationProof.decode(try! JSONSerialization.data(withJSONObject: sessionObject), now: now)
-    let sessionBytes = try! sessionProof.message(publicKey: publicKey, now: now)
-    let sessionSigned = handler.handle(request("installation-proof", sessionObject))
-    let sessionSignature = try! P256.Signing.ECDSASignature(derRepresentation: installationFixtureSignature(sessionSigned.data?.signature ?? ""))
-    check(fixturePrivateKey.publicKey.isValidSignature(sessionSignature, for: sessionBytes), "session operation signs its own scope")
-    check(!fixturePrivateKey.publicKey.isValidSignature(sessionSignature, for: commentBytes), "session proof cannot approve a comment")
+    for scopeName in ["session:write", "work:write"] {
+        var scoped = proofObject
+        scoped["scope"] = scopeName
+        let proof = try! InstallationProof.decode(try! JSONSerialization.data(withJSONObject: scoped), now: now)
+        let data = try! proof.message(publicKey: publicKey, now: now)
+        let signed = handler.handle(request("installation-proof", scoped))
+        let signature = try! P256.Signing.ECDSASignature(derRepresentation: installationFixtureSignature(signed.data?.signature ?? ""))
+        check(fixturePrivateKey.publicKey.isValidSignature(signature, for: data), "signs explicit " + scopeName)
+        check(!fixturePrivateKey.publicKey.isValidSignature(signature, for: commentBytes) && data != message, "independent scope " + scopeName)
+    }
     let before = keys.calls.count
     for operation in ["installation-key", "installation-proof"] {
         let payload = operation == "installation-key" ? scopeObject : proofObject

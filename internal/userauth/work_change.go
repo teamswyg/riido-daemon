@@ -1,0 +1,79 @@
+package userauth
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+)
+
+// Pointers preserve omitted fields, including the distinction between inheriting
+// the web default assignee and explicitly creating an unassigned task.
+type WorkFields struct {
+	Title       *string   `json:"title,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	StatusID    *string   `json:"statusId,omitempty"`
+	MemberIDs   *[]string `json:"memberIds,omitempty"`
+	LabelIDs    *[]string `json:"labelIds,omitempty"`
+}
+
+type WorkChange struct {
+	WorkFields
+	Action            string `json:"action"`
+	WorkspaceID       string `json:"workspaceId"`
+	TeamID            string `json:"teamId"`
+	ExpectedUserID    string `json:"expectedUserId"`
+	ParentGrantID     string `json:"parentGrantId"`
+	ComponentID       string `json:"componentId,omitempty"`
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt,omitempty"`
+	Key               string `json:"idempotencyKey"`
+}
+
+func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
+	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != WorkWriteScope || grant.Scope != WorkWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
+		return "", failure("UNSAFE_REQUEST")
+	}
+	const operation = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"
+	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]WorkChange{"input": input}})
+	if err != nil {
+		return "", err
+	}
+	raw, status, err := c.postSessionWrite(ctx, c.config.Resource+"/graphql", grant.AccessToken, body)
+	if err != nil {
+		return "", failure("WORK_CHANGE_UNCONFIRMED")
+	}
+	if status == http.StatusUnauthorized {
+		return "", ErrReauthRequired
+	}
+	if status == http.StatusForbidden {
+		return "", failure("WORK_CHANGE_DENIED")
+	}
+	var out struct {
+		Data struct {
+			ID string `json:"applyCLIWorkChange"`
+		} `json:"data"`
+		Errors []struct {
+			Extensions struct {
+				Code string `json:"code"`
+			} `json:"extensions"`
+		} `json:"errors"`
+	}
+	if status != http.StatusOK || json.Unmarshal(raw, &out) != nil {
+		return "", failure("WORK_CHANGE_UNCONFIRMED")
+	}
+	if len(out.Errors) > 0 {
+		switch out.Errors[0].Extensions.Code {
+		case "authentication_required", "permission_denied", "not_found":
+			return "", failure("WORK_CHANGE_DENIED")
+		case "conflict":
+			return "", failure("WORK_CHANGE_CONFLICT")
+		case "invalid_argument", "invalid_request", "already_exists":
+			return "", failure("WORK_CHANGE_INVALID")
+		default:
+			return "", failure("WORK_CHANGE_UNCONFIRMED")
+		}
+	}
+	if !threadReadID(out.Data.ID) {
+		return "", failure("WORK_CHANGE_UNCONFIRMED")
+	}
+	return out.Data.ID, nil
+}

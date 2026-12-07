@@ -70,10 +70,14 @@ var commandHelpCatalog = map[string]commandHelp{
 		examples: []string{"riido doctor", "riido doctor --check-api"},
 	},
 	"work": {
-		name: "work", summary: "작업과 댓글·활동·연관 작업을 조회합니다.", usage: "riido work <명령> <RIID-1234|ID> [옵션]",
+		name: "work", summary: "작업을 만들고 수정하며 댓글과 활동을 조회합니다.", usage: "riido work <명령> <RIID-1234|ID> [옵션]",
 		notes: []string{keyNote},
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
+			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
+			{"update", "작업의 제목이나 상태를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
+			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},
+			{"done", "작업을 팀의 완료 상태로 전환합니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --workspace <ID> --team-id <ID>"},
 			{"list", "팀의 작업과 하위 작업을 봅니다.", "riido work list --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work list --team-id <ID>"},
 			{"options", "팀·프로젝트·마일스톤과 팀별 참여자·상태·라벨·우선순위의 이름과 ID를 봅니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities> [--team-id <ID>]", pageFlags, "riido work options teams --workspace <ID>"},
 			{"mine", "팀에서 내가 참여한 작업을 봅니다.", "riido work mine --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work mine --team-id <ID>"},
