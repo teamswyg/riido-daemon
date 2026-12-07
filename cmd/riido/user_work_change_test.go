@@ -50,7 +50,7 @@ func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
 }
 
 func TestWorkEditCommandsReachTheUserSession(t *testing.T) {
-	for _, args := range [][]string{{"update", "RD-22", "--title", "다음 할 일"}, {"start", "RD-22"}, {"done", "RD-22", "--status-id", "completed-id"}} {
+	for _, args := range [][]string{{"update", "RD-22", "--description", "**검토**"}, {"update", "RD-22", "--title", "다음 할 일"}, {"start", "RD-22"}, {"done", "RD-22", "--status-id", "completed-id"}} {
 		h := newContextHarness(t, nil)
 		called := false
 		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
