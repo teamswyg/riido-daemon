@@ -52,6 +52,37 @@ func TestOwnedTurnFinalAnswerExcludesCommentary(t *testing.T) {
 	}
 }
 
+func TestOwnedTurnChildAnswerWithoutParentFinalFailsOnExit(t *testing.T) {
+	d, io := ownedTurnDriver(t)
+	state := agentbridge.State{}
+	for _, raw := range []agentbridge.RawEvent{
+		makeNotification("item/completed", map[string]any{"threadId": "parent", "turnId": "parent-turn", "item": map[string]any{"id": "progress", "type": "agentMessage", "phase": "commentary", "text": "Preparing the summary"}}),
+		makeNotification("item/completed", map[string]any{"threadId": "child", "turnId": "child-turn", "item": map[string]any{"id": "answer", "type": "agentMessage", "phase": "final_answer", "text": "Child analysis finished"}}),
+		makeNotification("turn/completed", map[string]any{"threadId": "child", "turn": map[string]any{"id": "child-turn", "status": "completed"}}),
+	} {
+		events, _, err := d.OnRaw(t.Context(), raw, io)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, event := range events {
+			state, _ = agentbridge.Reduce(state, event, nil)
+		}
+	}
+	if state.Terminal || len(state.Output) != 0 {
+		t.Fatalf("child result or parent commentary became an answer: %+v", state)
+	}
+	events, err := d.OnProcessExit(t.Context(), agentbridge.ProcessExitStatus{Code: 0}, io)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range events {
+		state, _ = agentbridge.Reduce(state, event, nil)
+	}
+	if state.Result.Status != agentbridge.ResultFailed || state.Result.Output != "" {
+		t.Fatalf("exit without parent completion became a success: %+v", state.Result)
+	}
+}
+
 func ownedTurnDriver(t *testing.T) (*protocolDriver, *recordingIO) {
 	t.Helper()
 	driver, _ := NewProtocolDriver(agentbridge.StartRequest{Prompt: "Review and post results"})
