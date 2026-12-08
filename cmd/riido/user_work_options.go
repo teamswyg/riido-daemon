@@ -35,7 +35,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if len(args.Positionals) == 1 {
 		q.Kind = args.Positionals[0]
 	}
-	if (q.Kind == "members" || q.Kind == "statuses" || q.Kind == "labels" || q.Kind == "priorities") && !args.HasValue("--team-id") && settings != nil {
+	if (q.Kind == "members" || q.Kind == "statuses" || q.Kind == "labels" || q.Kind == "priorities" || q.Kind == "estimates") && !args.HasValue("--team-id") && settings != nil {
 		q.TeamID = settings.resolved.Team
 	}
 	q.Page, _ = strconv.Atoi(pagination.Page)

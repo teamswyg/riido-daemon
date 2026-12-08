@@ -117,6 +117,17 @@ riido work done "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 
 진행과 완료는 팀에서 정한 순서의 첫 진행·완료 상태를 사용합니다. 다른 상태를 선택하려면 `riido work options statuses`로 ID를 확인하고 `--status-id`로 지정하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
 
+## 8. 작업 또는 하위 작업의 추정치 편집
+
+`riido work update --help`에서 `--estimate`를 제공하는 CLI와 서버에서 사용할 수 있습니다. 먼저 팀의 추정 방식과 허용값을 확인하세요. 티셔츠 방식은 XS, S, M, L, XL에 각각 1~5를 사용합니다. 0을 저장할 수 있고, 빈 값으로 되돌릴 때는 `--clear-estimate`를 사용하세요.
+
+```sh
+riido work options estimates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --estimate 3
+riido work get "$WORK_ID" --team-id "$TEAM_ID"
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-estimate
+```
+
 ## 문제가 생기면
 
 - 명령을 찾을 수 없으면 `"$HOME/.riido/bin/riido" --version`을 확인하고 설치 시 안내한 PATH 설정을 적용하세요.

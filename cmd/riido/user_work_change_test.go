@@ -65,6 +65,11 @@ func TestWorkEditCommandsReachTheUserSession(t *testing.T) {
 
 func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 	for _, args := range [][]string{
+		{"update", "RD-22", "--estimate", "-1"},
+		{"update", "RD-22", "--estimate", "2.4"},
+		{"update", "RD-22", "--estimate", "2147483648"},
+		{"update", "RD-22", "--estimate", "0", "--clear-estimate"},
+		{"update", "RD-22", "--estimate", "1", "--title", "mixed scope"},
 		{"create", "--title", "  "},
 		{"update", "RD-22"},
 		{"start", "RD-22", "--title", "wrong"},
@@ -82,6 +87,34 @@ func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 		}
 		if err := runWork(h.io, append(args, "--workspace", "w", "--team-id", "t", "--dry-run", "--json")); err == nil || !strings.Contains(h.stderr.String()+h.stdout.String(), "USAGE") {
 			t.Fatalf("expected usage for %v: %v %s", args, err, h.stderr.String())
+		}
+	}
+}
+
+func TestWorkEstimatePreviewDistinguishesZeroClearAndOmission(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--estimate", "0"}, `{"estimate":0}`},
+		{[]string{"--estimate", "2147483647"}, `{"estimate":2147483647}`},
+		{[]string{"--clear-estimate"}, `{"clearEstimate":true}`},
+		{[]string{"--title", "keep"}, `{"title":"keep"}`},
+	} {
+		h := newContextHarness(t, nil)
+		args := append([]string{"update", "RD-22", "--workspace", "w", "--team-id", "t", "--dry-run", "--json"}, tc.args...)
+		if err := runWork(h.io, args); err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Data struct{ Changes map[string]any }
+		}
+		if err := json.Unmarshal(h.stdout.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		fields, err := json.Marshal(got.Data.Changes)
+		if err != nil || string(fields) != tc.want {
+			t.Fatalf("preview for %v = %s, want %s", tc.args, fields, tc.want)
 		}
 	}
 }
