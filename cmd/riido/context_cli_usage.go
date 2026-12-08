@@ -47,6 +47,7 @@ func printWorkUsage(w io.Writer) {
 	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
 		fmt.Fprintln(w, "  "+workChangeUsage[action])
 	}
+	fmt.Fprintln(w, "  "+deletionPreviewUsage)
 	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")
 	fmt.Fprintln(w, "  riido work list|mine --workspace <ID> --team-id <ID> [--status-id ID] [--member-id ID] [--label-id ID] [--limit 1..100] [--cursor C] [--json]")
 	fmt.Fprintln(w, "  riido work branch <RIID-1234|ID|URL> [--team-id <TEAM-ID>] [--json]")

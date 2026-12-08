@@ -14,6 +14,8 @@ const (
 	workCommandUpdate    workCommand = "update"
 	workCommandStart     workCommand = "start"
 	workCommandDone      workCommand = "done"
+	workCommandPreview   workCommand = "delete-preview"
+	workCommandDelete    workCommand = "delete"
 	workCommandArchive   workCommand = "archive"
 	workCommandRestore   workCommand = "restore"
 	workCommandGet       workCommand = "get"
@@ -45,6 +47,10 @@ func runWork(c contextIO, args []string) error {
 	switch sub {
 	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
+	case workCommandDelete:
+		return c.runDeletionConfirmation(args[1:])
+	case workCommandPreview:
+		return c.runDeletionPreview(args[1:])
 	case workCommandOptions:
 		return c.runUserWorkOptions(args[1:])
 	case workCommandList, workCommandMine:
