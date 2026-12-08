@@ -10,8 +10,10 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const intakeListUsage = "riido intake list --team-id <ID> [--closed] [--page N] [--limit 1..100] [--json]"
-const intakeGetUsage = "riido intake get <ID> --team-id <ID> [--json]"
+const (
+	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--page N] [--limit 1..100] [--json]"
+	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--json]"
+)
 
 func runIntake(c contextIO, raw []string) error {
 	requestID := contextcli.NewRequestID()
