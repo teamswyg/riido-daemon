@@ -10,6 +10,6 @@ func (s *Service) IntakeList(ctx context.Context, team string, page userapi.Acti
 	return s.reader.IntakeList(ctx, team, page, closed)
 }
 
-func (s *Service) IntakeGet(ctx context.Context, team, id string) (*userapi.IntakeDetail, error) {
-	return s.reader.IntakeGet(ctx, team, id)
+func (s *Service) IntakeGet(ctx context.Context, team, id string, body bool) (*userapi.IntakeDetail, error) {
+	return s.reader.IntakeGet(ctx, team, id, body)
 }

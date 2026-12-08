@@ -46,11 +46,34 @@ func TestIntakeRejectsMalformedResults(t *testing.T) {
 		}
 	}
 	r := relationReader(`{"data":{"getIntake":{"id":"req-1","title":"검토","status":"open","createdAt":"yesterday","updatedAt":"today","estimate":0}}}`)
-	item, err := r.IntakeGet(t.Context(), "team-one", "req-1")
+	item, err := r.IntakeGet(t.Context(), "team-one", "req-1", false)
 	if err != nil || item.Estimate == nil || *item.Estimate != 0 || item.Urgent != nil {
 		t.Fatalf("detail: %v, %v", item, err)
 	}
-	if item, err := r.IntakeGet(t.Context(), "team-one", "req-2"); item != nil || !errors.Is(err, ErrInvalidResponse) {
+	if item, err := r.IntakeGet(t.Context(), "team-one", "req-2", false); item != nil || !errors.Is(err, ErrInvalidResponse) {
 		t.Fatalf("different item returned: %v, %v", item, err)
+	}
+}
+
+func TestIntakeBodyIsExplicitAndPreservesContent(t *testing.T) {
+	const data = `{"data":{"getIntake":{"id":"req-1","title":"검토","status":"open","createdAt":"yesterday","updatedAt":"today","document":{"id":"doc-1","content":"<p>검토 요청</p>"}}}}`
+	for _, include := range []bool{false, true} {
+		r := Reader{Endpoint: "https://api.example/graphql", Client: doerFunc(func(_ context.Context, req *http.Request) (*http.Response, error) {
+			var query struct{ Variables struct{ Body *bool } }
+			if err := json.NewDecoder(req.Body).Decode(&query); err != nil || query.Variables.Body == nil || *query.Variables.Body != include {
+				t.Fatalf("body selection: %v, %v", query, err)
+			}
+			return response(http.StatusOK, data), nil
+		})}
+		item, err := r.IntakeGet(t.Context(), "team-one", "req-1", include)
+		if !include {
+			if item != nil || !errors.Is(err, ErrInvalidResponse) {
+				t.Fatal("unexpected unrequested document")
+			}
+			continue
+		}
+		if err != nil || item.Document == nil || *item.Document.Content != "<p>검토 요청</p>" {
+			t.Fatal("lost request body", err)
+		}
 	}
 }

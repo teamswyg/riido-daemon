@@ -12,7 +12,7 @@ import (
 
 const (
 	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--page N] [--limit 1..100] [--json]"
-	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--json]"
+	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--body] [--json]"
 )
 
 func runIntake(c contextIO, raw []string) error {
@@ -34,6 +34,7 @@ func runIntake(c contextIO, raw []string) error {
 		spec.Bools = []string{"--closed"}
 	} else {
 		spec.MaxPositionals = 1
+		spec.Bools = []string{"--body"}
 	}
 	args, cliErr := c.parseArgs(raw[1:], spec)
 	if cliErr != nil {
@@ -86,7 +87,7 @@ func runIntake(c contextIO, raw []string) error {
 			}
 		})
 	}
-	item, err := session.IntakeGet(ctx, team, args.Positionals[0])
+	item, err := session.IntakeGet(ctx, team, args.Positionals[0], args.Bool("--body"))
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthError(err))
 	}
@@ -97,6 +98,9 @@ func runIntake(c contextIO, raw []string) error {
 		}
 		if item.EndDate != nil {
 			fmt.Fprintf(w, "기한  %s\n", cliui.Safe(*item.EndDate))
+		}
+		if item.Document != nil {
+			writeViewSection(w, humanTerminal(w), "본문", cliui.HTMLText(*item.Document.Content))
 		}
 		if item.Estimate != nil {
 			fmt.Fprintf(w, "추정치  %d\n", *item.Estimate)

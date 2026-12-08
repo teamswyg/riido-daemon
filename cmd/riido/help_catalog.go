@@ -110,7 +110,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		name: "intake", summary: "팀 대기함의 요청을 조회합니다.", usage: "riido intake <list|get> [옵션]",
 		subs: []subHelp{
 			{"list", "열린 요청이나 처리한 요청을 봅니다.", intakeListUsage, append([]helpEntry{{"--closed", "처리한 요청만 표시"}}, pageFlags...), "riido intake list --team-id <TEAM-ID>"},
-			{"get", "요청의 제목, 상태, 기한과 추정치를 봅니다.", intakeGetUsage, nil, "riido intake get <INTAKE-ID> --team-id <TEAM-ID>"},
+			{"get", "요청의 제목, 상태, 기한과 추정치를 봅니다.", intakeGetUsage, []helpEntry{{"--body", "요청 본문도 표시"}}, "riido intake get <INTAKE-ID> --team-id <TEAM-ID> --body"},
 		}, flags: []helpEntry{teamFlag, jsonFlag},
 	},
 	"meeting": {

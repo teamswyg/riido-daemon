@@ -99,7 +99,7 @@ func completionCatalog() []clicompletion.Command {
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
 	user("intake list", "--team-id --page --limit", "--closed")
-	user("intake get", "--team-id")
+	user("intake get", "--team-id", "--body")
 	user(string(mainCommandMeeting)+" body", body+" --board-cursor --board-limit")
 	user(string(mainCommandMeeting)+" get", "--team-id --team --cursor --limit")
 	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace")

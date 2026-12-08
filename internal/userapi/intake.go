@@ -10,8 +10,8 @@ const intakeListQuery = `query RiidoCLIIntakeList($team:String!,$options:IntakeP
  getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt} meta{total currentPage lastPage nextPage prevPage}}
 }`
 
-const intakeGetQuery = `query RiidoCLIIntakeGet($team:String!,$id:String!){
- getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent endDate estimate}
+const intakeGetQuery = `query RiidoCLIIntakeGet($team:String!,$id:String!,$body:Boolean!){
+ getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent endDate estimate document @include(if:$body){id content}}
 }`
 
 type IntakeSummary struct {
@@ -21,7 +21,13 @@ type IntakeSummary struct {
 	CreatedAt string `json:"createdAt"`
 }
 
+type IntakeDocument struct {
+	ID      string  `json:"id"`
+	Content *string `json:"content"`
+}
+
 type IntakeDetail struct {
+	Document *IntakeDocument `json:"document,omitempty"`
 	IntakeSummary
 	UpdatedAt string  `json:"updatedAt"`
 	Urgent    *string `json:"urgent"`
@@ -70,17 +76,20 @@ func (r Reader) IntakeList(ctx context.Context, team string, page ActivityPagina
 	return p, nil
 }
 
-func (r Reader) IntakeGet(ctx context.Context, team, id string) (*IntakeDetail, error) {
+func (r Reader) IntakeGet(ctx context.Context, team, id string, body bool) (*IntakeDetail, error) {
 	if !teamWorkID.MatchString(team) || !teamWorkID.MatchString(id) {
 		return nil, ErrInvalidRequest
 	}
 	var data struct {
 		Item *IntakeDetail `json:"getIntake"`
 	}
-	if err := r.read(ctx, intakeGetQuery, map[string]string{"team": team, "id": id}, &data); err != nil {
+	if err := r.read(ctx, intakeGetQuery, map[string]any{"team": team, "id": id, "body": body}, &data); err != nil {
 		return nil, err
 	}
 	if data.Item == nil || data.Item.ID != id || data.Item.Status == "" || data.Item.CreatedAt == "" || data.Item.UpdatedAt == "" {
+		return nil, ErrInvalidResponse
+	}
+	if data.Item.Document != nil && (!body || data.Item.Document.Content == nil || !teamWorkID.MatchString(data.Item.Document.ID)) {
 		return nil, ErrInvalidResponse
 	}
 	return data.Item, nil

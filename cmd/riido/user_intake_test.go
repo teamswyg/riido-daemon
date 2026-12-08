@@ -17,6 +17,7 @@ func TestIntakeDispatchValidatesBeforeCredentialAccess(t *testing.T) {
 		{"open", []string{"list", "--team-id", "team-one"}, false, true},
 		{"closed page", []string{"list", "--team-id", "team-one", "--closed", "--page", "2", "--limit", "1"}, false, true},
 		{"detail", []string{"get", "req-1", "--team-id", "team-one"}, false, true},
+		{"detail with body", []string{"get", "req-1", "--team-id", "team-one", "--body"}, false, true},
 		{"missing team", []string{"list"}, false, false},
 		{"missing id", []string{"get", "--team-id", "team-one"}, false, false},
 		{"limit on detail", []string{"get", "req-1", "--team-id", "team-one", "--limit", "10"}, false, false},

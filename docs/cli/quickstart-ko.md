@@ -47,12 +47,12 @@ riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
-개인 CLI의 `riido capabilities`에 `intake list`와 `intake get`이 표시되고 서버가 대기함 조회를 지원하면, 팀에서 접수한 요청을 볼 수 있습니다. 기본 목록에는 열린 요청이 표시됩니다. 승인·거절된 요청은 `--closed`로 조회하세요.
+개인 CLI의 `riido capabilities`에 `intake list`와 `intake get`이 표시되고 서버가 대기함 조회를 지원하면, 팀에서 접수한 요청을 볼 수 있습니다. 기본 목록에는 열린 요청이 표시됩니다. 승인·거절된 요청은 `--closed`로 조회하세요. 상세 조회에 `--body`를 붙이면 요청 본문도 읽을 수 있습니다.
 
 ```sh
 riido intake list --team-id "$TEAM_ID"
 riido intake list --team-id "$TEAM_ID" --closed --page 1 --limit 20
-riido intake get '목록의 요청 id' --team-id "$TEAM_ID"
+riido intake get '목록의 요청 id' --team-id "$TEAM_ID" --body
 ```
 
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
