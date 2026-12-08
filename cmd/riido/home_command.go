@@ -44,6 +44,7 @@ var friendlyHelpGroups = []helpGroup{
 		{"session", "외부 세션 연결·갱신·해제 (link, heartbeat, release, push)"},
 		{"work", "작업 (get, tree, relations, comments, replies, activity, search, body)"},
 		{"context", "작업 맥락 묶음 (get, part, changes)"},
+		{"intake", "팀 대기함의 열린 요청·처리한 요청과 상세 (list, get)"},
 		{"meeting", "미팅 (list, get, comments, body)"},
 		{"agents", "Agent 목록·상세 (list, show)"},
 		{"thread", "Agent 대화 (list, show)"},

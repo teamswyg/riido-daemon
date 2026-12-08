@@ -119,6 +119,8 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "run brief put", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
 		{Name: "run step start", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
 		{Name: "run step done", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
+		{Name: "intake list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "현재 팀의 대기함을 페이지 단위로 조회합니다."},
+		{Name: "intake get", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "팀에서 볼 수 있는 대기 요청의 상세를 조회합니다."},
 		local("capabilities"),
 		local("doctor"),
 		{Name: "update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "설치 스크립트로 설치한 CLI를 설치한 채널(riido 정식은 safe, riido-staging은 staging-safe) CDN 최신 패키지로 교체합니다; SHA256SUMS와 도우미 서명 검증 실패 시 기존 설치 유지; Riido 앱 포함 CLI와 agent mode는 exit 8"},

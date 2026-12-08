@@ -1,0 +1,15 @@
+package standalonecli
+
+import (
+	"context"
+
+	"github.com/teamswyg/riido-daemon/internal/userapi"
+)
+
+func (s *Service) IntakeList(ctx context.Context, team string, page userapi.ActivityPagination, closed bool) (*userapi.IntakePage, error) {
+	return s.reader.IntakeList(ctx, team, page, closed)
+}
+
+func (s *Service) IntakeGet(ctx context.Context, team, id string) (*userapi.IntakeDetail, error) {
+	return s.reader.IntakeGet(ctx, team, id)
+}

@@ -22,6 +22,8 @@ func printContextUsage(w io.Writer) {
 	printThreadUsage(w)
 	printContextGroupUsage(w)
 	printAgentsUsage(w)
+	fmt.Fprintln(w, "  "+intakeListUsage)
+	fmt.Fprintln(w,"  "+intakeGetUsage)
 	printMeetingUsage(w)
 	printAuthUsage(w)
 	fmt.Fprintln(w, "  riido whoami [--json]")

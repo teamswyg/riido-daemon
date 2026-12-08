@@ -1,0 +1,103 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/teamswyg/riido-daemon/internal/cliui"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
+)
+
+const intakeListUsage = "riido intake list --team-id <ID> [--closed] [--page N] [--limit 1..100] [--json]"
+const intakeGetUsage = "riido intake get <ID> --team-id <ID> [--json]"
+
+func runIntake(c contextIO, raw []string) error {
+	requestID := contextcli.NewRequestID()
+	if len(raw) > 0 && isHelpArg(raw[0]) {
+		fmt.Fprintln(c.stderr, intakeListUsage+"\n"+intakeGetUsage)
+		return nil
+	}
+	if len(raw) == 0 || raw[0] != "get" && raw[0] != "list" {
+		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "대기함 명령을 확인하세요", "riido intake --help"))
+	}
+	list := raw[0] == "list"
+	spec := contextcli.ArgSpec{Values: []string{"--team-id"}}
+	usage := intakeGetUsage
+	if list {
+		usage = intakeListUsage
+		spec.AllowLimit = true
+		spec.Values = append(spec.Values, "--page")
+		spec.Bools = []string{"--closed"}
+	} else {
+		spec.MaxPositionals = 1
+	}
+	args, cliErr := c.parseArgs(raw[1:], spec)
+	if cliErr != nil {
+		return c.fail(wantsJSON(raw), requestID, cliErr)
+	}
+	if args.Help {
+		fmt.Fprintln(c.stderr, usage)
+		return nil
+	}
+	if c.environment().Mode == contextcli.ModeAgent {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "대기함 조회는 개인 CLI에서 사용할 수 있습니다", usage))
+	}
+	team := args.Value("--team-id")
+	if !workChangeID.MatchString(team) || !list && (len(args.Positionals) != 1 || !workChangeID.MatchString(args.Positionals[0])) {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "대상 팀과 대기 요청 ID를 확인하세요", usage))
+	}
+	if args.HasValue("--cursor") || !list && args.HasValue("--limit") {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "이 조회에서 사용할 수 없는 페이지 옵션입니다", usage))
+	}
+	page := userapi.ActivityPagination{Page: "1", Limit: "20"}
+	if args.HasValue("--page") {
+		page.Page = args.Value("--page")
+	}
+	if args.HasValue("--limit") {
+		page.Limit = args.Value("--limit")
+	}
+	if !userapi.ValidIntakePagination(page) {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "페이지 또는 조회 개수를 확인하세요", usage))
+	}
+	session, err := c.openUserSession(args)
+	if err != nil {
+		return c.fail(args.JSON, requestID, userAuthError(err))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	defer cancel()
+	if list {
+		p, err := session.IntakeList(ctx, team, page, args.Bool("--closed"))
+		if err != nil {
+			return c.fail(args.JSON, requestID, userAuthError(err))
+		}
+		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
+			for _, item := range p.Intakes {
+				fmt.Fprintf(w, "%s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.Status), cliui.Safe(item.Title))
+			}
+			if len(p.Intakes) == 0 {
+				fmt.Fprintln(w, "표시할 대기 요청이 없습니다.")
+			}
+			if *p.Meta.CurrentPage < *p.Meta.LastPage {
+				fmt.Fprintf(w, "다음 페이지: --page %d\n", *p.Meta.CurrentPage+1)
+			}
+		})
+	}
+	item, err := session.IntakeGet(ctx, team, args.Positionals[0])
+	if err != nil {
+		return c.fail(args.JSON, requestID, userAuthError(err))
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, item), func(w io.Writer, _ any) {
+		fmt.Fprintf(w, "%s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.Status), cliui.Safe(item.Title))
+		if item.Urgent != nil {
+			fmt.Fprintf(w, "긴급도  %s\n", cliui.Safe(*item.Urgent))
+		}
+		if item.EndDate != nil {
+			fmt.Fprintf(w, "기한  %s\n", cliui.Safe(*item.EndDate))
+		}
+		if item.Estimate != nil {
+			fmt.Fprintf(w, "추정치  %d\n", *item.Estimate)
+		}
+	})
+}

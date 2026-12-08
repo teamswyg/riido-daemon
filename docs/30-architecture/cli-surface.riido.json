@@ -233,6 +233,23 @@
       ]
     },
     {
+      "name": "intake",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "Personal OAuth read session for a current team membership. Lists open or closed intake requests by page and reads one request by ID. Agent sessions cannot use these commands.",
+      "subcommands": [
+        "list",
+        "get"
+      ],
+      "usage_tokens": [
+        "riido intake list",
+        "riido intake get"
+      ],
+      "source_checks": [
+        "main-command-intake"
+      ]
+    },
+    {
       "name": "meeting",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
@@ -550,6 +567,11 @@
       "name": "main-command-agents",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandAgents              mainCommand = \"agents\""
+    },
+    {
+      "name": "main-command-intake",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandIntake              mainCommand = \"intake\""
     },
     {
       "name": "main-command-meeting",
