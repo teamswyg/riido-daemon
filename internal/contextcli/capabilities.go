@@ -165,6 +165,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 	for _, sub := range []string{"work start", "work done"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스 작업 권한으로 제목이나 팀 상태를 변경합니다."})
 	}
+	commands = append(commands, CommandCapability{Name: "work delete-preview", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "휴지통 항목의 영구 삭제 영향을 조회합니다."})
 	commands = append(commands, CommandCapability{Name: "work options", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "사용 가능한 팀·프로젝트·목표와 팀별 참여자·상태·라벨·우선순위의 이름과 ID, 팀 추정 방식을 조회합니다."})
 	for _, sub := range []string{"work list", "work mine"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 팀에서 작업 키와 제목을 페이지 단위로 조회합니다."})

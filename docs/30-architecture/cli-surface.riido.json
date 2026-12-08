@@ -75,6 +75,7 @@
       "boundary": "reads Riido work items through the local daemon broker (agent mode) or the signed-in user credential (user mode); opens no listener",
       "subcommands": [
         "get",
+        "delete-preview",
         "list",
         "mine",
         "branch",
@@ -88,6 +89,7 @@
       ],
       "usage_tokens": [
         "riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search>",
+        "riido work delete-preview",
         "riido work activity <ID> --team-id <TEAM-ID>",
         "riido work search --workspace <WORKSPACE-ID> --query <TEXT>"
       ],
