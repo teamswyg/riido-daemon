@@ -65,6 +65,14 @@ riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_I
 
 approve은 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
 
+backlog sections로 현재 팀의 섹션 ID와 순서를 확인할 수 있습니다. 이미 승인한 워크스페이스 계획 관리 권한으로 항목을 생성·편집·취소·복구하고 섹션 이름과 순서를 바꿀 수 있습니다. 섹션 삭제 시 안에 있는 활성 항목까지 휴지통으로 옮기려면 --include-items를 지정하세요.
+
+```sh
+riido backlog sections --team-id "$TEAM_ID"
+riido backlog create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --section-id "$SECTION_ID" --title "다음 개선"
+riido backlog section-move "$SECTION_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --position 1 --dry-run
+```
+
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
 
 ```sh

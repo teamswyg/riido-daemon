@@ -233,6 +233,37 @@
       ]
     },
     {
+      "name": "backlog",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "A personal read session lists active backlog sections in their team order after membership is checked. The workspace planning grant authorizes item and section changes. Removing a populated section requires explicit inclusion of its items.",
+      "subcommands": [
+        "sections",
+        "create",
+        "update",
+        "cancel",
+        "restore",
+        "delete",
+        "section-create",
+        "section-rename",
+        "section-move",
+        "section-delete"
+      ],
+      "usage_tokens": [
+        "riido backlog sections",
+        "riido backlog create",
+        "riido backlog update",
+        "riido backlog cancel",
+        "riido backlog restore",
+        "riido backlog delete",
+        "riido backlog section-create",
+        "riido backlog section-rename",
+        "riido backlog section-move",
+        "riido backlog section-delete"
+      ],
+      "source_checks": ["main-command-backlog"]
+    },
+    {
       "name": "intake",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
@@ -581,6 +612,11 @@
       "name": "main-command-agents",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandAgents              mainCommand = \"agents\""
+    },
+    {
+      "name": "main-command-backlog",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandBacklog             mainCommand = \"backlog\""
     },
     {
       "name": "main-command-intake",

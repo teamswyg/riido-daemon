@@ -22,6 +22,10 @@ func printContextUsage(w io.Writer) {
 	printThreadUsage(w)
 	printContextGroupUsage(w)
 	printAgentsUsage(w)
+	fmt.Fprintln(w, "  "+backlogSectionsUsage)
+	for _, cmd := range backlogWrites {
+		fmt.Fprintln(w, "  "+cmd.usage())
+	}
 	fmt.Fprintln(w, "  "+intakeListUsage)
 	fmt.Fprintln(w, "  "+intakeGetUsage)
 	for _, cmd := range intakeWrites {

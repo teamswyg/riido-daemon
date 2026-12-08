@@ -99,6 +99,14 @@ func completionCatalog() []clicompletion.Command {
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
 	user("intake list", "--team-id --page --limit", "--closed")
+	user("backlog sections", "--team-id")
+	for _, cmd := range backlogWrites {
+		flags := "--dry-run"
+		if cmd.name == "section-delete" {
+			flags += " --include-items"
+		}
+		user("backlog "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.fields, " "), flags)
+	}
 	user("intake get", "--team-id", "--body")
 	for _, cmd := range intakeWrites {
 		user("intake "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.flags, " "), "--dry-run")
