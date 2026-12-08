@@ -62,6 +62,11 @@ func (c contextIO) runDeletionPreview(raw []string) error {
 			}
 			fmt.Fprintf(w, "%s  %s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.Kind), cliui.Safe(item.Title), status)
 		}
+		if p.OutsideTrash > 0 {
+			fmt.Fprintln(w, "휴지통 밖 하위 항목을 먼저 정리한 뒤 다시 확인하세요.")
+		} else {
+			fmt.Fprintf(w, "영구 삭제 승인  riido work delete %s --workspace %s --version %s\n", p.TargetID, args.Workspace, p.Version)
+		}
 		n, _ := strconv.Atoi(page.Page)
 		limit, _ := strconv.Atoi(page.Limit)
 		if n*limit < p.Total {

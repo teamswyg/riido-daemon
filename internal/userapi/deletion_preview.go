@@ -65,3 +65,21 @@ func (r Reader) PermanentDeletionPreview(ctx context.Context, workspace, id stri
 	}
 	return p, nil
 }
+
+func (r Reader) PermanentDeletionCompleted(ctx context.Context, workspace, id, version string) (bool, error) {
+	bytes, err := hex.DecodeString(version)
+	if !teamWorkID.MatchString(workspace) || !teamWorkID.MatchString(id) || err != nil || len(bytes) != 32 {
+		return false, ErrInvalidRequest
+	}
+	const query = `query RiidoCLIDeletionCompleted($ws:String!,$id:String!,$version:String!){cliPermanentDeletionCompleted(workspaceId:$ws,componentId:$id,version:$version)}`
+	var d struct {
+		Completed *bool `json:"cliPermanentDeletionCompleted"`
+	}
+	if err := r.read(ctx, query, map[string]any{"ws": workspace, "id": id, "version": version}, &d); err != nil {
+		return false, err
+	}
+	if d.Completed == nil {
+		return false, ErrInvalidResponse
+	}
+	return *d.Completed, nil
+}

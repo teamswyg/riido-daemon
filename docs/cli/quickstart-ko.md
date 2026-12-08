@@ -82,10 +82,12 @@ riido sprint get "$SPRINT_ID" --team-id "$TEAM_ID"
 riido sprint add-work "$SPRINT_ID" --work-id "$WORK_ID" --team-id "$TEAM_ID" --workspace "$WORKSPACE_ID" --dry-run
 ```
 
-휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 첫 페이지부터 다시 확인하세요.
+휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 첫 페이지부터 다시 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 취소하면 항목은 휴지통에 남습니다. --status로 완료 여부를 확인할 수 있고, --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
 
 ```sh
 riido work delete-preview "$DELETED_ID" --workspace "$WORKSPACE_ID" --json
+riido work delete "$DELETED_ID" --workspace "$WORKSPACE_ID" --version "$PREVIEW_VERSION"
+riido work delete "$DELETED_ID" --workspace "$WORKSPACE_ID" --version "$PREVIEW_VERSION" --status
 ```
 
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.

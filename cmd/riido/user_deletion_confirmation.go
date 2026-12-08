@@ -1,0 +1,91 @@
+package main
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
+	"io"
+	"time"
+)
+
+const deletionConfirmationUsage = "riido work delete <휴지통-항목-ID> --workspace <ID> --version <미리보기-버전> [--status] [--json]"
+
+func (c contextIO) runDeletionConfirmation(raw []string) error {
+	rid := contextcli.NewRequestID()
+	args, err := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--version"}, Bools: []string{"--status"}})
+	if err != nil {
+		return c.fail(wantsJSON(raw), rid, err)
+	}
+	if args.Help {
+		fmt.Fprintln(c.stderr, deletionConfirmationUsage)
+		return nil
+	}
+	version := args.Value("--version")
+	digest, decodeErr := hex.DecodeString(version)
+	if len(args.Positionals) != 1 || !workChangeID.MatchString(args.Positionals[0]) || !workChangeID.MatchString(args.Workspace) || decodeErr != nil || len(digest) != 32 || hex.EncodeToString(digest) != version {
+		return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUsage, "delete-preview에서 확인한 대상과 버전이 필요합니다", deletionConfirmationUsage))
+	}
+	if c.environment().Mode == contextcli.ModeAgent {
+		return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUnsupported, "영구 삭제는 개인 CLI에서 승인해야 합니다", deletionConfirmationUsage))
+	}
+	id := args.Positionals[0]
+	session, e := c.openUserSession(args)
+	if e != nil {
+		return c.fail(args.JSON, rid, userAuthError(e))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	defer cancel()
+	completed, e := session.PermanentDeletionCompleted(ctx, args.Workspace, id, version)
+	if e != nil {
+		return c.fail(args.JSON, rid, userAuthError(e))
+	}
+	var address string
+	if !completed && !args.Bool("--status") {
+		preview, e := session.PermanentDeletionPreview(ctx, args.Workspace, id, userapi.ActivityPagination{Page: "1", Limit: "1"}, version)
+		if e != nil {
+			return c.fail(args.JSON, rid, userAuthError(e))
+		}
+		if preview.OutsideTrash != 0 {
+			return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeConflict, fmt.Sprintf("휴지통 밖에 하위 항목 %d개가 있습니다", preview.OutsideTrash), "하위 항목을 먼저 정리한 뒤 delete-preview로 다시 확인하세요"))
+		}
+		var opened bool
+		address, opened, e = session.OpenDeletionConfirmation(ctx, args.Workspace, id, version, !args.NoInput && !args.JSON)
+		if e != nil {
+			return c.fail(args.JSON, rid, userAuthError(e))
+		}
+		if opened {
+			ticker := time.NewTicker(2 * time.Second)
+			defer ticker.Stop()
+			for !completed && ctx.Err() == nil {
+				select {
+				case <-ctx.Done():
+				case <-ticker.C:
+					completed, e = session.PermanentDeletionCompleted(ctx, args.Workspace, id, version)
+					if e != nil && ctx.Err() == nil {
+						return c.fail(args.JSON, rid, userAuthError(e))
+					}
+				}
+			}
+		}
+	}
+	result := struct {
+		Completed       bool   `json:"completed"`
+		ConfirmationURL string `json:"confirmationUrl,omitempty"`
+	}{completed, address}
+	if completed {
+		result.ConfirmationURL = ""
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(rid, result), func(w io.Writer, _ any) {
+		if completed {
+			fmt.Fprintln(w, "영구 삭제가 완료됐습니다.")
+			return
+		}
+		fmt.Fprintln(w, "영구 삭제가 승인되지 않았습니다.")
+		if address != "" {
+			fmt.Fprintln(w, address)
+			fmt.Fprintf(w, "완료 확인  riido work delete %s --workspace %s --version %s --status\n", id, args.Workspace, version)
+		}
+	})
+}
