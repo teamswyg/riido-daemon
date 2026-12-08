@@ -16,7 +16,7 @@ func TestDaemonReadyEndpoint(t *testing.T) {
 
 	out := daemonEndpointOutput(t, daemon.socket, daemonCommandReady)
 	ready := decodeDaemonEndpointJSON[daemonReadyPayload](t, out)
-	if !ready.Ready || ready.Readiness != "ready" || ready.RuntimeCount != 4 || ready.RuntimeResponding != 4 {
+	if !ready.Ready || ready.Readiness != "ready" || ready.RuntimeCount != 7 || ready.RuntimeResponding != 7 {
 		t.Fatalf("ready payload mismatch: %+v\n%s", ready, out)
 	}
 }

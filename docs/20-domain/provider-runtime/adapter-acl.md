@@ -12,6 +12,10 @@ This executable ontology owns the C4 adapter ACL surfaces that translate provide
 
 Canonical event append authority remains adjacent evidence owned by the EventIngestor contract.
 
+Gemini CLI, GitHub Copilot CLI and Antigravity use ACP v1 stdio adapters. They preserve native settings and exact session ids, route allow-once/reject-once permission decisions through Riido, cancel the owned session and fail on unsupported client operations. No unsafe permission flags are injected.
+
+Executable/version/ACP discovery is separate from account entitlement. Session startup errors fail explicitly without choosing a different session or provider. Native model options are collected from authenticated session responses, retaining a stable default sentinel; listing runtimes creates no discovery session. Antigravity IDE launchers without ACP are rejected.
+
 ## Generated Detail Surfaces
 
 - [Raw to draft rules](adapter-acl/raw-to-draft-rules.md)

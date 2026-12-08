@@ -4,10 +4,10 @@ import "testing"
 
 func assertDaemonRuntimes(t *testing.T, status daemonStatusJSON, out string) {
 	t.Helper()
-	if len(status.Runtimes) != 4 {
-		t.Fatalf("want 4 provider runtimes, got %d: %+v\n%s", len(status.Runtimes), status.Runtimes, out)
+	if len(status.Runtimes) != 7 {
+		t.Fatalf("want 7 provider runtimes, got %d: %+v\n%s", len(status.Runtimes), status.Runtimes, out)
 	}
-	wantProviders := map[string]bool{"claude": false, "codex": false, "openclaw": false, "cursor": false}
+	wantProviders := map[string]bool{"claude": false, "codex": false, "openclaw": false, "cursor": false, "gemini": false, "copilot": false, "antigravity": false}
 	for _, rt := range status.Runtimes {
 		assertDaemonRuntime(t, rt, wantProviders, out)
 	}
