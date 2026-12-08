@@ -21,10 +21,13 @@ func TestIntakeChangeValidatesBeforeOpeningCredentials(t *testing.T) {
 		{[]string{"approve", "req", "--to", "task", "--status-id", "todo"}, true},
 		{[]string{"approve", "req", "--to", "backlog", "--section-id", "section"}, true},
 		{[]string{"reject", "req", "--reason", "duplicate"}, true},
-		{[]string{"cancel", "req"}, true}, {[]string{"restore", "req"}, true}, {[]string{"delete", "req"}, true},
+		{[]string{"cancel", "req"}, true},
+		{[]string{"restore", "req"}, true},
+		{[]string{"delete", "req"}, true},
 		{[]string{"approve", "req", "--to", "backlog"}, false},
 		{[]string{"approve", "req", "--to", "task", "--section-id", "section"}, false},
-		{[]string{"update", "req"}, false}, {[]string{"delete", "req", "--permanent"}, false},
+		{[]string{"update", "req"}, false},
+		{[]string{"delete", "req", "--permanent"}, false},
 	}
 	for _, tc := range tests {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
