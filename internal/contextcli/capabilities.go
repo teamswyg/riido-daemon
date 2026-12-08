@@ -73,7 +73,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 				note += "; user mode는 미팅 ID와 --team-id, --cursor/--limit으로 보드를 이어 읽으며 서버 read-scope 계약 배포가 필요합니다"
 			}
 			if name == "meeting list" {
-				note += "; user mode는 --work ID와 --team-id로 직접 연결된 미팅 최대 5개의 현재 요약을 조회합니다; 서버 read-scope 및 활성 멤버십 검사 배포가 필요하며 전체 목록이나 본문 완독은 아닙니다"
+				note += "; 개인 모드는 팀과 워크스페이스를 지정해 검색어·날짜·페이지로 미팅 목록을 조회합니다. --work로 직접 연결된 미팅을 최대 5개 조회할 수 있습니다"
 			}
 			if name == "work tree" {
 				note += "; user mode는 작업 ID와 --team-id로 프로젝트·목표·상위 작업과 하위 최대 10개를 한 단계 조회합니다; 서버 read-scope 계약 배포가 필요합니다"
@@ -176,7 +176,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 	commands = append(commands, CommandCapability{Name: "work replies", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업 ID, --team-id, --comment-id가 필요합니다; 기존 component 조회에는 페이지가 없고 --kind 선택 시 --page/--limit과 원 --version을 사용합니다; 서버 댓글 조회 계약 배포가 필요합니다"})
 	commands = append(commands, CommandCapability{Name: "work body", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업 ID, --team-id, 원 version·byte offset으로 본문과 큰 typed 자료를 읽습니다; contentPage.selector는 댓글의 --comment-id/--page/--comments-limit 또는 미팅 보드의 --board-cursor/--board-limit으로 보존하세요; 서버 read-scope 계약 배포가 필요합니다; agent mode는 현재 권한의 live 부분 자료이며 work get의 version을 사용합니다"})
 	commands = append(commands, agentRead("agents list"), agentRead("agents show"))
-	commands = append(commands, agentRead("meeting list"), agentRead("meeting get"))
+	commands = append(commands, agentRead("meeting list"), agentRead("meeting get"), CommandCapability{Name: "meeting delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "일반 미팅을 확인한 뒤 별도 워크스페이스 동의로 휴지통에 옮깁니다."})
 	commands = append(commands, CommandCapability{Name: "meeting comments", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 미팅 ID, --team-id, 답글의 --comment-id와 --page/--limit을 사용합니다; 다음 페이지에는 원 --version이 필요합니다; 서버 meeting 댓글 read-scope 계약 배포가 필요합니다"})
 	commands = append(commands, CommandCapability{Name: "meeting body", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 미팅 ID, --team-id, 원 version·byte offset으로 본문과 큰 typed 자료를 읽습니다; contentPage.selector는 댓글의 --comment-id/--page/--comments-limit 또는 미팅 보드의 --board-cursor/--board-limit으로 보존하세요; 서버 read-scope 계약 배포가 필요합니다"})
 	return CapabilitiesData{

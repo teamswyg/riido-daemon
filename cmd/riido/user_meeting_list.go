@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -12,7 +13,7 @@ import (
 
 func (c contextIO) runUserMeetingList(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--page", "--budget"}}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--page", "--budget", "--query", "--from", "--until"}, AllowLimit: true}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -21,9 +22,9 @@ func (c contextIO) runUserMeetingList(raw []string) error {
 		return nil
 	}
 	if !args.HasValue("--work") {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "--work와 --team-id가 필요합니다", "riido meeting list --work <ID> --team-id <TEAM-ID>"))
+		return c.readTeamMeetingList(requestID, args)
 	}
-	if slices.ContainsFunc([]string{"--cursor", "--page", "--budget"}, args.HasValue) {
+	if slices.ContainsFunc([]string{"--cursor", "--page", "--budget", "--limit", "--query", "--from", "--until"}, args.HasValue) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "미팅 목록은 범위·페이지 옵션을 지원하지 않습니다", "작업 ID와 팀 ID 또는 표시 키와 워크스페이스/팀 범위를 지정하세요. 직접 연결된 미팅을 서버가 최대 5개 선택합니다"))
 	}
 	work, team, cliErr := userWorkTarget(args, args.Value("--work"))
@@ -53,4 +54,50 @@ func renderUserMeetingList(w io.Writer, list *userapi.MeetingList) {
 		fmt.Fprintf(w, "  - %q (id=%q, team=%q)\n", meeting.Title, meeting.ID, meeting.TeamID)
 	}
 	fmt.Fprintln(w, "현재 권한과 서버 선택 범위 안의 미팅 요약입니다. 전체 미팅 목록이나 본문을 조회한 결과는 아닙니다.")
+}
+
+func (c contextIO) readTeamMeetingList(id string, args contextcli.Args) error {
+	q := userapi.TeamMeetingRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Query: args.Value("--query"), Page: 1, Limit: 20}
+	if args.HasValue("--from") {
+		v := args.Value("--from")
+		q.From = &v
+	}
+	if args.HasValue("--until") {
+		v := args.Value("--until")
+		q.Until = &v
+	}
+	if args.HasValue("--page") {
+		q.Page, _ = strconv.Atoi(args.Value("--page"))
+	}
+	if args.HasValue("--limit") {
+		q.Limit, _ = strconv.Atoi(args.Value("--limit"))
+	}
+	if !q.Valid() || args.HasValue("--budget") || args.HasValue("--cursor") {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스, 팀, 날짜와 페이지 옵션을 확인하세요.", "riido meeting list --workspace <ID> --team-id <ID> [--query <검색어>] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page <N>] [--limit 1..100]"))
+	}
+	session, err := c.openUserSession(args)
+	if err != nil {
+		return c.fail(args.JSON, id, userAuthError(err))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	defer cancel()
+	page, err := session.TeamMeetings(ctx, q)
+	if err != nil {
+		return c.fail(args.JSON, id, userAuthError(err))
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workspace_id": q.WorkspaceID, "team_id": q.TeamID, "page": q.Page, "meetings": page.Items, "next_page": page.NextPage}), func(w io.Writer, _ any) {
+		if len(page.Items) == 0 {
+			fmt.Fprintln(w, "조건에 맞는 미팅이 없습니다.")
+		}
+		for _, m := range page.Items {
+			when := "일정 없음"
+			if m.StartTime != nil {
+				when = localTime(*m.StartTime).Format("2006-01-02 15:04 MST")
+			}
+			fmt.Fprintf(w, "%s  %s  %s\n", oneLine(m.ID), when, oneLine(m.Title))
+		}
+		if page.NextPage != nil {
+			fmt.Fprintf(w, "다음 페이지: --page %d\n", *page.NextPage)
+		}
+	})
 }

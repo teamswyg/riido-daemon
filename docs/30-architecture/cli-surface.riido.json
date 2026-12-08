@@ -332,18 +332,20 @@
       "name": "meeting",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
-      "boundary": "lists connected meeting metadata or reads captured parts through the run-authorized daemon broker; user get/body/comments use fixed typed APIs for details, editor, structured board and comment/reply pages",
+      "boundary": "personal CLI searches meetings within an authorized team by title and dates with pagination; the agent lists connected meetings through the run-authorized daemon broker; user get/body/comments use fixed typed APIs for details, editor, structured board and comment/reply pages",
       "subcommands": [
         "list",
         "get",
         "body",
-        "comments"
+        "comments",
+        "delete"
       ],
       "usage_tokens": [
         "riido meeting list",
         "riido meeting get",
         "riido meeting body",
-        "riido meeting comments"
+        "riido meeting comments",
+        "riido meeting delete"
       ],
       "source_checks": [
         "main-command-meeting",

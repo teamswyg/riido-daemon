@@ -122,7 +122,8 @@ func completionCatalog() []clicompletion.Command {
 	}
 	user(string(mainCommandMeeting)+" body", body+" --board-cursor --board-limit")
 	user(string(mainCommandMeeting)+" get", "--team-id --team --cursor --limit")
-	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace")
+	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace --query --from --until --page --limit")
+	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
 	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
 	for _, root := range []mainCommand{mainCommandResource, mainCommandRepo} {
