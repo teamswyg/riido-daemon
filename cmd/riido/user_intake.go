@@ -19,7 +19,17 @@ func runIntake(c contextIO, raw []string) error {
 	requestID := contextcli.NewRequestID()
 	if len(raw) > 0 && isHelpArg(raw[0]) {
 		fmt.Fprintln(c.stderr, intakeListUsage+"\n"+intakeGetUsage)
+		for _, cmd := range intakeWrites {
+			fmt.Fprintln(c.stderr, cmd.usage())
+		}
 		return nil
+	}
+	if len(raw) > 0 {
+		for _, cmd := range intakeWrites {
+			if raw[0] == cmd.name {
+				return cmd.run(c, raw[1:])
+			}
+		}
 	}
 	if len(raw) == 0 || raw[0] != "get" && raw[0] != "list" {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "대기함 명령을 확인하세요", "riido intake --help"))

@@ -236,14 +236,28 @@
       "name": "intake",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
-      "boundary": "Personal OAuth read session for a current team membership. Lists open or closed intake requests by page and reads one request by ID. Agent sessions cannot use these commands.",
+      "boundary": "Personal OAuth read session for a current team membership. Lists open or closed intake requests by page and reads one request by ID. Workspace-bound planning consent covers intake writes and review. Deletion moves an item to trash. Agent sessions cannot use these commands.",
       "subcommands": [
         "list",
-        "get"
+        "get",
+        "create",
+        "update",
+        "approve",
+        "reject",
+        "cancel",
+        "restore",
+        "delete"
       ],
       "usage_tokens": [
         "riido intake list",
-        "riido intake get"
+        "riido intake get",
+        "riido intake create",
+        "riido intake update",
+        "riido intake approve",
+        "riido intake reject",
+        "riido intake cancel",
+        "riido intake restore",
+        "riido intake delete"
       ],
       "source_checks": [
         "main-command-intake"

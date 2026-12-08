@@ -24,6 +24,9 @@ func printContextUsage(w io.Writer) {
 	printAgentsUsage(w)
 	fmt.Fprintln(w, "  "+intakeListUsage)
 	fmt.Fprintln(w, "  "+intakeGetUsage)
+	for _, cmd := range intakeWrites {
+		fmt.Fprintln(w, "  "+cmd.usage())
+	}
 	printMeetingUsage(w)
 	printAuthUsage(w)
 	fmt.Fprintln(w, "  riido whoami [--json]")

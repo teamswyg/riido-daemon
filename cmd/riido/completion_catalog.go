@@ -100,6 +100,9 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
 	user("intake list", "--team-id --page --limit", "--closed")
 	user("intake get", "--team-id", "--body")
+	for _, cmd := range intakeWrites {
+		user("intake "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.flags, " "), "--dry-run")
+	}
 	user(string(mainCommandMeeting)+" body", body+" --board-cursor --board-limit")
 	user(string(mainCommandMeeting)+" get", "--team-id --team --cursor --limit")
 	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace")

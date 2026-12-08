@@ -55,6 +55,16 @@ riido intake list --team-id "$TEAM_ID" --closed --page 1 --limit 20
 riido intake get '목록의 요청 id' --team-id "$TEAM_ID" --body
 ```
 
+대기함을 관리할 때는 처음 한 번 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 동의하세요. 같은 로그인에서 이 동의를 다시 사용합니다. --dry-run은 변경할 대상과 입력을 보여 줍니다. 응답을 받지 못한 경우 같은 --idempotency-key와 입력으로 재시도하세요.
+
+```sh
+riido intake create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "새 요청" --idempotency-key intake-demo-1
+riido intake update "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "수정한 요청"
+riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --to task --dry-run
+```
+
+approve은 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
+
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
 
 ```sh
