@@ -42,7 +42,7 @@ func TestMeetingCommandsForwardScopedReads(t *testing.T) {
 }
 
 func TestMeetingCommandRejectsInvalidOrUnavailableUse(t *testing.T) {
-	for _, argv := range [][]string{{}, {"get", "--json"}, {"get", " ", "--json"}, {"get", "m1", "--budget", "0", "--json"}, {"list", "extra", "--json"}, {"list", "--work", "../private", "--json"}, {"delete", "m1", "--json"}} {
+	for _, argv := range [][]string{{}, {"get", "--json"}, {"get", " ", "--json"}, {"get", "m1", "--budget", "0", "--json"}, {"list", "extra", "--json"}, {"list", "--work", "../private", "--json"}} {
 		h := newContextHarness(t, agentVars())
 		if got := exitCodeOf(t, runMeeting(h.io, argv)); got != 2 {
 			t.Fatalf("%v: exit %d", argv, got)
@@ -54,5 +54,12 @@ func TestMeetingCommandRejectsInvalidOrUnavailableUse(t *testing.T) {
 	}
 	if got := exitCodeOf(t, runMeeting(h.io, []string{"list", "--json"})); got != 2 || len(h.daemon.requests) != 0 {
 		t.Fatalf("user meeting list requires work/team IDs without daemon fallback, exit %d", got)
+	}
+}
+
+func TestAgentCannotTrashMeetings(t *testing.T) {
+	h := newContextHarness(t, agentVars())
+	if got := exitCodeOf(t, runMeeting(h.io, []string{"delete", "m1", "--json"})); got != 8 || len(h.daemon.requests) != 0 {
+		t.Fatal(got, len(h.daemon.requests))
 	}
 }

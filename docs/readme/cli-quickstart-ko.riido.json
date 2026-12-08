@@ -141,6 +141,24 @@
     },
     {
       "kind": "paragraph",
+      "text": "연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido meeting list --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json"
+    },
+    {
+      "kind": "paragraph",
+      "text": "일반 미팅을 휴지통으로 옮기려면 먼저 제목과 수정 시각을 확인하세요. 미리보기의 updatedAt 값을 사용해 실행하면 그사이 변경된 미팅은 보호됩니다. 재시도에는 같은 수정 시각과 키를 사용하세요."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido meeting delete \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --dry-run --json\nriido meeting delete \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --confirm --expected-updated-at \"$UPDATED_AT\" --idempotency-key meeting-trash-1"
+    },
+    {
+      "kind": "paragraph",
       "text": "연결된 미팅이 있을 때 `riido meeting get '미팅 ID' --team-id '미팅 소유 팀 ID'`로 본문과 보드를 읽을 수 있습니다. 작업 자료 목록에는 Riido에 저장된 링크와 첨부·Figma 참조가, 저장소 목록에는 연결된 저장소·PR 정보가 나옵니다. 스크립트용 출력은 `--json`을 붙이세요. 검색 결과에 다음 커서가 있으면 같은 검색 조건으로 `--cursor`에 그 값을 넣어 이어 읽으세요."
     },
     {

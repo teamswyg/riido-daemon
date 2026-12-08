@@ -25,6 +25,8 @@ func runMeeting(c contextIO, args []string) error {
 		return nil
 	}
 	switch meetingCommand(args[0]) {
+	case "delete":
+		return c.runMeetingDelete(args[1:])
 	case meetingCommandList:
 		if c.environment().Mode != contextcli.ModeAgent {
 			return c.runUserMeetingList(args[1:])

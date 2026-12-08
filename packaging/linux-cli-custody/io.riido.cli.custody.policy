@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.meeting-trash">
+    <description>Authorize moving a Riido meeting to trash</description>
+    <message>Authenticate to move regular meetings to the trash in the selected workspace (meeting:trash).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 일반 미팅을 휴지통으로 옮기도록 본인 인증을 해 주세요 (meeting:trash).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.reaction-write">
     <description>Authorize Riido CLI comment reactions</description>
     <message>Authenticate to add emoji reactions to task comments and replies in the selected workspace (reaction:write).</message>
