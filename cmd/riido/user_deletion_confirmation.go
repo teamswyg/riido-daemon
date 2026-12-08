@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
-	"github.com/teamswyg/riido-daemon/internal/contextcli"
-	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"io"
 	"time"
+
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 const deletionConfirmationUsage = "riido work delete <휴지통-항목-ID> --workspace <ID> --version <미리보기-버전> [--status] [--json]"
