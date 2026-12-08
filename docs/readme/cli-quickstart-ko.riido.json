@@ -175,7 +175,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work comments \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --json\nriido comment react --work \"$WORK_ID\" --workspace \"$WORKSPACE_ID\" --comment-id \"$COMMENT_ID\" --emoji '👍' --idempotency-key thumbs-up-1"
+      "code": "riido work comments \"$WORK_ID\" --team-id \"$TEAM_ID\" --json\nriido comment react --work \"$WORK_ID\" --team-id \"$TEAM_ID\" --comment-id \"$COMMENT_ID\" --emoji '👍' --idempotency-key thumbs-up-1"
     },
     {
       "kind": "paragraph",
