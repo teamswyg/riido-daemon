@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -79,7 +82,7 @@ func writeCommentView(w io.Writer, term cliui.Terminal, comment *userapi.Comment
 	}
 	for _, reaction := range comment.Reactions {
 		if reaction.Count > 0 {
-			fmt.Fprintf(w, "  %s × %d\n", oneLine(reaction.Emoji), reaction.Count)
+			fmt.Fprintf(w, "  %s × %d\n", commentEmoji(reaction.Emoji), reaction.Count)
 		}
 	}
 	for _, link := range []*string{comment.SlackMessageURL, comment.DiscordMessageURL} {
@@ -87,6 +90,23 @@ func writeCommentView(w io.Writer, term cliui.Terminal, comment *userapi.Comment
 			fmt.Fprintln(w, "  "+term.Dim(cliui.Truncate(oneLine(url), max(term.Width-2, 12))))
 		}
 	}
+}
+
+// Comment reads may carry the stored Unicode code-point sequence or a literal emoji.
+func commentEmoji(value string) string {
+	var decoded strings.Builder
+	for part := range strings.SplitSeq(value, "-") {
+		if len(part) < 2 || len(part) > 6 {
+			return oneLine(value)
+		}
+		n, err := strconv.ParseUint(part, 16, 32)
+		r := rune(n)
+		if err != nil || !utf8.ValidRune(r) || !unicode.IsPrint(r) && r != '\u200d' {
+			return oneLine(value)
+		}
+		decoded.WriteRune(r)
+	}
+	return oneLine(decoded.String())
 }
 
 func renderScopeCommentsView(w io.Writer, term cliui.Terminal, page userapi.ReadScopeCommentPage, bodyCommands ...string) {
