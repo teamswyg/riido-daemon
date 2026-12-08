@@ -112,6 +112,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "comment add", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스의 댓글 작성 승인을 재사용합니다. 같은 키와 본문으로 재시도하세요."},
 		{Name: "comment reply", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업의 댓글에 답글을 작성합니다."},
 		{Name: "comment update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스의 댓글 관리 권한으로 내 댓글과 답글을 수정합니다."},
+		{Name: "comment react", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스별 댓글 반응 권한으로 작업 댓글과 답글에 이모지를 남깁니다."},
 		{Name: "comment delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스의 댓글 관리 권한으로 내 댓글과 답글을 삭제합니다."},
 		{Name: "work archive", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업을 보관합니다."},
 		{Name: "work restore", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "보관된 작업을 복구합니다."},

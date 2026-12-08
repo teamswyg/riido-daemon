@@ -168,6 +168,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		subs: []subHelp{
 			{"add", "작업에 댓글을 작성합니다.", commentAddUsage, nil, "riido comment add --work RIID-1234 --workspace <ID> --body '자료를 확인했습니다.' --idempotency-key review-1"},
 			{"reply", "작업 댓글에 답글을 작성합니다.", commentReplyUsage, nil, ""},
+			{"react", "작업 댓글이나 답글에 내 계정으로 이모지를 추가합니다.", commentReactUsage, nil, ""},
 			{"update", "내 댓글이나 답글을 수정합니다.", commentUpdateUsage, nil, ""},
 			{"delete", "내 댓글이나 답글을 삭제합니다.", commentDeleteUsage, nil, ""},
 		},

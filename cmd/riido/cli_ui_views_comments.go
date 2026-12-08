@@ -77,6 +77,11 @@ func writeCommentView(w io.Writer, term cliui.Terminal, comment *userapi.Comment
 	} else {
 		fmt.Fprintln(w, term.Dim("  (내용 없음)"))
 	}
+	for _, reaction := range comment.Reactions {
+		if reaction.Count > 0 {
+			fmt.Fprintf(w, "  %s × %d\n", oneLine(reaction.Emoji), reaction.Count)
+		}
+	}
 	for _, link := range []*string{comment.SlackMessageURL, comment.DiscordMessageURL} {
 		if url := deref(link); url != "" {
 			fmt.Fprintln(w, "  "+term.Dim(cliui.Truncate(oneLine(url), max(term.Width-2, 12))))
