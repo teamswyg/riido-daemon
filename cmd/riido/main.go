@@ -93,6 +93,8 @@ func run(args []string) error {
 		return runContext(defaultContextIO(), args[1:])
 	case mainCommandAgents:
 		return runAgents(defaultContextIO(), args[1:])
+	case mainCommandSprint:
+		return runSprint(defaultContextIO(), args[1:])
 	case mainCommandBacklog:
 		return runBacklog(defaultContextIO(), args[1:])
 	case mainCommandIntake:

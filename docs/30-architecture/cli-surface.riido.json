@@ -233,6 +233,35 @@
       ]
     },
     {
+      "name": "sprint",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "A personal read session lists sprints and reads the current sprint and details. One workspace planning grant authorizes edits and work membership changes. Adding or cancelling an upcoming sprint affects one period of the running schedule.",
+      "subcommands": [
+        "current",
+        "list",
+        "get",
+        "create",
+        "update",
+        "delete",
+        "add-work",
+        "remove-work"
+      ],
+      "usage_tokens": [
+        "riido sprint current",
+        "riido sprint list",
+        "riido sprint get",
+        "riido sprint create",
+        "riido sprint update",
+        "riido sprint delete",
+        "riido sprint add-work",
+        "riido sprint remove-work"
+      ],
+      "source_checks": [
+        "main-command-sprint"
+      ]
+    },
+    {
       "name": "backlog",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
@@ -612,6 +641,11 @@
       "name": "main-command-agents",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandAgents              mainCommand = \"agents\""
+    },
+    {
+      "name": "main-command-sprint",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandSprint              mainCommand = \"sprint\""
     },
     {
       "name": "main-command-backlog",
