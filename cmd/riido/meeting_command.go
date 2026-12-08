@@ -25,6 +25,8 @@ func runMeeting(c contextIO, args []string) error {
 		return nil
 	}
 	switch meetingCommand(args[0]) {
+	case "links":
+		return c.runMeetingLinks(args[1:])
 	case "delete":
 		return c.runMeetingDelete(args[1:])
 	case meetingCommandList:

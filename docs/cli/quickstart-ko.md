@@ -122,6 +122,12 @@ riido repo list --work "$WORK_ID" --team-id "$TEAM_ID"
 riido meeting list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json
 ```
 
+미팅에 저장된 링크는 링크 ID·제목·URL로 조회할 수 있습니다. JSON 출력에는 설명과 다음 페이지 번호도 포함됩니다.
+
+```sh
+riido meeting links "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --limit 20 --json
+```
+
 일반 미팅을 휴지통으로 옮기려면 먼저 제목과 수정 시각을 확인하세요. 미리보기의 updatedAt 값을 사용해 실행하면 그사이 변경된 미팅은 보호됩니다. 재시도에는 같은 수정 시각과 키를 사용하세요.
 
 ```sh

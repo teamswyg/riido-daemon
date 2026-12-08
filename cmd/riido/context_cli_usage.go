@@ -106,6 +106,7 @@ func printAuthUsage(w io.Writer) {
 }
 
 func printMeetingUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+meetingLinksUsage)
 	fmt.Fprintln(w, "  "+meetingDeleteUsage)
 	fmt.Fprintln(w, "  riido meeting list --workspace <ID> --team-id <ID> [--query TEXT] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page N] [--limit N] [--json]   (personal team meeting search, UTC date range, up to 100 per page)")
 	fmt.Fprintln(w, "  riido meeting list [--work <RIID-1234|ID>] [--budget CHARS] [--json]   (snapshot metadata; defaults to the assigned task)")

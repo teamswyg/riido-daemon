@@ -15,3 +15,7 @@ func (s *Service) Meetings(ctx context.Context, id, teamID string, workspace ...
 func (s *Service) TeamMeetings(ctx context.Context, q userapi.TeamMeetingRequest) (userapi.TeamMeetingPage, error) {
 	return s.reader.TeamMeetings(ctx, q)
 }
+
+func (s *Service) MeetingLinks(ctx context.Context, q userapi.MeetingLinksRequest) (userapi.MeetingLinksPage, error) {
+	return s.reader.MeetingLinks(ctx, q)
+}
