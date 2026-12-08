@@ -13,9 +13,9 @@ func builtinAgentAdapters() []agentbridge.Adapter {
 		bridgeCodexAdapter{},
 		bridgeOpenClawAdapter{},
 		bridgeCursorAdapter{},
-		acp.Adapter{Provider: "gemini"},
-		acp.Adapter{Provider: "copilot"},
-		acp.Adapter{Provider: "antigravity"},
+		bridgeACPAdapter{acp.Adapter{Provider: "gemini"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "copilot"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "antigravity"}},
 	}
 }
 
@@ -25,8 +25,8 @@ func builtinDaemonAgentAdapters(socketPath string) []agentbridge.Adapter {
 		bridgeCodexAdapter{},
 		bridgeOpenClawAdapter{},
 		bridgeCursorAdapter{},
-		acp.Adapter{Provider: "gemini"},
-		acp.Adapter{Provider: "copilot"},
-		acp.Adapter{Provider: "antigravity"},
+		bridgeACPAdapter{acp.Adapter{Provider: "gemini"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "copilot"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "antigravity"}},
 	}
 }

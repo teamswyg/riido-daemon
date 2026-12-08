@@ -19,6 +19,10 @@ func providerDefaultExecutable(name string) string {
 		return openclaw.DefaultExecutable
 	case cursor.Name:
 		return cursor.DefaultExecutable
+	case "gemini", "copilot":
+		return name
+	case "antigravity":
+		return "agy"
 	}
 	return ""
 }
