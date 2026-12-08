@@ -153,7 +153,10 @@ func scriptBroker(t *testing.T, code string) (string, <-chan error) {
 			return
 		}
 		defer conn.Close()
-		conn.SetDeadline(time.Now().Add(5 * time.Second))
+		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			done <- err
+			return
+		}
 		var req struct {
 			Method, Command string
 			RequestID       string `json:"request_id"`
