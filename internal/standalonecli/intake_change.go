@@ -2,9 +2,10 @@ package standalonecli
 
 import (
 	"context"
+	"time"
+
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
-	"time"
 )
 
 func (s *Service) ChangeIntake(ctx context.Context, change userauth.IntakeChange) (string, error) {

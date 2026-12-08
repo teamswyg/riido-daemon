@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
-	"strings"
-	"testing"
 )
 
 func TestIntakeChangeValidatesBeforeOpeningCredentials(t *testing.T) {
@@ -31,7 +33,7 @@ func TestIntakeChangeValidatesBeforeOpeningCredentials(t *testing.T) {
 				t.Fatal("preview or invalid command opened credentials")
 				return nil, nil
 			}
-			args := append(tc.args, "--workspace", "ws", "--team-id", "team", "--dry-run", "--json")
+			args := append(slices.Clone(tc.args), "--workspace", "ws", "--team-id", "team", "--dry-run", "--json")
 			if err := runIntake(h.io, args); (err == nil) != tc.valid {
 				t.Fatal(err)
 			}
