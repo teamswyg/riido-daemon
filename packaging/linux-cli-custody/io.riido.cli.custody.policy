@@ -63,6 +63,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.planning-manage">
+    <description>Authorize Riido CLI to manage estimates, intakes, backlogs, and sprints in the workspace (planning:manage)</description>
+    <message>Authenticate as yourself to allow Riido CLI to manage estimates, intakes, backlogs, and sprints in the workspace (planning:manage).</message>
+    <message xml:lang="ko">Riido CLI의 워크스페이스의 추정치·대기함·백로그·스프린트 관리를 승인합니다 (planning:manage). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.comment-manage">
     <description>Authorize Riido CLI to edit or delete your own workspace comments (comment:manage)</description>
     <message>Authenticate as yourself to allow Riido CLI to edit or delete your own workspace comments (comment:manage).</message>

@@ -145,8 +145,11 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if edit && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
 	}
-	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil || plan.Changes.Estimate != nil || plan.Changes.ClearEstimate) {
-		return fail("제목·상태 변경과 본문·참여자·라벨·우선순위·추정치 변경은 별도로 요청하세요")
+	if edit && (plan.Changes.Estimate != nil || plan.Changes.ClearEstimate) && (plan.Changes.Title != nil || plan.Changes.StatusID != nil || plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
+		return fail("추정치 변경은 다른 필드와 별도로 요청하세요")
+	}
+	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
+		return fail("제목·상태 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
 	}
 	key := id
 	if args.HasValue("--idempotency-key") {

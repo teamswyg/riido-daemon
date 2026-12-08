@@ -34,7 +34,10 @@ type WorkChange struct {
 }
 
 func (change WorkChange) Scope() string {
-	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil || change.Estimate != nil || change.ClearEstimate) {
+	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
+		return PlanningManageScope
+	}
+	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
 		return WorkManageScope
 	}
 	switch change.Action {

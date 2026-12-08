@@ -70,6 +70,7 @@ func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 		{"update", "RD-22", "--estimate", "2147483648"},
 		{"update", "RD-22", "--estimate", "0", "--clear-estimate"},
 		{"update", "RD-22", "--estimate", "1", "--title", "mixed scope"},
+		{"update", "RD-22", "--clear-estimate", "--label-ids", "a"},
 		{"create", "--title", "  "},
 		{"update", "RD-22"},
 		{"start", "RD-22", "--title", "wrong"},
