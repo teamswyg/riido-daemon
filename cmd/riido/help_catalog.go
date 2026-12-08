@@ -106,6 +106,10 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido context get --work RIID-1234"},
 	},
+	"sprint": {
+		name: "sprint", summary: "팀의 스프린트 목록과 진행 현황을 봅니다.", usage: "riido sprint <명령> [옵션]",
+		subs: sprintHelp(), flags: []helpEntry{teamFlag, jsonFlag},
+	},
 	"backlog": {
 		name: "backlog", summary: "팀의 백로그를 관리합니다.", usage: "riido backlog <명령> [옵션]",
 		subs:  backlogHelp(),

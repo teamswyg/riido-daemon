@@ -73,6 +73,15 @@ riido backlog create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --section-
 riido backlog section-move "$SECTION_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --position 1 --dry-run
 ```
 
+팀의 현재 스프린트와 전체 일정을 확인하세요. 반복 일정이 실행 중인 팀에서 create는 다음 기간에 스프린트 한 건을 추가합니다. update로 제목·설명을 편집하고 add-work와 remove-work로 작업을 편입·제외합니다. delete는 예정된 스프린트 한 건을 취소합니다. 같은 워크스페이스에서 이미 동의한 계획 관리 권한을 재사용합니다.
+
+```sh
+riido sprint current --team-id "$TEAM_ID"
+riido sprint list --team-id "$TEAM_ID" --page 1 --limit 20
+riido sprint get "$SPRINT_ID" --team-id "$TEAM_ID"
+riido sprint add-work "$SPRINT_ID" --work-id "$WORK_ID" --team-id "$TEAM_ID" --workspace "$WORKSPACE_ID" --dry-run
+```
+
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
 
 ```sh
