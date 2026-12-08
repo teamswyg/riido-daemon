@@ -8,13 +8,19 @@ import (
 )
 
 const (
-	commentFields     = `id status createdAt updatedAt body author{id status workspaceProfile{nickname status}} isFromSlack slackMessageUrl isFromDiscord discordMessageUrl`
+	commentFields     = `id status createdAt updatedAt body reactions{emoji count} author{id status workspaceProfile{nickname status}} isFromSlack slackMessageUrl isFromDiscord discordMessageUrl`
 	commentsQuery     = `query RiidoCLIComments($componentId:String!,$pagination:LegacyOffsetPaginationInput!){getComponentComments(componentId:$componentId,offsetBasedPaginationDto:$pagination){comments{` + commentFields + ` replyCount}meta{total currentPage nextPage prevPage lastPage}}}`
 	repliesQuery      = `query RiidoCLIReplies($componentId:String!,$teamId:String!,$commentId:String!){getCommentReplies(componentId:$componentId,teamId:$teamId,commentId:$commentId){` + commentFields + `}}`
 	commentScopeQuery = `query RiidoCLICommentScope($componentId:String!,$teamId:String!){getComponent(componentId:$componentId,teamId:$teamId,getComponentDto:{}){id}}`
 )
 
+type CommentReaction struct {
+	Emoji string `json:"emoji"`
+	Count int    `json:"count"`
+}
+
 type Comment struct {
+	Reactions         []CommentReaction      `json:"reactions,omitempty"`
 	WorkspaceAuthor   *NativeWorkspaceMember `json:"workspaceAuthor,omitempty"`
 	ID                string                 `json:"id"`
 	Status            string                 `json:"status"`

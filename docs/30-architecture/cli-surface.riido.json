@@ -104,12 +104,13 @@
       "name": "comment",
       "root_help": "public",
       "owner": "cmd/riido, internal/standalonecli, internal/userauth",
-      "boundary": "Creates task comments and replies, and edits or removes the signed-in member's own comments. Approvals are bound to the workspace and device login. Retries reuse the same target, input and key.",
+      "boundary": "Creates task comments and replies, and edits or removes the signed-in member's own comments. React adds an emoji to a visible task comment or reply using a separate workspace-bound permission. Approvals are bound to the workspace and device login. Retries reuse the same target, input and key.",
       "subcommands": [
         "add",
         "reply",
         "update",
-        "delete"
+        "delete",
+        "react"
       ],
       "usage_tokens": [
         "riido comment add --work"

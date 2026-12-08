@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.reaction-write">
+    <description>Authorize Riido CLI comment reactions</description>
+    <message>Authenticate to add emoji reactions to task comments and replies in the selected workspace (reaction:write).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 작업 댓글과 답글에 반응을 남기도록 본인 인증을 해 주세요 (reaction:write).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.comment-manage">
     <description>Authorize Riido CLI to edit or delete your own workspace comments (comment:manage)</description>
     <message>Authenticate as yourself to allow Riido CLI to edit or delete your own workspace comments (comment:manage).</message>

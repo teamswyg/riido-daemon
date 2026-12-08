@@ -46,6 +46,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandJob)+" cancel", "", "--dry-run")
 	user(string(mainCommandComment)+" add", "--work --team-id --workspace --body --idempotency-key", "--dry-run")
 	user("comment reply", "--work --team-id --workspace --body --idempotency-key --parent-id", "--dry-run")
+	user("comment react", "--work --team-id --workspace --idempotency-key --comment-id --emoji", "--dry-run")
 	user("comment update", "--work --team-id --workspace --body --idempotency-key --comment-id", "--dry-run")
 	user("comment delete", "--work --team-id --workspace --idempotency-key --comment-id", "--dry-run")
 	for _, action := range []string{"link", "heartbeat", "release", "push"} {

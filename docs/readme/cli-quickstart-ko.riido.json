@@ -170,6 +170,15 @@
     },
     {
       "kind": "paragraph",
+      "text": "작업과 하위 작업의 댓글·답글에 이모지로 반응할 수 있습니다. 이 기기에서 해당 워크스페이스에 처음 반응할 때 브라우저에서 반응 권한을 승인하세요. 같은 댓글에 같은 이모지를 다시 보내도 한 번만 집계됩니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido work comments \"$WORK_ID\" --team-id \"$TEAM_ID\" --json\nriido comment react --work \"$WORK_ID\" --team-id \"$TEAM_ID\" --comment-id \"$COMMENT_ID\" --emoji '👍' --idempotency-key thumbs-up-1"
+    },
+    {
+      "kind": "paragraph",
       "text": "외부 세션 쓰기는 staging에서만 사용할 수 있습니다. 세션 요약은 본인이 요청했고 실행이 끝난 네이티브 세션에 보낼 수 있습니다. `thread list`에 작업 이력이 보여도 연결하려면 현재 계정이 해당 에이전트에 접근할 수 있어야 합니다. 접근 가능한 에이전트의 완료된 실행을 고르고, `session link`가 반환한 lease ID를 `session push`에 사용하세요. staging에서 처음 연결할 때 해당 워크스페이스의 세션 권한을 승인하세요."
     },
     {
