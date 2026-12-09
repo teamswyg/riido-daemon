@@ -131,6 +131,8 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
 	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
+	user(string(mainCommandResource)+" delete", "--work --team-id --team --workspace --file-id --version", "--confirm --status")
+	user(string(mainCommandResource)+" download", "--work --team-id --team --workspace --file-id --output", "--overwrite")
 	for _, root := range []mainCommand{mainCommandResource, mainCommandRepo} {
 		user(string(root)+" list", "--work --team-id --team --workspace")
 	}
