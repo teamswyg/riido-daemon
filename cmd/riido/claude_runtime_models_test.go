@@ -1,10 +1,21 @@
 package main
 
 import (
+	"context"
+	"os"
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/runtimeactor"
 )
+
+func TestClaudeRuntimeModelRefreshUsesNativeApp(t *testing.T) {
+	executable := os.Getenv("RIIDO_TEST_CLAUDE_APP")
+	if os.Getenv("AGENTBRIDGE_INTEGRATION") != "1" || executable == "" {
+		t.Skip("native app catalog requires explicit integration opt-in")
+	}
+	models := refreshDaemonRuntimeModels(context.Background(), runtimeactor.Capability{Provider: "claude", Executable: executable})
+	assertCurrentClaudeModels(t, models)
+}
 
 func TestParseClaudeRuntimeModelHelpUsesCliAliases(t *testing.T) {
 	body := []byte(`  --model <model>                       Model for the current session.
@@ -14,14 +25,40 @@ func TestParseClaudeRuntimeModelHelpUsesCliAliases(t *testing.T) {
                                         (e.g. 'claude-fable-5').
   -n, --name <name>                     Set a display name`)
 	models := parseClaudeRuntimeModelHelp(body)
-	assertClaudeModels(t, models)
+	assertClaudeHelpModels(t, models)
 	if countRuntimeModelDefaults(models) != 0 {
 		t.Fatalf("default model count invalid: %+v", models)
 	}
 }
 
 func TestClaudeRuntimeModelsIncludeBuiltInAliases(t *testing.T) {
-	assertClaudeModels(t, claudeRuntimeModels())
+	models := claudeRuntimeModels()
+	want := map[string]string{"fable": "Fable", "opus": "Opus", "sonnet": "Sonnet", "haiku": "Haiku"}
+	if len(models) != len(want) {
+		t.Fatalf("models = %+v", models)
+	}
+	for _, model := range models {
+		if model.Label != want[model.ModelID] {
+			t.Errorf("startup alias claims an unverified version: %+v", model)
+		}
+	}
+}
+
+func TestEmbeddedClaudeCatalogMatchesCurrentNativeSnapshot(t *testing.T) {
+	assertCurrentClaudeModels(t, generatedProviderRuntimeModels("claude", ""))
+}
+
+func assertCurrentClaudeModels(t *testing.T, models []runtimeactor.RuntimeModel) {
+	t.Helper()
+	want := map[string]string{"fable": "Fable 5.2", "opus": "Opus 5.5", "sonnet": "Sonnet 5.5", "haiku": "Haiku 5.5"}
+	if len(models) != len(want) {
+		t.Fatalf("models = %+v", models)
+	}
+	for _, model := range models {
+		if want[model.ModelID] != model.Label {
+			t.Errorf("stale model: %+v", model)
+		}
+	}
 }
 
 func TestParseClaudeRuntimeModelHelpRequiresModelOption(t *testing.T) {
@@ -30,14 +67,14 @@ func TestParseClaudeRuntimeModelHelpRequiresModelOption(t *testing.T) {
 	}
 }
 
-func assertClaudeModels(t *testing.T, models []runtimeactor.RuntimeModel) {
+func assertClaudeHelpModels(t *testing.T, models []runtimeactor.RuntimeModel) {
 	t.Helper()
 	want := []struct{ id, label string }{
 		{"claude-fable-5", "Claude Fable 5"},
-		{"fable", "Fable 5"},
-		{"haiku", "Haiku 4.5"},
-		{"opus", "Opus 4.8"},
-		{"sonnet", "Sonnet 5"},
+		{"fable", "Fable"},
+		{"haiku", "Haiku"},
+		{"opus", "Opus"},
+		{"sonnet", "Sonnet"},
 	}
 	if len(models) != len(want) {
 		t.Fatalf("models = %+v, want %+v", models, want)

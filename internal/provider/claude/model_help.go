@@ -3,17 +3,17 @@ package claude
 import "strings"
 
 // ModelLabel returns the catalog display name for a Claude Code model ID.
-// CLI help lists examples rather than a complete map of alias versions.
+// CLI help lists examples, so aliases stay unversioned without SDK evidence.
 func ModelLabel(id string) string {
 	switch id {
 	case "opus":
-		return "Opus 4.8"
+		return "Opus"
 	case "sonnet":
-		return "Sonnet 5"
+		return "Sonnet"
 	case "haiku":
-		return "Haiku 4.5"
+		return "Haiku"
 	case "fable":
-		return "Fable 5"
+		return "Fable"
 	}
 
 	parts := strings.Split(id, "-")

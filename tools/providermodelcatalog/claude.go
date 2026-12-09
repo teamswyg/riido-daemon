@@ -1,13 +1,28 @@
 package main
 
-import "github.com/teamswyg/riido-daemon/internal/provider/claude"
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge/detectutil"
+	"github.com/teamswyg/riido-daemon/internal/provider/claude"
+)
 
 func claudeModels() ([]model, error) {
-	body, err := commandOutput("claude", "--help")
+	exe, ok := detectutil.ResolveExecutable(claude.DefaultExecutable, os.Getenv(claude.EnvOverride))
+	if !ok {
+		return nil, fmt.Errorf("Claude executable unavailable")
+	}
+	models, err := claude.ModelCatalog(context.Background(), exe)
 	if err != nil {
 		return nil, err
 	}
-	return parseClaudeModels(string(body)), nil
+	rows := make([]model, 0, len(models))
+	for _, entry := range models {
+		rows = append(rows, model{ModelID: entry.ModelID, Label: entry.Label})
+	}
+	return rows, nil
 }
 
 func parseClaudeModels(body string) []model {
