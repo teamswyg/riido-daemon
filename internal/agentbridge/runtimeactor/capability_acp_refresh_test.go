@@ -19,7 +19,7 @@ func TestACPRefreshPreservesSessionTimeAuthenticationAdmission(t *testing.T) {
 			adapter := &stubAdapter{name: provider, detected: detected}
 			actor, proc := startActor(t, Config{Adapters: []agentbridge.Adapter{adapter}, CapabilityRefreshEvery: -1})
 			original := actorStatusCapabilities(t, actor)[0]
-			for i := 0; i < 2; i++ {
+			for range 2 {
 				if err := actor.RefreshCapability(context.Background(), provider); err != nil {
 					t.Fatal(err)
 				}
