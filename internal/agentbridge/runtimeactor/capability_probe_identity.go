@@ -16,7 +16,13 @@ func retainCapabilityProbeIdentity(previous, observed Capability) Capability {
 	if observed.Version != "" {
 		retained.VersionObservedAt = observed.VersionObservedAt
 	}
-	retained.Available = false
+	// ACP discovery verifies the executable; authentication happens in session/new.
+	// Keep that explicit admission result across refresh without claiming auth health.
+	acp := observed.Provider == "gemini" || observed.Provider == "copilot" || observed.Provider == "antigravity"
+	retained.Available = observed.Available && acp &&
+		observed.ProtocolKind == observed.Provider+"-acp" &&
+		observed.HealthStatus == hostintegration.ProviderHealthUnknown &&
+		observed.DiagnosticCode == hostintegration.ProviderDiagnosticAuthProbeFailed
 	retained.HealthStatus = observed.HealthStatus
 	retained.DiagnosticCode = observed.DiagnosticCode
 	retained.Reason = observed.Reason
