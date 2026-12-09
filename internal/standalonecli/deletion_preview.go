@@ -16,6 +16,14 @@ func (s *Service) PermanentDeletionCompleted(ctx context.Context, ws, id, versio
 }
 
 func (s *Service) OpenDeletionConfirmation(ctx context.Context, workspace, id, version string, interactive bool) (address string, opened bool, err error) {
+	return s.openDeletionURL(ctx, url.Values{"workspace": {workspace}, "component": {id}, "version": {version}}, interactive)
+}
+
+func (s *Service) OpenAttachmentDeletion(ctx context.Context, p userapi.AttachmentPreview, interactive bool) (string, bool, error) {
+	return s.openDeletionURL(ctx, url.Values{"team": {p.Team}, "component": {p.Work}, "file": {p.ID}, "version": {p.Version}}, interactive)
+}
+
+func (s *Service) openDeletionURL(ctx context.Context, params url.Values, interactive bool) (address string, opened bool, err error) {
 	var origin string
 	switch s.origin {
 	case "https://monolith.api.riido.io":
@@ -25,7 +33,7 @@ func (s *Service) OpenDeletionConfirmation(ctx context.Context, workspace, id, v
 	default:
 		return "", false, userapi.ErrInvalidRequest
 	}
-	params := url.Values{"workspace": {workspace}, "component": {id}, "version": {version}}
+
 	address = origin + "/oauth/cli/permanent-deletion?" + params.Encode()
 	if interactive && s.openBrowser != nil {
 		return address, true, s.openBrowser(ctx, address)

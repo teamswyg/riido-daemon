@@ -20,6 +20,12 @@ func runResource(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	if raw[0] == "delete" {
+		return c.runResourceDelete(raw[1:])
+	}
+	if raw[0] == "download" {
+		return c.runResourceDownload(raw[1:])
+	}
 	if raw[0] != "list" {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "지원하지 않는 resource 하위 명령입니다", "riido resource list --help"))
 	}
@@ -66,6 +72,8 @@ func runResource(c contextIO, raw []string) error {
 }
 
 func printResourceUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+resourceDownloadUsage)
+	fmt.Fprintln(w, "  "+resourceDeleteUsage)
 	fmt.Fprintln(w, "  riido resource list --work <ID> --team-id <TEAM-ID> [--json]   (user stored links, attachments and Figma; no external content fetch)")
 	fmt.Fprintln(w, "  riido resource list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (configured scope defaults supported; both scopes intersect)")
 	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported, exit 8.")

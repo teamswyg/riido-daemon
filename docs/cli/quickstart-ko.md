@@ -107,6 +107,25 @@ riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
+## 작업 첨부 파일 저장과 삭제
+
+개인 CLI에서 resource list로 첨부 파일 ID를 찾으세요. 링크 ID로는 첨부를 저장하거나 삭제할 수 없습니다. --output에는 저장할 파일 이름까지 입력합니다.
+
+```sh
+riido resource list --work "$WORK_ID" --team-id "$TEAM_ID" --json
+riido resource download --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --output ./brief.pdf
+```
+
+같은 경로에 파일이 있으면 중단합니다. 기존 파일을 교체할 때만 --overwrite를 추가하세요. 전송이 중단되거나 크기가 다르면 새 파일로 교체하지 않습니다.
+
+첨부 삭제는 되돌릴 수 없습니다. 먼저 작업과 파일 정보를 확인하고, 결과에 표시된 버전을 사용해 브라우저에서 한 건씩 승인하세요. --json 또는 --no-input을 사용하면 승인 링크를 출력합니다. 링크를 여는 것만으로 삭제되지 않습니다.
+
+```sh
+riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID"
+riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --version "$VERSION" --confirm
+riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --version "$VERSION" --status
+```
+
 ## 본문 편집과 버전 복원
 
 개인 CLI에서 작업(component), 백로그(backlog), 대기 항목(intake), 미팅(meeting)의 현재 본문을 먼저 확인하세요. get에는 항목 ID를 넣고, 이후 명령에는 결과의 document_id를 사용하세요. revision은 저장 직전 확인할 현재 본문의 수정 버전입니다.
