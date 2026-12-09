@@ -40,6 +40,11 @@ func replyError(ctx context.Context, io agentbridge.ProtocolIO, id any, message 
 
 func (d *driver) update(u map[string]any) []agentbridge.Event {
 	switch str(u, "sessionUpdate") {
+	case "agent_thought_chunk":
+		c := object(u["content"])
+		if str(c, "type") == "text" && str(c, "text") != "" {
+			return []agentbridge.Event{{Kind: agentbridge.EventSemanticActivity}}
+		}
 	case "agent_message_chunk":
 		c := object(u["content"])
 		if str(c, "type") == "text" {

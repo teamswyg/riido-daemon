@@ -153,5 +153,5 @@ func (d *driver) OnTerminate(ctx context.Context, io agentbridge.ProtocolIO) (bo
 	if err != nil {
 		return false, err
 	}
-	return false, io.WriteStdin(ctx, append(b, '\n'))
+	return d.expectedID == 3, io.WriteStdin(ctx, append(b, '\n'))
 }
