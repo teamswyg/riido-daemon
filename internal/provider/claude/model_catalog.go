@@ -79,7 +79,7 @@ func ModelCatalog(ctx context.Context, executable string) ([]CatalogModel, error
 		}
 		return parseModelCatalog(frame.Response.Response)
 	}
-	return nil, errors.New("Claude native model catalog unavailable")
+	return nil, errors.New("claude native model catalog unavailable")
 }
 
 func parseModelCatalog(body []byte) ([]CatalogModel, error) {
@@ -91,7 +91,7 @@ func parseModelCatalog(body []byte) ([]CatalogModel, error) {
 		} `json:"models"`
 	}
 	if json.Unmarshal(body, &data) != nil {
-		return nil, errors.New("Claude native model catalog invalid")
+		return nil, errors.New("claude native model catalog invalid")
 	}
 	var models []CatalogModel
 	seen := map[string]bool{}
@@ -107,7 +107,7 @@ func parseModelCatalog(body []byte) ([]CatalogModel, error) {
 		seen[id] = true
 	}
 	if len(models) == 0 {
-		return nil, errors.New("Claude native model catalog empty")
+		return nil, errors.New("claude native model catalog empty")
 	}
 	return models, nil
 }

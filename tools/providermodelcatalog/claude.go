@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/detectutil"
@@ -12,7 +12,7 @@ import (
 func claudeModels() ([]model, error) {
 	exe, ok := detectutil.ResolveExecutable(claude.DefaultExecutable, os.Getenv(claude.EnvOverride))
 	if !ok {
-		return nil, fmt.Errorf("Claude executable unavailable")
+		return nil, errors.New("claude executable unavailable")
 	}
 	models, err := claude.ModelCatalog(context.Background(), exe)
 	if err != nil {

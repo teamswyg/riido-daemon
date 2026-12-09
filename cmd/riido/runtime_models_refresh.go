@@ -47,9 +47,5 @@ func refreshDaemonRuntimeModels(ctx context.Context, capability runtimeactor.Cap
 	if err != nil {
 		return nil
 	}
-	switch capability.Provider {
-	case "cursor":
-		return parseCursorRuntimeModelList(body, cursorRuntimeDefaultModel(os.UserHomeDir).ModelID)
-	}
-	return nil
+	return parseCursorRuntimeModelList(body, cursorRuntimeDefaultModel(os.UserHomeDir).ModelID)
 }
