@@ -6,8 +6,10 @@ import (
 	"strings"
 )
 
-var catalogModelIDPattern = regexp.MustCompile(`(?:^|[./:])claude-(opus|sonnet|haiku|fable)-([0-9]{1,3})(?:-([0-9]{1,3}))?(?:$|[-@\[])`)
-var catalogLegacyModelIDPattern = regexp.MustCompile(`(?:^|[./:])claude-([0-9]{1,3})(?:-([0-9]{1,3}))?-(opus|sonnet|haiku|fable)(?:$|[-@\[])`)
+var (
+	catalogModelIDPattern       = regexp.MustCompile(`(?:^|[./:])claude-(opus|sonnet|haiku|fable)-([0-9]{1,3})(?:-([0-9]{1,3}))?(?:$|[-@\[])`)
+	catalogLegacyModelIDPattern = regexp.MustCompile(`(?:^|[./:])claude-([0-9]{1,3})(?:-([0-9]{1,3}))?-(opus|sonnet|haiku|fable)(?:$|[-@\[])`)
+)
 
 // Some CLI versions shorten displayName while still reporting the resolved ID.
 // An unresolved family name must not replace the last versioned catalog.
