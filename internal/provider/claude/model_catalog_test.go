@@ -44,6 +44,12 @@ func TestMain(m *testing.M) {
 	fmt.Fprintln(os.Stderr, "diagnostic noise must not enter the catalog")
 	fmt.Println(`{"type":"control_response","response":{"subtype":"success","request_id":"unrelated","response":{"models":[{"value":"wrong","displayName":"Wrong"}]}}}`)
 	body := `{"models":[{"value":"opus","displayName":"Opus 5.5"},{"value":"fable","displayName":"Fable 5.2"}]}`
+	if mode == "short" {
+		body = `{"models":[{"value":"opus","displayName":"Opus","resolvedModel":"claude-opus-5-5"},{"value":"fable","displayName":"Fable","resolvedModel":"claude-fable-5-2"}]}`
+	}
+	if mode == "unresolved" {
+		body = `{"models":[{"value":"opus","displayName":"Opus"}]}`
+	}
 	if mode == "error" {
 		fmt.Printf("{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"request_id\":%q}}\n", request.RequestID)
 	} else {
@@ -54,15 +60,19 @@ func TestMain(m *testing.M) {
 }
 
 func TestNativeModelCatalogUsesRuntimeVersionsWithoutAPrompt(t *testing.T) {
-	t.Setenv("RIIDO_TEST_CLAUDE_CATALOG_HELPER", "success")
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	models, err := ModelCatalog(context.Background(), executable)
-	want := []CatalogModel{{ModelID: "opus", Label: "Opus 5.5"}, {ModelID: "fable", Label: "Fable 5.2"}}
-	if err != nil || !reflect.DeepEqual(models, want) {
-		t.Fatalf("models = %+v, err = %v", models, err)
+	for _, mode := range []string{"success", "short"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("RIIDO_TEST_CLAUDE_CATALOG_HELPER", mode)
+			models, err := ModelCatalog(context.Background(), executable)
+			want := []CatalogModel{{ModelID: "opus", Label: "Opus 5.5"}, {ModelID: "fable", Label: "Fable 5.2"}}
+			if err != nil || !reflect.DeepEqual(models, want) {
+				t.Fatalf("models = %+v, err = %v", models, err)
+			}
+		})
 	}
 }
 
@@ -71,7 +81,7 @@ func TestNativeModelCatalogFailureIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"error", "overflow", "hang"} {
+	for _, mode := range []string{"error", "overflow", "hang", "unresolved"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("RIIDO_TEST_CLAUDE_CATALOG_HELPER", mode)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -130,5 +140,26 @@ func TestNativeDesktopModelCatalog(t *testing.T) {
 	}
 	for _, entry := range models {
 		t.Logf("%s: %s", entry.ModelID, entry.Label)
+	}
+}
+
+func TestModelCatalogUsesResolvedVersionWhenCLILabelOmitsIt(t *testing.T) {
+	models, err := parseModelCatalog([]byte(`{"models":[
+  {"value":"opus","displayName":"Opus","resolvedModel":"claude-opus-5-5"},
+  {"value":"sonnet","displayName":"Sonnet","resolvedModel":"claude-sonnet-4-6"},
+  {"value":"fable","displayName":"Fable","resolvedModel":"claude-fable-5-2"},
+  {"value":"haiku","displayName":"Haiku","resolvedModel":"claude-haiku-5-5"}
+ ]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Opus 5.5", "Sonnet 4.6", "Fable 5.2", "Haiku 5.5"}
+	if len(models) != len(want) {
+		t.Fatalf("models = %+v", models)
+	}
+	for i, model := range models {
+		if model.Label != want[i] {
+			t.Errorf("CLI model version missing: %s = %q, want %q", model.ModelID, model.Label, want[i])
+		}
 	}
 }

@@ -7,14 +7,6 @@ import (
 
 func claudeRuntimeModels() []runtimeactor.RuntimeModel {
 	if models := generatedProviderRuntimeModels(claudeprovider.Name, ""); len(models) > 0 {
-		// A build-host snapshot cannot resolve aliases for this user's provider.
-		// Only the selected executable's live probe can attach a version.
-		for i := range models {
-			switch models[i].ModelID {
-			case "opus", "sonnet", "haiku", "fable":
-				models[i].Label = claudeprovider.ModelLabel(models[i].ModelID)
-			}
-		}
 		return models
 	}
 	body := runtimeModelCommandOutput(claudeprovider.DefaultExecutable, "--help")

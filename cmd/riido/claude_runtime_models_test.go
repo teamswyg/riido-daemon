@@ -33,13 +33,13 @@ func TestParseClaudeRuntimeModelHelpUsesCliAliases(t *testing.T) {
 
 func TestClaudeRuntimeModelsIncludeBuiltInAliases(t *testing.T) {
 	models := claudeRuntimeModels()
-	want := map[string]string{"fable": "Fable", "opus": "Opus", "sonnet": "Sonnet", "haiku": "Haiku"}
+	want := map[string]bool{"fable": true, "opus": true, "sonnet": true, "haiku": true}
 	if len(models) != len(want) {
 		t.Fatalf("models = %+v", models)
 	}
 	for _, model := range models {
-		if model.Label != want[model.ModelID] {
-			t.Errorf("startup alias claims an unverified version: %+v", model)
+		if !want[model.ModelID] {
+			t.Errorf("startup alias changed: %+v", model)
 		}
 	}
 }
@@ -82,6 +82,19 @@ func assertClaudeHelpModels(t *testing.T, models []runtimeactor.RuntimeModel) {
 	for i, model := range models {
 		if model.ModelID != want[i].id || model.Label != want[i].label {
 			t.Errorf("model %d = %q (%q), want %q (%q)", i, model.ModelID, model.Label, want[i].id, want[i].label)
+		}
+	}
+}
+
+func TestClaudeStartupCatalogKeepsVersionNamesBeforeLiveProbe(t *testing.T) {
+	expected := generatedProviderRuntimeModels("claude", "")
+	actual := claudeRuntimeModels()
+	if len(actual) != len(expected) {
+		t.Fatalf("models = %+v", actual)
+	}
+	for i, model := range actual {
+		if model.Label != expected[i].Label {
+			t.Errorf("startup removed model version: %s = %q, want %q", model.ModelID, model.Label, expected[i].Label)
 		}
 	}
 }
