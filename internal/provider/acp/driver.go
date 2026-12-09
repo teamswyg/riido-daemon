@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"strings"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
 type permission struct {
@@ -27,6 +28,7 @@ type driver struct {
 func newDriver(req agentbridge.StartRequest) *driver {
 	return &driver{req: req, pending: map[string]permission{}, expectedID: 1, tools: map[string]agentbridge.ToolRef{}, toolRunning: map[string]bool{}}
 }
+
 func (d *driver) OnStart(ctx context.Context, io agentbridge.ProtocolIO) error {
 	if d.started {
 		return nil
@@ -34,6 +36,7 @@ func (d *driver) OnStart(ctx context.Context, io agentbridge.ProtocolIO) error {
 	d.started = true
 	return send(ctx, io, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}, "clientInfo": map[string]string{"name": "riido", "version": "1"}})
 }
+
 func send(ctx context.Context, io agentbridge.ProtocolIO, id any, method string, params any) error {
 	b, err := frame(id, method, params)
 	if err != nil {
@@ -41,6 +44,7 @@ func send(ctx context.Context, io agentbridge.ProtocolIO, id any, method string,
 	}
 	return io.WriteStdin(ctx, b)
 }
+
 func (d *driver) OnRaw(ctx context.Context, raw agentbridge.RawEvent, io agentbridge.ProtocolIO) ([]agentbridge.Event, []agentbridge.Command, error) {
 	if raw.Source == agentbridge.RawSourceStderr {
 		return []agentbridge.Event{{Kind: agentbridge.EventLog, Text: string(raw.Bytes)}}, nil, nil
@@ -119,12 +123,14 @@ func (d *driver) OnRaw(ctx context.Context, raw agentbridge.RawEvent, io agentbr
 	}
 	return nil, nil, nil
 }
+
 func (d *driver) fail(ctx context.Context, io agentbridge.ProtocolIO, message string) ([]agentbridge.Event, []agentbridge.Command, error) {
 	d.done = true
 	clearModels(d.req.Executable)
 	_ = io.CloseStdin(ctx)
 	return []agentbridge.Event{{Kind: agentbridge.EventResult, Result: agentbridge.Result{Status: agentbridge.ResultFailed, Error: message, SessionID: d.sessionID}}}, nil, nil
 }
+
 func (d *driver) OnProcessExit(_ context.Context, status agentbridge.ProcessExitStatus, _ agentbridge.ProtocolIO) ([]agentbridge.Event, error) {
 	if d.done {
 		return nil, nil
@@ -133,10 +139,12 @@ func (d *driver) OnProcessExit(_ context.Context, status agentbridge.ProcessExit
 	clearModels(d.req.Executable)
 	return []agentbridge.Event{{Kind: agentbridge.EventResult, Result: agentbridge.Result{Status: agentbridge.ResultFailed, SessionID: d.sessionID, Error: fmt.Sprintf("ACP process exited before prompt result (exit %d)", status.Code)}}}, nil
 }
+
 func (d *driver) OnClose(_ context.Context, _ agentbridge.ProtocolIO) error {
 	clear(d.pending)
 	return nil
 }
+
 func (d *driver) OnTerminate(ctx context.Context, io agentbridge.ProtocolIO) (bool, error) {
 	if d.done || d.sessionID == "" {
 		return false, nil

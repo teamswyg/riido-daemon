@@ -3,8 +3,9 @@ package acp
 import (
 	"context"
 	"fmt"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"sync"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
 // Model is an account-advertised model from a native ACP session.
@@ -22,11 +23,13 @@ func Models(executable string) []Model {
 	defer modelCatalog.RUnlock()
 	return append([]Model(nil), modelCatalog.values[executable]...)
 }
+
 func clearModels(executable string) {
 	modelCatalog.Lock()
 	defer modelCatalog.Unlock()
 	delete(modelCatalog.values, executable)
 }
+
 func modelsFromResponse(response map[string]any) []Model {
 	var out []Model
 	seen := map[string]bool{}
@@ -58,6 +61,7 @@ func modelsFromResponse(response map[string]any) []Model {
 	}
 	return out
 }
+
 func configModelOptions(config map[string]any) []Model {
 	var out []Model
 	var walk func([]any)
@@ -75,6 +79,7 @@ func configModelOptions(config map[string]any) []Model {
 	walk(opts)
 	return out
 }
+
 func (d *driver) readySession(ctx context.Context, response map[string]any, io agentbridge.ProtocolIO) ([]agentbridge.Event, []agentbridge.Command, error) {
 	modelCatalog.Lock()
 	modelCatalog.values[d.req.Executable] = modelsFromResponse(response)
@@ -110,6 +115,7 @@ func (d *driver) readySession(ctx context.Context, response map[string]any, io a
 	err := d.sendPrompt(ctx, io)
 	return []agentbridge.Event{{Kind: agentbridge.EventSessionIdentified, SessionID: d.sessionID}}, nil, err
 }
+
 func (d *driver) sendPrompt(ctx context.Context, io agentbridge.ProtocolIO) error {
 	if d.sessionID == "" {
 		return fmt.Errorf("ACP session is not bound")

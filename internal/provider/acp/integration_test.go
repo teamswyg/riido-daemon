@@ -2,13 +2,14 @@ package acp
 
 import (
 	"context"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge/bridge"
-	"github.com/teamswyg/riido-daemon/internal/process/processexec"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
+	"github.com/teamswyg/riido-daemon/internal/agentbridge/bridge"
+	"github.com/teamswyg/riido-daemon/internal/process/processexec"
 )
 
 func TestIntegrationNativeACP(t *testing.T) {

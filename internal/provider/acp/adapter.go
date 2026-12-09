@@ -3,11 +3,12 @@ package acp
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
+
 	"github.com/teamswyg/riido-contracts/hostintegration"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/detectutil"
-	"sort"
-	"strings"
 )
 
 // Adapter selects only the explicitly supported native ACP executables.
@@ -40,13 +41,19 @@ func (a Adapter) Detect(ctx context.Context, env agentbridge.DetectEnv) (agentbr
 		helpArgs = []string{"acp", "--help"}
 	}
 	help, ok := detectutil.VersionProbe(ctx, exe, helpArgs...)
-	if !ok || !strings.Contains(help, "--acp") && !(a.Provider == "antigravity" && strings.Contains(strings.ToLower(help), "acp") && strings.Contains(strings.ToLower(help), "server")) {
+	supportsACP := strings.Contains(help, "--acp")
+	if a.Provider == "antigravity" {
+		normalizedHelp := strings.ToLower(help)
+		supportsACP = strings.Contains(normalizedHelp, "acp") && strings.Contains(normalizedHelp, "server")
+	}
+	if !ok || !supportsACP {
 		res.Available = false
 		res.DiagnosticCode = hostintegration.ProviderDiagnosticVersionProbeFailed
 		res.Reason = "installed CLI does not advertise ACP support"
 	}
 	return res, nil
 }
+
 func (a Adapter) BuildStart(req agentbridge.StartRequest) (agentbridge.StartCommand, error) {
 	if a.Provider != "gemini" && a.Provider != "copilot" && a.Provider != "antigravity" {
 		return agentbridge.StartCommand{}, fmt.Errorf("unsupported ACP provider")
@@ -86,9 +93,11 @@ func (a Adapter) Translate(raw agentbridge.RawEvent) ([]agentbridge.Event, []age
 	}
 	return nil, nil, nil
 }
+
 func (a Adapter) BlockedArgs() []string {
 	return []string{"--acp", "--stdio", "--allow-all", "--yolo", "--approval-mode", "--model", "--resume", "--session-id", "--allow-tool", "--allow-all-tools"}
 }
+
 func (a Adapter) NewProtocolDriver(req agentbridge.StartRequest) (agentbridge.ProtocolDriver, error) {
 	d := newDriver(req)
 	d.provider = a.Provider

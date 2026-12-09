@@ -4,6 +4,7 @@ package acp
 import (
 	"bytes"
 	"encoding/json"
+
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
@@ -45,9 +46,11 @@ func (p *parser) FeedStdout(b []byte) ([]agentbridge.RawEvent, error) {
 	}
 	return out, nil
 }
+
 func (p *parser) FeedStderr(b []byte) ([]agentbridge.RawEvent, error) {
 	return []agentbridge.RawEvent{{Source: agentbridge.RawSourceStderr, Type: "stderr", Bytes: append([]byte(nil), b...)}}, nil
 }
+
 func (p *parser) Close() ([]agentbridge.RawEvent, error) {
 	if len(bytes.TrimSpace(p.pending)) == 0 {
 		return nil, nil

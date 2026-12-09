@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
 func TestACPAdaptersHonorDesktopExecutableOverride(t *testing.T) {

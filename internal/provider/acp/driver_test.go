@@ -3,8 +3,9 @@ package acp
 import (
 	"context"
 	"encoding/json"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
 type wireIO struct {
@@ -26,6 +27,7 @@ func raw(v string) agentbridge.RawEvent {
 	_ = json.Unmarshal([]byte(v), &p)
 	return agentbridge.RawEvent{Source: agentbridge.RawSourceStdout, Payload: p}
 }
+
 func TestHandshakeResumeAndCompletion(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{Cwd: "/workspace", Prompt: "hello", ResumeSessionID: "exact-session"})
 	w := &wireIO{}
@@ -55,6 +57,7 @@ func TestHandshakeResumeAndCompletion(t *testing.T) {
 		t.Fatalf("%+v %v", ev, err)
 	}
 }
+
 func TestResumeFailsClosedWithoutCapability(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{ResumeSessionID: "bound"})
 	w := &wireIO{}
@@ -64,6 +67,7 @@ func TestResumeFailsClosedWithoutCapability(t *testing.T) {
 		t.Fatalf("%+v %v %+v", e, err, w.frames)
 	}
 }
+
 func TestPermissionUsesOfferedOnceOptions(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{})
 	d.sessionID = "s"
@@ -86,6 +90,7 @@ func TestPermissionUsesOfferedOnceOptions(t *testing.T) {
 		t.Fatal("replayed permission accepted")
 	}
 }
+
 func TestRejectPermissionAndOtherSession(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{})
 	d.sessionID = "s"
@@ -105,6 +110,7 @@ func TestRejectPermissionAndOtherSession(t *testing.T) {
 		t.Fatal(f)
 	}
 }
+
 func TestFragmentedParserAndMalformed(t *testing.T) {
 	p := NewParser()
 	a, _ := p.FeedStdout([]byte(`{"id":1,`))

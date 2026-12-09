@@ -2,8 +2,9 @@ package acp
 
 import (
 	"context"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
 func TestCopilotPolicyErrorIsNotACompletedTask(t *testing.T) {
@@ -18,6 +19,7 @@ func TestCopilotPolicyErrorIsNotACompletedTask(t *testing.T) {
 		t.Fatalf("%+v %v", e, err)
 	}
 }
+
 func TestACPToolUpdatesPreserveIdentityAndKind(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{})
 	d.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t", "title": "Read file", "kind": "read", "status": "pending"})
@@ -30,6 +32,7 @@ func TestACPToolUpdatesPreserveIdentityAndKind(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
 func TestACPCancellationAndPrematureExit(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{})
 	d.sessionID = "s"

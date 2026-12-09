@@ -2,8 +2,9 @@ package acp
 
 import (
 	"context"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
 func TestAccountModelsAndExplicitSelection(t *testing.T) {
@@ -26,6 +27,7 @@ func TestAccountModelsAndExplicitSelection(t *testing.T) {
 	}
 	clearModels("test-model-cli")
 }
+
 func TestUnavailableModelFailsBeforePrompt(t *testing.T) {
 	d := newDriver(agentbridge.StartRequest{Model: "not-allowed"})
 	d.provider = "antigravity"
@@ -36,6 +38,7 @@ func TestUnavailableModelFailsBeforePrompt(t *testing.T) {
 		t.Fatalf("%+v %v", e, err)
 	}
 }
+
 func TestAntigravityBuildUsesSubcommandWithoutUnsafeFlags(t *testing.T) {
 	s, err := (Adapter{Provider: "antigravity"}).BuildStart(agentbridge.StartRequest{Cwd: "/work", Model: "account-model"})
 	if err != nil || s.Executable != "agy" || len(s.Args) != 2 || s.Args[0] != "acp" || s.Args[1] != "--process-per-session" {

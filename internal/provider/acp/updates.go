@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/toolargs"
 )
@@ -28,6 +29,7 @@ func (d *driver) notification(ctx context.Context, p map[string]any, io agentbri
 	}
 	return nil, nil, nil
 }
+
 func replyError(ctx context.Context, io agentbridge.ProtocolIO, id any, message string) error {
 	b, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32601, "message": message}})
 	if err != nil {
@@ -35,6 +37,7 @@ func replyError(ctx context.Context, io agentbridge.ProtocolIO, id any, message 
 	}
 	return io.WriteStdin(ctx, append(b, '\n'))
 }
+
 func (d *driver) update(u map[string]any) []agentbridge.Event {
 	switch str(u, "sessionUpdate") {
 	case "agent_message_chunk":
@@ -90,12 +93,16 @@ func (d *driver) update(u map[string]any) []agentbridge.Event {
 	}
 	return nil
 }
+
 func (d *driver) requestPermission(p, params map[string]any) ([]agentbridge.Event, []agentbridge.Command, error) {
 	id, ok := p["id"]
 	if !ok {
 		return nil, nil, fmt.Errorf("ACP permission request has no id")
 	}
-	keyBytes, _ := json.Marshal(id)
+	keyBytes, err := json.Marshal(id)
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode ACP permission id: %w", err)
+	}
 	key := string(keyBytes)
 	if _, exists := d.pending[key]; exists {
 		return nil, nil, fmt.Errorf("duplicate ACP permission request")
@@ -132,12 +139,13 @@ func (d *driver) requestPermission(p, params map[string]any) ([]agentbridge.Even
 	}
 	return []agentbridge.Event{{Kind: agentbridge.EventToolApprovalNeeded, Tool: tool}}, nil, nil
 }
+
 func (d *driver) BuildProviderInput(cmd agentbridge.Command) ([]byte, error) {
 	p, ok := d.pending[cmd.ProviderRequestID]
 	if !ok {
 		return nil, fmt.Errorf("ACP permission request not pending")
 	}
-	selected := ""
+	var selected string
 	switch cmd.Kind {
 	case agentbridge.CommandApproveTool:
 		selected = p.allow
