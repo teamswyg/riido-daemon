@@ -45,8 +45,8 @@ func macOSClaudeRuntimeDirs(home string, apps []string) []string {
 		base := filepath.Join(root, version)
 		candidates := []string{filepath.Join(base, "claude.app", "Contents", "MacOS"), base}
 		revisions, _ := os.ReadDir(base)
-		for i := len(revisions) - 1; i >= 0; i-- {
-			if revision := revisions[i]; revision.IsDir() && revision.Name() != "claude.app" {
+		for _, revision := range slices.Backward(revisions) {
+			if revision.IsDir() && revision.Name() != "claude.app" {
 				candidates = append(candidates, filepath.Join(base, revision.Name(), "claude.app", "Contents", "MacOS"))
 			}
 		}
