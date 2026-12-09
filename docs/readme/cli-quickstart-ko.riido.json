@@ -153,6 +153,15 @@
       "text": "미팅에 저장된 링크는 링크 ID·제목·URL로 조회할 수 있습니다. JSON 출력에는 설명과 다음 페이지 번호도 포함됩니다."
     },
     {
+      "kind": "paragraph",
+      "text": "미팅 템플릿을 제목으로 찾으려면 아래 명령을 사용하세요. 검색어를 생략하면 팀 템플릿을 페이지별로 볼 수 있습니다. 반복 일정이 있으면 설정한 시간대와 다음 발생일을 함께 표시합니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido meeting templates --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --query \"주간\" --limit 20 --json"
+    },
+    {
       "kind": "code",
       "language": "sh",
       "code": "riido meeting links \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --limit 20 --json"

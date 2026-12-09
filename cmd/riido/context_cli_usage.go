@@ -106,6 +106,7 @@ func printAuthUsage(w io.Writer) {
 }
 
 func printMeetingUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+meetingTemplatesUsage)
 	fmt.Fprintln(w, "  "+meetingLinksUsage)
 	for _, entry := range meetingChangeCommands {
 		fmt.Fprintln(w, "  "+entry.usage)
