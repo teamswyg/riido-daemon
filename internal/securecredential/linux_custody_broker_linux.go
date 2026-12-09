@@ -227,6 +227,8 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 		switch proof.Scope {
 		case "comment:write":
 			action += ".comment-write"
+		case "meeting:organize":
+			action += ".meeting-organize"
 		case "meeting:trash":
 			action += ".meeting-trash"
 		case "reaction:write":

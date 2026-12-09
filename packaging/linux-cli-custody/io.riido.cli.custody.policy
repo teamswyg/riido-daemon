@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.meeting-organize">
+    <description>Authorize editing Riido meeting links and board items</description>
+    <message>Authenticate to edit and remove meeting links, delete cards or convert them to tasks in the selected workspace (meeting:organize).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 미팅 링크 변경과 보드 항목 삭제·작업 전환을 허용하도록 본인 인증을 해 주세요 (meeting:organize).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.meeting-trash">
     <description>Authorize moving a Riido meeting to trash</description>
     <message>Authenticate to move regular meetings to the trash in the selected workspace (meeting:trash).</message>

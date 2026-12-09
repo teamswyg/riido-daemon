@@ -150,6 +150,28 @@
     },
     {
       "kind": "paragraph",
+      "text": "미팅에 저장된 링크는 링크 ID·제목·URL로 조회할 수 있습니다. JSON 출력에는 설명과 다음 페이지 번호도 포함됩니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido meeting links \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --limit 20 --json"
+    },
+    {
+      "kind": "paragraph",
+      "text": "개인 CLI에서 미팅 링크나 보드 항목을 바꿀 때는 먼저 아래 명령으로 변경 내용을 미리 확인하세요. 미리보기는 로그인이나 저장을 요청하지 않습니다. 보드 항목을 작업으로 전환하면 같은 팀에 후속 작업이 생기고 원래 미팅과 연결됩니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido meeting link-add \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --url https://example.org/notes --name \"회의 자료\"\nriido meeting link-edit \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --link-id \"$LINK_ID\" --name \"최종 자료\"\nriido meeting link-delete \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --link-id \"$LINK_ID\"\nriido meeting card-delete \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --card-id \"$CARD_ID\"\nriido meeting card-convert \"$MEETING_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --card-id \"$CARD_ID\" --title \"후속 작업\""
+    },
+    {
+      "kind": "paragraph",
+      "text": "실제로 실행할 명령 하나에 `--confirm --idempotency-key <고유 키>`를 붙이세요. 같은 요청을 재시도할 때만 같은 키를 씁니다. 처음 실행할 때 해당 워크스페이스의 미팅 링크·보드 관리 권한에 동의합니다. 미팅 자체를 휴지통으로 옮기는 권한은 별도입니다."
+    },
+    {
+      "kind": "paragraph",
       "text": "일반 미팅을 휴지통으로 옮기려면 먼저 제목과 수정 시각을 확인하세요. 미리보기의 updatedAt 값을 사용해 실행하면 그사이 변경된 미팅은 보호됩니다. 재시도에는 같은 수정 시각과 키를 사용하세요."
     },
     {
