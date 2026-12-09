@@ -18,10 +18,10 @@ func TestDaemonMetricsEndpoint(t *testing.T) {
 
 	out := daemonEndpointOutput(t, daemon.socket, daemonCommandMetrics)
 	metrics := decodeDaemonEndpointJSON[daemonMetricsPayload](t, out)
-	if metrics.Metrics.RuntimeCount != 4 || metrics.Metrics.RuntimeResponding != 4 {
+	if metrics.Metrics.RuntimeCount != 7 || metrics.Metrics.RuntimeResponding != 7 {
 		t.Fatalf("metrics payload mismatch: %+v\n%s", metrics.Metrics, out)
 	}
-	if metrics.Metrics.ProviderAvailable+metrics.Metrics.ProviderUnavailable != 4 {
+	if metrics.Metrics.ProviderAvailable+metrics.Metrics.ProviderUnavailable != 7 {
 		t.Fatalf("provider metric count mismatch: %+v\n%s", metrics.Metrics, out)
 	}
 }

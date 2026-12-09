@@ -8,6 +8,7 @@ import (
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/runtimeactor"
 	"github.com/teamswyg/riido-daemon/internal/process/execwindow"
+	"github.com/teamswyg/riido-daemon/internal/provider/acp"
 )
 
 // The embedded catalog keeps startup responsive. Live discovery replaces it
@@ -15,6 +16,13 @@ import (
 func refreshDaemonRuntimeModels(ctx context.Context, capability runtimeactor.Capability) []runtimeactor.RuntimeModel {
 	var args []string
 	switch capability.Provider {
+	case "gemini", "copilot", "antigravity":
+		models := acp.Models(capability.Executable)
+		out := daemonRuntimeModels(capability.Provider)
+		for _, model := range models {
+			out = append(out, runtimeactor.RuntimeModel{ModelID: model.ID, Label: model.Label})
+		}
+		return out
 	case "cursor":
 		args = []string{"models"}
 	case "claude":

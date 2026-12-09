@@ -12,9 +12,9 @@ import (
 )
 
 func providerDetectEnvironment(env agentbridge.DetectEnv) agentbridge.DetectEnv {
-	values := make(map[string]string, len(env.EnvOverride)+4)
+	values := make(map[string]string, len(env.EnvOverride)+7)
 	maps.Copy(values, env.EnvOverride)
-	for _, key := range []string{claude.EnvOverride, codex.EnvOverride, openclaw.EnvOverride, cursor.EnvOverride} {
+	for _, key := range []string{claude.EnvOverride, codex.EnvOverride, openclaw.EnvOverride, cursor.EnvOverride, "RIIDO_GEMINI_PATH", "RIIDO_COPILOT_PATH", "RIIDO_ANTIGRAVITY_PATH"} {
 		if _, exists := values[key]; exists {
 			continue
 		}

@@ -1,6 +1,9 @@
 package main
 
-import "github.com/teamswyg/riido-daemon/internal/agentbridge"
+import (
+	"github.com/teamswyg/riido-daemon/internal/agentbridge"
+	"github.com/teamswyg/riido-daemon/internal/provider/acp"
+)
 
 // builtinAgentAdapters returns the canonical provider adapter set used by both
 // the bridge CLI and the daemon runtime. Order is deterministic.
@@ -10,6 +13,9 @@ func builtinAgentAdapters() []agentbridge.Adapter {
 		bridgeCodexAdapter{},
 		bridgeOpenClawAdapter{},
 		bridgeCursorAdapter{},
+		bridgeACPAdapter{acp.Adapter{Provider: "gemini"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "copilot"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "antigravity"}},
 	}
 }
 
@@ -19,5 +25,8 @@ func builtinDaemonAgentAdapters(socketPath string) []agentbridge.Adapter {
 		bridgeCodexAdapter{},
 		bridgeOpenClawAdapter{},
 		bridgeCursorAdapter{},
+		bridgeACPAdapter{acp.Adapter{Provider: "gemini"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "copilot"}},
+		bridgeACPAdapter{acp.Adapter{Provider: "antigravity"}},
 	}
 }

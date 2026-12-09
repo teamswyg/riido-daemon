@@ -10,7 +10,7 @@ import (
 func isolateDaemonLifecycleProviders(t *testing.T) {
 	t.Helper()
 	missing := filepath.Join(t.TempDir(), "missing-provider")
-	for _, key := range []string{"RIIDO_CLAUDE_PATH", "RIIDO_CODEX_PATH", "RIIDO_OPENCLAW_PATH", "RIIDO_CURSOR_PATH"} {
+	for _, key := range []string{"RIIDO_CLAUDE_PATH", "RIIDO_CODEX_PATH", "RIIDO_OPENCLAW_PATH", "RIIDO_CURSOR_PATH", "RIIDO_GEMINI_PATH", "RIIDO_COPILOT_PATH", "RIIDO_ANTIGRAVITY_PATH"} {
 		t.Setenv(key, missing)
 	}
 }

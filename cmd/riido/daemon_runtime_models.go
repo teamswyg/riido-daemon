@@ -21,6 +21,12 @@ func daemonRuntimeModels(provider string) []runtimeactor.RuntimeModel {
 		return liveOpenClawRuntimeModels()
 	case claude.Name:
 		return claudeRuntimeModels()
+	case "gemini":
+		return []runtimeactor.RuntimeModel{{ModelID: "gemini-default", Label: "Gemini CLI default", IsDefault: true}}
+	case "antigravity":
+		return []runtimeactor.RuntimeModel{{ModelID: "runtime-default", Label: "Antigravity default", IsDefault: true}}
+	case "copilot":
+		return []runtimeactor.RuntimeModel{{ModelID: "runtime-default", Label: "GitHub Copilot default", IsDefault: true}}
 	default:
 		return nil
 	}

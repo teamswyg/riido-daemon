@@ -25,7 +25,7 @@ func TestBridgeProvidersListsAllFour(t *testing.T) {
 	if listing.SchemaVersion == "" {
 		t.Fatalf("schema version missing: %s", out)
 	}
-	want := map[string]bool{"claude": false, "codex": false, "openclaw": false, "cursor": false}
+	want := map[string]bool{"claude": false, "codex": false, "openclaw": false, "cursor": false, "gemini": false, "copilot": false, "antigravity": false}
 	for _, p := range listing.Providers {
 		if _, ok := want[p.Name]; ok {
 			want[p.Name] = true

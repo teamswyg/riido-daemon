@@ -35,10 +35,10 @@ func assertDaemonStatusFields(t *testing.T, status daemonStatusJSON, sock string
 
 func assertDaemonMetrics(t *testing.T, status daemonStatusJSON) {
 	t.Helper()
-	if status.Metrics.RuntimeCount != 4 || status.Metrics.RuntimeResponding != 4 {
+	if status.Metrics.RuntimeCount != 7 || status.Metrics.RuntimeResponding != 7 {
 		t.Fatalf("runtime metrics mismatch: %+v", status.Metrics)
 	}
-	if status.Metrics.ProviderAvailable+status.Metrics.ProviderUnavailable != 4 {
+	if status.Metrics.ProviderAvailable+status.Metrics.ProviderUnavailable != 7 {
 		t.Fatalf("provider metrics mismatch: %+v", status.Metrics)
 	}
 	if status.Metrics.RunningTasks != status.RunningTasks {
