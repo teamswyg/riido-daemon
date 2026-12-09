@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -94,7 +96,10 @@ func (c contextIO) runResourceDownload(raw []string) error {
 	if e != nil {
 		return c.fail(a.JSON, id, e)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
+	// Let saveAttachment finish its deferred cleanup on terminal cancellation.
+	parent, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(parent, a.Timeout)
 	defer cancel()
 	meta, err := saveAttachment(ctx, path, a.Bool("--overwrite"), func(w io.Writer) (userapi.Attachment, error) {
 		svc, err := c.openUserSession(a)
