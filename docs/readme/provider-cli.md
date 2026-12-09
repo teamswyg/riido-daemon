@@ -4,7 +4,7 @@
 
 [Back to README](../../README.md)
 
-Claude Code, Codex, OpenClaw, and Cursor Agent are not included in Riido package artifacts. Riido detects, registers, and verifies user-installed external CLIs.
+Claude Code, Codex, OpenClaw, and Cursor Agent are not included in Riido package artifacts. Riido detects, registers, and verifies user-installed external CLIs, including macOS executables managed by an installed ChatGPT/Codex or Claude desktop app when no standalone CLI is found.
 
 | Provider | Default executable | Override env |
 | --- | --- | --- |
@@ -12,6 +12,10 @@ Claude Code, Codex, OpenClaw, and Cursor Agent are not included in Riido package
 | Codex | `codex` | `RIIDO_CODEX_PATH` |
 | OpenClaw | `openclaw` | `RIIDO_OPENCLAW_PATH` |
 | Cursor Agent | `cursor-agent` | `RIIDO_CURSOR_PATH` |
+
+macOS app discovery supports system and per-user Applications folders. Codex includes nested codex-cli/bin and CodexCLI.app layouts. Claude requires Claude.app and a ready native executable under Library/Application Support/Claude/claude-code, scanning version and revision directories in descending order. VM executables are not used. No provider is downloaded, installed, or authenticated automatically. An explicit executable override remains authoritative, including an invalid override.
+
+App executable discovery does not copy credentials or change HOME, CODEX_HOME, or CLAUDE_CONFIG_DIR. The selected provider owns its existing authentication and settings; auth/version probes still decide availability. A desktop app login alone is not proof that its external executable is authenticated. Cloud chats, app UI settings, permissions, and cloud connectors are not automatically shared by executable discovery.
 
 Real CLI roundtrip integration tests are opt-in. When `AGENTBRIDGE_INTEGRATION=1` is absent or provider CLI is unavailable, integration tests must skip. Deterministic parser, translator, and golden tests run in public CI.
 

@@ -20,7 +20,31 @@ func pathExecutableCandidates(name string) []string {
 		}
 		addExecutableCandidatesFromDir(&collector, dir, name)
 	}
-	return collector.values
+	return standaloneBeforeDesktopApps(name, collector.values)
+}
+
+// A desktop helper on PATH (including a symlink to it) is still a fallback.
+// Explicit overrides bypass this ordering in ResolveExecutableCandidates.
+func standaloneBeforeDesktopApps(name string, candidates []string) []string {
+	if name != "codex" && name != "claude" {
+		return candidates
+	}
+	var standalone, bundled []string
+	for _, candidate := range candidates {
+		resolved, err := filepath.EvalSymlinks(candidate)
+		if err != nil {
+			resolved = candidate
+		}
+		resolved = filepath.ToSlash(resolved)
+		isBundle := name == "codex" && (strings.Contains(resolved, "/ChatGPT.app/Contents/") || strings.Contains(resolved, "/Codex.app/Contents/")) ||
+			name == "claude" && strings.Contains(resolved, "/Library/Application Support/Claude/claude-code/")
+		if isBundle {
+			bundled = append(bundled, candidate)
+		} else {
+			standalone = append(standalone, candidate)
+		}
+	}
+	return append(standalone, bundled...)
 }
 
 func addExecutableCandidatesFromDir(collector *candidateCollector, dir, name string) {
