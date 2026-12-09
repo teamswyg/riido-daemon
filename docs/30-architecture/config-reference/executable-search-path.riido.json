@@ -8,13 +8,14 @@
   "evidence_artifact": "executable-search-path-evidence",
   "purpose": "Proves provider executable discovery and child process PATH propagation without relying on launchd/Desktop inherited PATH assumptions.",
   "search_order": [
-    {"order": 1, "name": "process PATH", "summary": "explicit operator PATH wins before augmented directories", "source_checks": ["process-path-first", "lookpath-first"], "behavior": "path_order"},
+    {"order": 1, "name": "process PATH", "summary": "standalone executables preserve process PATH order before augmented directories; app-managed helpers remain fallbacks unless explicitly pinned", "source_checks": ["process-path-first", "lookpath-first"], "behavior": "path_order"},
     {"order": 2, "name": "login-shell PATH", "summary": "user login-shell PATH is read once per process and skipped safely when unavailable", "source_checks": ["login-shell-read", "login-shell-cache", "login-shell-timeout"]},
-    {"order": 3, "name": "well-known install dirs", "summary": "Windows native .local/bin, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS ChatGPT/Codex app resources are appended", "source_checks": ["windows-native-user", "well-known-homebrew", "well-known-user", "well-known-provider", "node-version-manager", "macos-app-resources", "chatgpt-bundled-codex-test"]}
+    {"order": 3, "name": "well-known install dirs", "summary": "Windows native .local/bin, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS app-managed Codex/Claude executable directories are appended", "source_checks": ["windows-native-user", "well-known-homebrew", "well-known-user", "well-known-provider", "node-version-manager", "macos-app-resources", "chatgpt-bundled-codex-test", "desktop-app-only-test", "claude-ready-runtime-test"]}
   ],
   "rules": [
     {"name": "override pins executable", "summary": "RIIDO_<PROVIDER>_PATH resolves only that file", "source_checks": ["override-only"], "behavior": "override_only"},
     {"name": "missing override fails closed", "summary": "invalid RIIDO_<PROVIDER>_PATH never falls back to PATH", "source_checks": ["override-fail-closed"], "behavior": "override_fail_closed"},
+    {"name": "desktop apps are fallback runtimes", "summary": "installed macOS apps supply ready native helpers after standalone candidates, including helpers reached by symlinks", "source_checks": ["desktop-app-priority-test"]},
     {"name": "spawn inherits launch PATH", "summary": "child process env receives frozen launch PATH when the spawn env has no PATH", "source_checks": ["env-map-launch-path", "env-list-launch-path"], "behavior": "spawn_launch_path"},
     {"name": "explicit spawn PATH preserved", "summary": "caller-provided PATH is preserved instead of overwritten", "source_checks": ["env-map-preserve-path", "env-list-preserve-path"], "behavior": "spawn_explicit_path"},
     {"name": "selected executable reaches provider start", "summary": "runtime-selected executable and launch PATH are passed into BuildStart/spawn", "source_checks": ["detected-executable-spawn", "bridge-spawn-path"]}
@@ -32,6 +33,9 @@
     {"name": "node-version-manager", "file": "internal/agentbridge/detectutil/node_version_manager_dirs.go", "contains": "filepath.Join(home, \".nvm\", \"versions\", \"node\", \"*\", \"bin\")"},
     {"name": "macos-app-resources", "file": "internal/agentbridge/detectutil/macos_app_resource_dirs.go", "contains": "ChatGPT.app/Contents/Resources"},
     {"name": "chatgpt-bundled-codex-test", "file": "internal/agentbridge/detectutil/macos_app_resource_dirs_test.go", "contains": "TestResolveExecutableFindsChatGPTBundledCodex"},
+    {"name": "desktop-app-only-test", "file": "internal/agentbridge/detectutil/macos_app_resource_dirs_test.go", "contains": "TestResolveDesktopAppsWithoutStandaloneCLI"},
+    {"name": "claude-ready-runtime-test", "file": "internal/agentbridge/detectutil/macos_claude_runtime_dirs_test.go", "contains": "TestMacOSClaudeRuntimeReadinessAndVersionOrder"},
+    {"name": "desktop-app-priority-test", "file": "internal/agentbridge/detectutil/macos_claude_runtime_dirs_test.go", "contains": "TestResolveDesktopAppRemainsFallbackThroughSymlink"},
     {"name": "override-only", "file": "internal/agentbridge/detectutil/resolve.go", "contains": "return overrideExecutableCandidate(override)"},
     {"name": "override-fail-closed", "file": "internal/agentbridge/detectutil/resolve_override_test.go", "contains": "TestResolveExecutableCandidatesMissingOverrideFailsClosed"},
     {"name": "env-map-launch-path", "file": "internal/agentbridge/detectutil/env_map.go", "contains": "out[pathEnvKey()] = path"},
@@ -45,7 +49,8 @@
     "explicit provider executable overrides are pins and fail closed",
     "minimal daemon PATH is widened for unset overrides",
     "Windows native Claude Code is found in .local/bin even when process PATH predates installation",
-    "macOS daemon discovery accepts ChatGPT-bundled Codex after standalone CLI candidates",
+    "macOS daemon discovery accepts app-managed Codex and ready native Claude helpers after standalone CLI candidates",
+    "app discovery preserves the native provider auth/config homes and does not install providers",
     "provider child processes receive a launch PATH when no explicit spawn PATH exists",
     "reader documentation is generated from this manifest"
   ]

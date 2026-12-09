@@ -14,9 +14,9 @@ Proves provider executable discovery and child process PATH propagation without 
 
 | Order | Source | Meaning | Evidence |
 | --- | --- | --- | --- |
-| 1 | process PATH | explicit operator PATH wins before augmented directories | `process-path-first`, `lookpath-first` |
+| 1 | process PATH | standalone executables preserve process PATH order before augmented directories; app-managed helpers remain fallbacks unless explicitly pinned | `process-path-first`, `lookpath-first` |
 | 2 | login-shell PATH | user login-shell PATH is read once per process and skipped safely when unavailable | `login-shell-read`, `login-shell-cache`, `login-shell-timeout` |
-| 3 | well-known install dirs | Windows native .local/bin, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS ChatGPT/Codex app resources are appended | `windows-native-user`, `well-known-homebrew`, `well-known-user`, `well-known-provider`, `node-version-manager`, `macos-app-resources`, `chatgpt-bundled-codex-test` |
+| 3 | well-known install dirs | Windows native .local/bin, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS app-managed Codex/Claude executable directories are appended | `windows-native-user`, `well-known-homebrew`, `well-known-user`, `well-known-provider`, `node-version-manager`, `macos-app-resources`, `chatgpt-bundled-codex-test`, `desktop-app-only-test`, `claude-ready-runtime-test` |
 
 ## Rules
 
@@ -24,6 +24,7 @@ Proves provider executable discovery and child process PATH propagation without 
 | --- | --- | --- | --- |
 | override pins executable | RIIDO_<PROVIDER>_PATH resolves only that file | `override_only` | `override-only` |
 | missing override fails closed | invalid RIIDO_<PROVIDER>_PATH never falls back to PATH | `override_fail_closed` | `override-fail-closed` |
+| desktop apps are fallback runtimes | installed macOS apps supply ready native helpers after standalone candidates, including helpers reached by symlinks | `source-check` | `desktop-app-priority-test` |
 | spawn inherits launch PATH | child process env receives frozen launch PATH when the spawn env has no PATH | `spawn_launch_path` | `env-map-launch-path`, `env-list-launch-path` |
 | explicit spawn PATH preserved | caller-provided PATH is preserved instead of overwritten | `spawn_explicit_path` | `env-map-preserve-path`, `env-list-preserve-path` |
 | selected executable reaches provider start | runtime-selected executable and launch PATH are passed into BuildStart/spawn | `source-check` | `detected-executable-spawn`, `bridge-spawn-path` |
@@ -33,6 +34,7 @@ Proves provider executable discovery and child process PATH propagation without 
 - explicit provider executable overrides are pins and fail closed
 - minimal daemon PATH is widened for unset overrides
 - Windows native Claude Code is found in .local/bin even when process PATH predates installation
-- macOS daemon discovery accepts ChatGPT-bundled Codex after standalone CLI candidates
+- macOS daemon discovery accepts app-managed Codex and ready native Claude helpers after standalone CLI candidates
+- app discovery preserves the native provider auth/config homes and does not install providers
 - provider child processes receive a launch PATH when no explicit spawn PATH exists
 - reader documentation is generated from this manifest
