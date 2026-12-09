@@ -85,9 +85,10 @@ func ModelCatalog(ctx context.Context, executable string) ([]CatalogModel, error
 func parseModelCatalog(body []byte) ([]CatalogModel, error) {
 	var data struct {
 		Models []struct {
-			Value       string `json:"value"`
-			DisplayName string `json:"displayName"`
-			Overflow    bool   `json:"overflow"`
+			Value         string `json:"value"`
+			ResolvedModel string `json:"resolvedModel"`
+			DisplayName   string `json:"displayName"`
+			Overflow      bool   `json:"overflow"`
 		} `json:"models"`
 	}
 	if json.Unmarshal(body, &data) != nil {
@@ -102,6 +103,10 @@ func parseModelCatalog(body []byte) ([]CatalogModel, error) {
 		}
 		if label == "" || len(label) > 256 || strings.ContainsAny(label, "\r\n\x00") {
 			label = id
+		}
+		label, err := versionedCatalogLabel(id, row.ResolvedModel, label)
+		if err != nil {
+			return nil, err
 		}
 		models = append(models, CatalogModel{ModelID: id, Label: label})
 		seen[id] = true
