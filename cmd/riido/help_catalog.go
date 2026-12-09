@@ -126,14 +126,14 @@ var commandHelpCatalog = map[string]commandHelp{
 	},
 	"meeting": {
 		name: "meeting", summary: "팀의 미팅을 찾고 상세·본문·보드·댓글을 조회합니다.", usage: "riido meeting <명령> [옵션]",
-		subs: []subHelp{
+		subs: append([]subHelp{
 			{"list", "팀 미팅을 검색하거나 작업에 연결된 미팅을 봅니다.", "riido meeting list --workspace <ID> --team-id <ID> [--query <검색어>] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page <N>] [--limit <N>]", []helpEntry{workFlag, {"--from YYYY-MM-DD", "조회 시작일(UTC)."}, {"--until YYYY-MM-DD", "조회 종료일(UTC, 당일 포함)."}, {"--page <N>", "1부터 시작하는 페이지 번호."}, {"--limit <N>", "페이지당 미팅 수(1~100)."}}, "riido meeting list --workspace <ID> --team-id <ID> --query 스탠드업"},
 			{"links", "미팅에 저장된 링크 목록을 조회합니다.", meetingLinksUsage, []helpEntry{teamFlag, jsonFlag}, "riido meeting links <MEETING-ID> --workspace <ID> --team-id <ID>"},
 			{"delete", "대상과 수정 시각을 확인하고 일반 미팅을 휴지통으로 옮깁니다.", meetingDeleteUsage, []helpEntry{{"--confirm", "확인한 미팅을 휴지통으로 옮깁니다."}}, "riido meeting delete <ID> --workspace <ID> --team-id <ID> --dry-run"},
 			{"get", "미팅 상세·본문·보드를 봅니다.", "riido meeting get <MEETING-ID> --team-id <ID>", []helpEntry{{"--limit <N>", "보드 카드 개수 (기본 100, 최대 200)"}, {"--cursor <C>", "다음 보드 페이지"}}, "riido meeting get <MEETING-ID> --team-id <TEAM-ID>"},
 			{"comments", "미팅 댓글을 봅니다.", "riido meeting comments <MEETING-ID> --team-id <ID>", pageFlags, "riido meeting comments <MEETING-ID> --team-id <TEAM-ID>"},
 			{"body", "긴 본문을 나눠 읽습니다.", "riido meeting body <MEETING-ID> --team-id <ID> --version <VERSION>", []helpEntry{{"--version <VERSION>", "meeting get 결과의 본문 버전"}}, ""},
-		},
+		}, meetingChangeCommands...),
 		flags:    []helpEntry{workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido meeting list --work RIID-1234"},
 	},
