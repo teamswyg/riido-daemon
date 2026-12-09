@@ -45,3 +45,16 @@ func (s *Service) ChangeMeeting(ctx context.Context, q userauth.MeetingChange) (
 	})
 	return id, err
 }
+
+func (s *Service) ScheduleMeeting(ctx context.Context, q userauth.MeetingSchedule) (string, error) {
+	if err := s.meetingActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
+		return "", err
+	}
+	var id string
+	err := s.withWriteApproval(ctx, userauth.MeetingScheduleScope, q.WorkspaceID, q.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
+		var err error
+		id, err = c.ScheduleMeeting(ctx, g, q)
+		return err
+	})
+	return id, err
+}

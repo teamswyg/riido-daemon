@@ -65,7 +65,7 @@ func (c contextIO) runMeetingTemplates(raw []string) error {
 			} else {
 				fmt.Fprint(w, "  반복 없음")
 			}
-			fmt.Fprintln(w)
+			fmt.Fprintf(w, "  수정 시각 %s\n", oneLine(item.UpdatedAt))
 		}
 		if page.NextPage != nil {
 			fmt.Fprintf(w, "다음 페이지: --page %d\n", *page.NextPage)

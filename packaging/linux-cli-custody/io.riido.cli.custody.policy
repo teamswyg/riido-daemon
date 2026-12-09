@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.meeting-schedule">
+    <description>Authorize scheduling Riido meetings from templates</description>
+    <message>Authenticate to create meetings from templates and change recurring team schedules in the selected workspace (meeting:schedule).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 템플릿으로 미팅을 만들고 팀 반복 일정을 설정하도록 본인 인증을 해 주세요 (meeting:schedule).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.meeting-organize">
     <description>Authorize editing Riido meeting links and board items</description>
     <message>Authenticate to edit and remove meeting links, delete cards or convert them to tasks in the selected workspace (meeting:organize).</message>
