@@ -9,6 +9,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/runtimeactor"
 	"github.com/teamswyg/riido-daemon/internal/process/execwindow"
 	"github.com/teamswyg/riido-daemon/internal/provider/acp"
+	claudeprovider "github.com/teamswyg/riido-daemon/internal/provider/claude"
 )
 
 // The embedded catalog keeps startup responsive. Live discovery replaces it
@@ -26,7 +27,15 @@ func refreshDaemonRuntimeModels(ctx context.Context, capability runtimeactor.Cap
 	case "cursor":
 		args = []string{"models"}
 	case "claude":
-		args = []string{"--help"}
+		models, err := claudeprovider.ModelCatalog(ctx, capability.Executable)
+		if err != nil {
+			return nil
+		}
+		out := make([]runtimeactor.RuntimeModel, 0, len(models))
+		for _, model := range models {
+			out = append(out, runtimeactor.RuntimeModel{ModelID: model.ModelID, Label: model.Label})
+		}
+		return normalizeRuntimeModels(out, "")
 	default:
 		return nil
 	}
@@ -38,11 +47,5 @@ func refreshDaemonRuntimeModels(ctx context.Context, capability runtimeactor.Cap
 	if err != nil {
 		return nil
 	}
-	switch capability.Provider {
-	case "cursor":
-		return parseCursorRuntimeModelList(body, cursorRuntimeDefaultModel(os.UserHomeDir).ModelID)
-	case "claude":
-		return parseClaudeRuntimeModelHelp(body)
-	}
-	return nil
+	return parseCursorRuntimeModelList(body, cursorRuntimeDefaultModel(os.UserHomeDir).ModelID)
 }

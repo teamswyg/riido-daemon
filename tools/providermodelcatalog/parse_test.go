@@ -13,10 +13,10 @@ func TestParseClaudeModels(t *testing.T) {
 	body := "--model <model> use 'fable', 'opus', or 'sonnet' and 'claude-fable-5'.\n  -n, --name"
 	rows := parseClaudeModels(body)
 	want := []model{
-		{ModelID: "opus", Label: "Opus 4.8"},
-		{ModelID: "sonnet", Label: "Sonnet 5"},
-		{ModelID: "haiku", Label: "Haiku 4.5"},
-		{ModelID: "fable", Label: "Fable 5"},
+		{ModelID: "opus", Label: "Opus"},
+		{ModelID: "sonnet", Label: "Sonnet"},
+		{ModelID: "haiku", Label: "Haiku"},
+		{ModelID: "fable", Label: "Fable"},
 		{ModelID: "claude-fable-5", Label: "Claude Fable 5"},
 	}
 	if len(rows) != len(want) {

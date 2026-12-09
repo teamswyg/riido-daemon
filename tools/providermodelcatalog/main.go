@@ -9,8 +9,15 @@ import (
 
 func main() {
 	out := flag.String("out", "cmd/riido/provider_model_catalog.generated.json", "output path")
+	provider := flag.String("provider", "", "refresh one provider in the existing catalog")
 	flag.Parse()
-	catalog, err := buildCatalog()
+	var catalog catalog
+	var err error
+	if *provider == "" {
+		catalog, err = buildCatalog()
+	} else {
+		catalog, err = refreshProviderCatalog(*out, *provider)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -24,6 +31,33 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func refreshProviderCatalog(path, provider string) (catalog, error) {
+	builders := map[string]func() ([]model, error){
+		"claude": claudeModels, "cursor": cursorModels, "codex": codexModels, "openclaw": openClawModels,
+	}
+	build, ok := builders[provider]
+	if !ok {
+		return catalog{}, fmt.Errorf("unknown provider %q", provider)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return catalog{}, err
+	}
+	var result catalog
+	if err := json.Unmarshal(body, &result); err != nil {
+		return catalog{}, err
+	}
+	if err := validateCatalog(result); err != nil {
+		return catalog{}, err
+	}
+	rows, err := build()
+	if err != nil {
+		return catalog{}, err
+	}
+	result.Providers[provider] = rows
+	return result, validateCatalog(result)
 }
 
 func buildCatalog() (catalog, error) {

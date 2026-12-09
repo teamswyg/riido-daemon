@@ -4,23 +4,19 @@
     "claude": [
       {
         "model_id": "opus",
-        "label": "Opus 4.8"
+        "label": "Opus 5.5"
       },
       {
         "model_id": "sonnet",
-        "label": "Sonnet 5"
-      },
-      {
-        "model_id": "haiku",
-        "label": "Haiku 4.5"
+        "label": "Sonnet 5.5"
       },
       {
         "model_id": "fable",
-        "label": "Fable 5"
+        "label": "Fable 5.2"
       },
       {
-        "model_id": "claude-fable-5",
-        "label": "Claude Fable 5"
+        "model_id": "haiku",
+        "label": "Haiku 5.5"
       }
     ],
     "codex": [
