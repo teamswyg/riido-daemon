@@ -8,7 +8,7 @@ import (
 )
 
 func (s *Service) TrashMeeting(ctx context.Context, q userauth.MeetingTrash) (string, error) {
-	if err := s.meetingActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
+	if err := s.workspaceWriteActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
 		return "", err
 	}
 	var id string
@@ -20,7 +20,7 @@ func (s *Service) TrashMeeting(ctx context.Context, q userauth.MeetingTrash) (st
 	return id, err
 }
 
-func (s *Service) meetingActor(ctx context.Context, userID, parentGrantID *string) error {
+func (s *Service) workspaceWriteActor(ctx context.Context, userID, parentGrantID *string) error {
 	return s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
 		r := userapi.Reader{Endpoint: s.origin + "/graphql", Client: client}
 		person, err := r.Whoami(ctx)
@@ -34,7 +34,7 @@ func (s *Service) meetingActor(ctx context.Context, userID, parentGrantID *strin
 }
 
 func (s *Service) ChangeMeeting(ctx context.Context, q userauth.MeetingChange) (string, error) {
-	if err := s.meetingActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
+	if err := s.workspaceWriteActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
 		return "", err
 	}
 	var id string
@@ -47,7 +47,7 @@ func (s *Service) ChangeMeeting(ctx context.Context, q userauth.MeetingChange) (
 }
 
 func (s *Service) ScheduleMeeting(ctx context.Context, q userauth.MeetingSchedule) (string, error) {
-	if err := s.meetingActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
+	if err := s.workspaceWriteActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
 		return "", err
 	}
 	var id string

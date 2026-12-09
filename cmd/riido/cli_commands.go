@@ -28,6 +28,7 @@ const (
 	mainCommandBacklog             mainCommand = "backlog"
 	mainCommandIntake              mainCommand = "intake"
 	mainCommandMeeting             mainCommand = "meeting"
+	mainCommandDocument            mainCommand = "document"
 	mainCommandAuth                mainCommand = "auth"
 	mainCommandWhoami              mainCommand = "whoami"
 	mainCommandDoctor              mainCommand = "doctor"

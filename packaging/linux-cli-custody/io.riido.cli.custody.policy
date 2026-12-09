@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.document-manage">
+    <description>Authorize editing and restoring Riido documents</description>
+    <message>Authenticate to edit backlog and intake descriptions and restore document versions in the selected workspace (document:manage).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 백로그와 대기 본문을 편집하고 문서 버전을 복원하도록 본인 인증을 해 주세요 (document:manage).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.meeting-schedule">
     <description>Authorize scheduling Riido meetings from templates</description>
     <message>Authenticate to create meetings from templates and change recurring team schedules in the selected workspace (meeting:schedule).</message>
