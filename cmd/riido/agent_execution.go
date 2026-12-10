@@ -77,17 +77,17 @@ func agentExecutionEnvelope(id string, result standalonecli.AgentExecutionResult
 
 func agentExecutionError(err error) *contextcli.CLIError {
 	if errors.Is(err, userapi.ErrThreadNotRetained) {
-		return contextcli.Fail(contextcli.CodeConflict, "지정한 실행이 현재 내 실행과 일치하지 않습니다", "riido thread list로 실행 정보를 확인하세요")
+		return contextcli.Fail(contextcli.CodeConflict, "지정한 실행이 종료됐거나 현재 내 실행과 일치하지 않습니다", "riido thread list로 실행 정보를 확인하세요")
 	}
 	var remote *userauth.Error
 	if errors.As(err, &remote) {
 		switch remote.Code {
 		case "SESSION_CONFLICT":
-			return contextcli.Fail(contextcli.CodeConflict, "실행이 변경되었거나 이미 종료됐습니다", "실행 상태와 대상을 다시 확인하세요")
+			return contextcli.Fail(contextcli.CodeConflict, "실행이 변경되었거나 이미 종료됐습니다", "실행 내역에서 가장 최근의 대화·배정·실행 ID를 함께 확인하세요")
 		case "SESSION_NOT_AUTHORIZED":
 			return contextcli.Fail(contextcli.CodePermissionDenied, "에이전트 실행 권한이 필요합니다", "팀 소속과 실행자, 워크스페이스의 에이전트 실행 동의를 확인하세요")
 		case "RUN_UNAVAILABLE", "HTTP_ERROR", "INVALID_RESPONSE":
-			return contextcli.Fail(contextcli.CodeUnavailable, "실행 결과를 확인할 수 없습니다", "실행 내역을 확인한 뒤 같은 요청 키로 재시도하세요")
+			return contextcli.Fail(contextcli.CodeUnavailable, "실행 결과를 확인할 수 없습니다", "실행 내역을 먼저 확인하세요. 다시 요청할 때는 같은 대상과 메시지, 요청 키를 사용하세요")
 		}
 	}
 	return userCPReadError(err)

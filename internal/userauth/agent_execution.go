@@ -52,10 +52,17 @@ func (in AgentExecution) Valid() bool {
 	if in.Action == "agent-start" {
 		return in.ThreadID == "" && in.AssignmentID == "" && in.RunID == "" && message != ""
 	}
-	if !cliExecutionID.MatchString(in.ThreadID) || !cliExecutionID.MatchString(in.AssignmentID) || !cliExecutionID.MatchString(in.RunID) {
+	if !validExecutionTarget(in.ThreadID, in.AssignmentID, in.RunID) {
 		return false
 	}
 	return (in.Action == "agent-send" && message != "") || (in.Action == "agent-stop" && in.Message == "")
+}
+
+// A receipt must be usable as the exact target of a subsequent thread read,
+// message or stop. Only the thread ID is also used in the read URL.
+func validExecutionTarget(thread, assignment, run string) bool {
+	return threadReadID(thread) && cliExecutionID.MatchString(thread) &&
+		cliExecutionID.MatchString(assignment) && cliExecutionID.MatchString(run)
 }
 
 func (c *Client) ExecuteAgent(ctx context.Context, grant Credential, in AgentExecution, actor, parent string) (AgentResult, error) {
@@ -92,7 +99,11 @@ func (c *Client) ExecuteAgent(ctx context.Context, grant Credential, in AgentExe
 		return empty, failure("SESSION_NOT_AUTHORIZED")
 	case http.StatusAccepted:
 		var result AgentResult
-		if json.Unmarshal(raw, &result) != nil || result.TaskID != in.TaskID || result.AgentID != in.AgentID || !cliExecutionID.MatchString(result.ThreadID) || !cliExecutionKey.MatchString(result.State) || !cliExecutionKey.MatchString(result.Status) {
+		fields, parseErr := deviceLinkObject(raw, "task_id", "agent_id", "thread_id", "assignment_id", "run_id", "assignment_state", "work_status")
+		if parseErr != nil || decodeDeviceLink(fields, &result) != nil ||
+			result.TaskID != in.TaskID || result.AgentID != in.AgentID ||
+			!validExecutionTarget(result.ThreadID, result.AssignmentID, result.RunID) ||
+			!cliExecutionKey.MatchString(result.State) || !cliExecutionKey.MatchString(result.Status) {
 			return empty, failure("INVALID_RESPONSE")
 		}
 		if in.Action == "agent-stop" && (result.AssignmentID != in.AssignmentID || result.RunID != in.RunID || result.ThreadID != in.ThreadID) {

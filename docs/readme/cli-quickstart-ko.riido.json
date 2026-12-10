@@ -837,12 +837,21 @@
     },
     {
       "kind": "paragraph",
-      "text": "시작 결과의 thread_id, assignment_id, run_id로 본인의 실행을 지정합니다. 후속 메시지를 보낸 뒤에는 최신 결과의 ID를 사용하세요. 도구 승인과 다른 에이전트 호출은 웹에서 진행하세요."
+      "text": "시작 결과의 thread_id, assignment_id, run_id로 본인의 실행을 지정하세요. 에이전트가 질문한 뒤 답변을 보내면 새 실행이 시작될 수 있습니다. 다음 메시지와 중지에는 최신 결과의 ID 세 개를 함께 사용하세요. 답변을 이미 보낸 이전 실행은 미리보기와 중지 단계에서 차단됩니다. 완료되거나 중지된 실행에는 추가 권한을 요청하지 않습니다. 도구 승인과 다른 에이전트 호출은 웹에서 진행하세요."
     },
     {
       "kind": "code",
       "language": "sh",
       "code": "riido agents send \"$AGENT_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --work RD-22 --thread-id \"$THREAD_ID\" --assignment-id \"$ASSIGNMENT_ID\" --run-id \"$RUN_ID\" --message \"이번 주 작업으로 좁혀 줘\" --idempotency-key follow-1 --confirm --profile staging"
+    },
+    {
+      "kind": "paragraph",
+      "text": "응답이 끊기거나 실행 ID를 확인할 수 없으면 먼저 아래 명령으로 내 실행 내역을 확인하세요. 시작이나 답변 결과를 다시 확인할 때는 대상과 메시지, 요청 키를 모두 그대로 유지하세요. 새 요청 키를 쓰면 별도 요청으로 처리됩니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido thread list --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --work RD-22 --json --profile staging"
     },
     {
       "kind": "paragraph",
