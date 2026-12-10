@@ -51,13 +51,13 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 			// A confirmed retry may return an existing receipt even after disconnect.
 			result.PreviewOffline = dry && !detail.Agent.Callable
 		} else {
-			view, err := (userapi.ThreadReader{Client: c}).Show(ctx, w, task, in.ThreadID)
+			history, err := (userapi.ThreadReader{Client: c}).List(ctx, w, task)
 			if err != nil {
 				return err
 			}
-			t := view.Thread
-			if t.RequestedBy != actor || t.AgentID != in.AgentID || t.RunID != in.RunID || t.AssignmentID != in.AssignmentID {
-				return userapi.ErrThreadNotRetained
+			t, err := agentExecutionTarget(history.Threads, actor, in, dry)
+			if err != nil {
+				return err
 			}
 			preview.State, preview.Status = t.AssignmentState, t.WorkStatus
 		}
@@ -80,4 +80,28 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 		return e
 	})
 	return result, err
+}
+
+// Validate against the same task history used for the preview, before acquiring
+// write access. A confirmed send can recover a receipt from its original parent.
+// The server alone knows whether the request key already has a receipt.
+func agentExecutionTarget(threads []userapi.ThreadSummary, actor string, in userauth.AgentExecution, dry bool) (userapi.ThreadIdentity, error) {
+	var target userapi.ThreadIdentity
+	for _, t := range threads {
+		if t.TaskID != in.TaskID || t.AgentID != in.AgentID {
+			continue
+		}
+		if t.ParentThreadID == in.ThreadID && t.ThreadID != in.ThreadID && (dry || in.Action == "agent-stop") {
+			return userapi.ThreadIdentity{}, userapi.ErrThreadNotRetained
+		}
+		if t.ThreadID == in.ThreadID && t.RequestedBy == actor && t.AssignmentID == in.AssignmentID && t.RunID == in.RunID {
+			target = t.ThreadIdentity
+		}
+	}
+	switch target.AssignmentState {
+	case "running", "queued", "waiting_for_user":
+		return target, nil
+	default:
+		return userapi.ThreadIdentity{}, userapi.ErrThreadNotRetained
+	}
 }
