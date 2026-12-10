@@ -11,7 +11,26 @@ import (
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
+
+func TestDocumentChangeErrorRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		reason string
+		code   contextcli.ErrorCode
+		hint   string
+	}{
+		{"WORK_CHANGE_CONFLICT", contextcli.CodeConflict, "document get"},
+		{"WORK_CHANGE_DENIED", contextcli.CodePermissionDenied, "권한"},
+		{"WORK_CHANGE_INVALID", contextcli.CodeUsage, "버전"},
+		{"WORK_CHANGE_UNCONFIRMED", contextcli.CodeUnavailable, "--idempotency-key"},
+	} {
+		got := documentChangeError(fmt.Errorf("change: %w", &userauth.Error{Code: tc.reason}))
+		if got.Code != tc.code || !strings.Contains(got.NextAction, tc.hint) {
+			t.Errorf("%s: unexpected recovery %+v", tc.reason, got)
+		}
+	}
+}
 
 func TestDocumentReadAndHistory(t *testing.T) {
 	calls := 0

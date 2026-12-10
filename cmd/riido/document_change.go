@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -106,8 +107,25 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	if _, err = svc.ChangeDocument(ctx, q); err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, documentChangeError(err))
 	}
 	result["completed"] = true
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "문서 %s의 본문을 저장했습니다.\n", q.DocumentID) })
+}
+
+func documentChangeError(err error) *contextcli.CLIError {
+	var apiErr *userauth.Error
+	if errors.As(err, &apiErr) {
+		switch apiErr.Code {
+		case "WORK_CHANGE_CONFLICT":
+			return contextcli.Fail(contextcli.CodeConflict, "문서가 변경됐거나 요청 키가 다른 내용에 사용됐습니다.", "riido document get으로 최신 본문과 revision을 확인한 뒤 변경 내용을 다시 검토하세요.")
+		case "WORK_CHANGE_DENIED":
+			return contextcli.Fail(contextcli.CodePermissionDenied, "문서를 변경할 권한이 없습니다.", "로그인 계정과 워크스페이스, 팀의 문서 접근 권한을 확인하세요.")
+		case "WORK_CHANGE_INVALID":
+			return contextcli.Fail(contextcli.CodeUsage, "문서 변경 요청이 올바르지 않습니다.", "문서 종류와 ID, 본문 또는 복원할 버전을 확인하세요.")
+		case "WORK_CHANGE_UNCONFIRMED":
+			return contextcli.Fail(contextcli.CodeUnavailable, "문서 저장 결과를 확인할 수 없습니다.", "동일한 입력과 --idempotency-key로 재시도하세요.")
+		}
+	}
+	return userAuthError(err)
 }
