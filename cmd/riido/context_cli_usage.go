@@ -83,6 +83,7 @@ func printContextGroupUsage(w io.Writer) {
 }
 
 func printAgentsUsage(w io.Writer) {
+	fmt.Fprintln(w, agentExecutionUsage)
 	fmt.Fprintln(w, "  riido agents list --work <ID> --workspace <WORKSPACE-ID> [--cursor C] [--json]   (user mode)")
 	fmt.Fprintln(w, "  riido agents show <AGENT-ID> --work <ID> --workspace <WORKSPACE-ID> [--json]   (user mode)")
 	fmt.Fprintln(w, "    User work keys: --work <RIID-1234> with --workspace <WORKSPACE-ID> and/or --team-id <TEAM-ID>; configured scope defaults supported. Both scopes intersect. ID calls require workspace and ignore configured team.")

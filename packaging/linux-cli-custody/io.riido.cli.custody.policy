@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.agent-execute">
+    <description>Authorize controlling your Riido agent runs</description>
+    <message>Authenticate to start agent runs and send messages to or stop your own runs in the selected workspace (agent:execute).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 에이전트를 시작하고 내 실행에 메시지를 보내거나 중지하려면 본인 인증을 해 주세요 (agent:execute).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.notification-manage">
     <description>Authorize managing your Riido notifications</description>
     <message>Authenticate to mark your notifications as read and manage your subscriptions in the selected workspace (notification:manage).</message>

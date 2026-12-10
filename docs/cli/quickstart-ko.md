@@ -193,6 +193,22 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 작업 생성·수정·시작·완료·보관·복구의 응답을 놓쳤다면 같은 계정과 요청 키로 저장 결과를 확인하세요. found가 true이면 workId로 작업을 조회하세요. false이면 아직 저장 처리 중일 수 있습니다. 재시도할 때는 처음과 같은 입력과 키를 사용하세요. 다른 작업에는 새 키를 지정하세요.
 
+## 내 에이전트 실행 시작과 중지
+
+개인 CLI에서 팀 작업을 지정하고 에이전트를 시작할 수 있습니다. 워크스페이스마다 첫 실행에 브라우저에서 동의합니다. 먼저 --dry-run으로 대상을 확인하세요. AGENT_OFFLINE 경고가 나오면 에이전트를 실행하는 기기에서 연결을 복구한 뒤 다시 확인하세요. 실행할 준비가 되면 같은 입력으로 --confirm을 사용하세요. 한 요청을 다시 시도할 때는 같은 키를 사용하고 새 요청에는 다른 키를 사용하세요.
+
+```sh
+riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --dry-run
+riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --confirm --json
+```
+
+시작 결과의 thread_id, assignment_id, run_id로 본인의 실행을 지정합니다. 후속 메시지를 보낸 뒤에는 최신 결과의 ID를 사용하세요. 도구 승인과 다른 에이전트 호출은 웹에서 진행하세요.
+
+```sh
+riido agents send "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --thread-id "$THREAD_ID" --assignment-id "$ASSIGNMENT_ID" --run-id "$RUN_ID" --message "이번 주 작업으로 좁혀 줘" --idempotency-key follow-1 --confirm
+riido agents stop "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --thread-id "$THREAD_ID" --assignment-id "$ASSIGNMENT_ID" --run-id "$RUN_ID" --idempotency-key stop-1 --confirm
+```
+
 ## 팀 대시보드와 작업 보고서
 
 팀 관리자 또는 해당 팀에 참여한 워크스페이스 관리자는 생성일 기준으로 팀 작업과 백로그·대기함 건수를 조회할 수 있습니다. --from과 --through는 웹과 같은 UTC 기준이며 양쪽 날짜를 포함합니다. 하루만 조회하려면 --from만 입력하세요.
