@@ -112,6 +112,9 @@ func readUsage(dir string, now time.Time, requestID string) ([]usageEvent, error
 			if json.Unmarshal(scanner.Bytes(), &e) != nil || !commands[e.Command] || !usageVersionPattern.MatchString(e.Version) || !slices.Contains([]string{"darwin", "linux", "windows"}, e.OS) || (e.Mode != "user" && e.Mode != "agent") || e.Millis < 0 || e.Millis > 86400000 || e.Exit < 0 || e.Exit > 255 || (e.RequestID != "" && !usageIDPattern.MatchString(e.RequestID)) {
 				continue
 			}
+			if e.Invocation != "" && e.Invocation != "command" && e.Invocation != "dry_run" {
+				continue
+			}
 			if requestID == "" || e.RequestID == requestID {
 				events = append(events, e)
 			}

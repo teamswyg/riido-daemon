@@ -19,14 +19,22 @@ const diagnosticsEnv = "RIIDO_CLI_DIAGNOSTICS_DIR"
 var (
 	usageIDPattern      = regexp.MustCompile(`^cli_[a-f0-9]{16}$`)
 	usageVersionPattern = regexp.MustCompile(`^(dev|stage-[0-9a-f]{8}|v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[a-z]+[.0-9]*)?)$`)
-	observedRequest     atomic.Pointer[string]
+	observedUsage       atomic.Pointer[usageObservation]
 )
 
+// A CLI process handles one invocation. Observe only the parsed toggle,
+// never the raw options, which may contain credentials or document text.
+type usageObservation struct {
+	requestID atomic.Pointer[string]
+	dryRun    atomic.Bool
+}
+
 type usageGroup struct {
-	Command string          `json:"command"`
-	Version string          `json:"version"`
-	OS      string          `json:"os"`
-	Mode    contextcli.Mode `json:"mode"`
+	Invocation string          `json:"invocation,omitempty"`
+	Command    string          `json:"command"`
+	Version    string          `json:"version"`
+	OS         string          `json:"os"`
+	Mode       contextcli.Mode `json:"mode"`
 }
 
 type usageEvent struct {
@@ -55,8 +63,14 @@ func observedCommand(args []string) string {
 }
 
 func recordUsageRequest(id string) {
-	if observedRequest.Load() != nil && usageIDPattern.MatchString(id) {
-		observedRequest.Store(&id)
+	if obs := observedUsage.Load(); obs != nil && usageIDPattern.MatchString(id) {
+		obs.requestID.Store(&id)
+	}
+}
+
+func recordUsagePreview(args contextcli.Args) {
+	if obs := observedUsage.Load(); obs != nil && args.Bool("--dry-run") {
+		obs.dryRun.Store(true)
 	}
 }
 
@@ -76,12 +90,24 @@ func runWithUsage(args []string) error {
 	event := usageEvent{usageGroup: usageGroup{Command: name, Version: version, OS: runtime.GOOS, Mode: contextcli.DetectEnvironment(os.Getenv).Mode}}
 	var auth userauth.CommandAuthUsage
 	userauth.ObserveCommandAuth(&auth)
-	observedRequest.Store(new(string))
+	var observation usageObservation
+	observedUsage.Store(&observation)
 	start := time.Now()
 	err := run(args)
 	event.Millis = time.Since(start).Milliseconds()
 	userauth.ObserveCommandAuth(nil)
-	event.RequestID = *observedRequest.Swap(nil)
+	observedUsage.Store(nil)
+	if id := observation.requestID.Load(); id != nil {
+		event.RequestID = *id
+	} else if err == nil && slices.ContainsFunc(args, isHelpArg) {
+		// Both terminal help and plain usage output can return success without
+		// dispatching a command. Never suppress a real request or an error.
+		return nil
+	}
+	event.Invocation = "command"
+	if observation.dryRun.Load() {
+		event.Invocation = "dry_run"
+	}
 	if err != nil {
 		event.Exit = 1
 		var reported reportedExit
