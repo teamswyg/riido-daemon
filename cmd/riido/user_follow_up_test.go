@@ -117,3 +117,23 @@ func TestFollowUpUsesInstalledCommandAndOnlyKnownSelectors(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestUnconfirmedWorkReceiptKeepsSelectorsAndStopsAutomaticReplay(t *testing.T) {
+	for _, jsonOut := range []bool{false, true} {
+		h := newContextHarness(t, map[string]string{"RIIDO_CLI_PROFILE": "staging"})
+		a, e := h.io.parseArgs([]string{"--auth-origin", "desktop", "--no-input", "--workspace", "ws-1"}, contextcli.ArgSpec{UseWorkspace: true})
+		if e != nil {
+			t.Fatal(e)
+		}
+		a.JSON = jsonOut
+		action := workReceiptFollowUp(a, a.Workspace, "team-one", "request-01")
+		env := contextcli.FailureEnvelope("test-id", unconfirmedChange("unconfirmed", action))
+		if env.Data != nil || env.Error == nil || env.Error.Retryable || env.Error.Code != contextcli.CodeUnavailable {
+			t.Fatal("unconfirmed write must not invite blind replay")
+		}
+		got := replayFollowUp(t, env.Error.NextAction)
+		if got.JSON != jsonOut || got.Workspace != "ws-1" || got.Value("--team-id") != "team-one" || got.Value("--idempotency-key") != "request-01" {
+			t.Fatalf("lost receipt or output options: %s", env.Error.NextAction)
+		}
+	}
+}

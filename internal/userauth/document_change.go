@@ -38,9 +38,5 @@ func (c *Client) ChangeDocument(ctx context.Context, grant Credential, q Documen
 		return "", failure("UNSAFE_REQUEST")
 	}
 	const op = "mutation CLIChangeDocument($input:CLIDocumentChangeInput!){applyCLIDocumentChange(input:$input)}"
-	id, err := c.submitPlanningOrWorkChange(ctx, grant, DocumentManageScope, op, "applyCLIDocumentChange", q)
-	if err == nil && id != q.DocumentID {
-		return "", failure("WORK_CHANGE_UNCONFIRMED")
-	}
-	return id, err
+	return c.submitPlanningOrWorkChange(ctx, grant, DocumentManageScope, op, "applyCLIDocumentChange", q, &q.DocumentID)
 }

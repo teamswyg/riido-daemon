@@ -58,7 +58,7 @@ func (c contextIO) runWorkBatch(raw []string) error {
 		reason = contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 인증이 중단되어 일괄 변경을 멈췄습니다", "같은 대상과 요청 키로 --dry-run을 다시 실행하고 새 확인 값을 사용하세요. 이미 저장한 항목은 건너뜁니다")
 	}
 	if errors.Is(err, standalonecli.ErrBatchIncomplete) {
-		reason = contextcli.Fail(contextcli.CodeUnavailable, "일부 작업의 저장을 확인할 수 없습니다", "같은 대상과 요청 키로 --dry-run 후 새 확인 값을 사용하세요. 저장된 항목은 건너뜁니다.")
+		reason = unconfirmedChange("일부 작업의 저장을 확인할 수 없습니다", "같은 대상과 요청 키로 --dry-run 후 새 확인 값을 사용하세요. 저장된 항목은 건너뜁니다.")
 	}
 	if a.JSON {
 		env := contextcli.FailureEnvelope(id, reason)
@@ -105,8 +105,7 @@ func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.Work
 	for _, v := range result.Items {
 		fmt.Fprintf(w, "%s  %s  %s  %s\n", cliui.Safe(v.Key), cliui.Safe(v.ID), v.Status, cliui.Safe(v.Code))
 		if v.Status == "unconfirmed" {
-			command := fmt.Sprintf("work receipt --workspace %s --team-id %s --idempotency-key %s", result.WorkspaceID, result.TeamID, v.RequestKey)
-			fmt.Fprintln(w, userFollowUp(args, command))
+			fmt.Fprintln(w, workReceiptFollowUp(args, result.WorkspaceID, result.TeamID, v.RequestKey))
 		}
 	}
 	if result.DryRun {

@@ -21,5 +21,10 @@ type IntakeChange struct {
 
 func (c *Client) SubmitIntakeChange(ctx context.Context, grant Credential, input IntakeChange) (string, error) {
 	const operation = "mutation CLIIntakeChange($input:CLIIntakeChangeInput!){applyCLIIntakeChange(input:$input)}"
-	return c.submitPlanningOrWorkChange(ctx, grant, PlanningManageScope, operation, "applyCLIIntakeChange", input)
+	expected := &input.IntakeID
+	if input.Action == "CREATE" || input.Action == "APPROVE" {
+		// Approval returns the resulting task or backlog item.
+		expected = nil
+	}
+	return c.submitPlanningOrWorkChange(ctx, grant, PlanningManageScope, operation, "applyCLIIntakeChange", input, expected)
 }

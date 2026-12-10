@@ -54,9 +54,9 @@ func (c *Client) ChangeMeeting(ctx context.Context, grant Credential, q MeetingC
 		return "", failure("UNSAFE_REQUEST")
 	}
 	const operation = "mutation CLIMeetingChange($input:CLIMeetingChangeInput!){applyCLIMeetingChange(input:$input)}"
-	id, err := c.submitPlanningOrWorkChange(ctx, grant, MeetingOrganizeScope, operation, "applyCLIMeetingChange", q)
-	if err == nil && q.TargetID != "" && q.Action != "CONVERT_CARD" && id != q.TargetID {
-		return "", failure("WORK_CHANGE_UNCONFIRMED")
+	expected := &q.TargetID
+	if q.Action == "ADD_LINK" || q.Action == "CONVERT_CARD" {
+		expected = nil
 	}
-	return id, err
+	return c.submitPlanningOrWorkChange(ctx, grant, MeetingOrganizeScope, operation, "applyCLIMeetingChange", q, expected)
 }

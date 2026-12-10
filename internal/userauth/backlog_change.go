@@ -19,5 +19,12 @@ type BacklogChange struct {
 
 func (c *Client) SubmitBacklogChange(ctx context.Context, grant Credential, input BacklogChange) (string, error) {
 	const op = "mutation CLIBacklogChange($input:CLIBacklogChangeInput!){applyCLIBacklogChange(input:$input)}"
-	return c.submitPlanningOrWorkChange(ctx, grant, PlanningManageScope, op, "applyCLIBacklogChange", input)
+	expected := &input.BacklogID
+	switch input.Action {
+	case "CREATE", "SECTION_CREATE":
+		expected = nil
+	case "SECTION_MOVE", "SECTION_RENAME", "SECTION_DELETE":
+		expected = &input.SectionID
+	}
+	return c.submitPlanningOrWorkChange(ctx, grant, PlanningManageScope, op, "applyCLIBacklogChange", input, expected)
 }
