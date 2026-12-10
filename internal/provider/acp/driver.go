@@ -64,6 +64,9 @@ func (d *driver) OnRaw(ctx context.Context, raw agentbridge.RawEvent, io agentbr
 		return nil, nil, nil
 	}
 	if e := object(p["error"]); e != nil {
+		if isACPAuthError(e) {
+			return d.fail(ctx, io, d.provider+" "+ACPAuthRequiredMessage)
+		}
 		return d.fail(ctx, io, fmt.Sprintf("ACP request failed (%v): %s", e["code"], str(e, "message")))
 	}
 	if int(id) != d.expectedID {
