@@ -46,3 +46,17 @@ func browserLoginFollowUp(a contextcli.Args) string {
 	a.AuthOrigin = "browser"
 	return loginFollowUp(a)
 }
+
+// Device status checks can stay unattended. Starting a new approval is an
+// explicit human action, so its suggested command must accept interaction.
+func deviceRetry(a contextcli.Args, command string) string {
+	if a.JSON || !cliconfig.ValidProfile(a.Profile) {
+		return "riido " + command
+	}
+	return userFollowUp(a, command)
+}
+
+func deviceApproval(a contextcli.Args, command string) string {
+	a.NoInput = false
+	return deviceRetry(a, command)
+}
