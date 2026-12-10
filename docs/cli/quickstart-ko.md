@@ -232,7 +232,7 @@ riido doctor --usage --request-id "$REQUEST_ID" --json
 unset RIIDO_CLI_DIAGNOSTICS_DIR
 ```
 
-REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
+REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. staging 검증용 설치본은 stage- 뒤에 8자리 커밋 번호가 붙어 버전별로 구분됩니다. 기존에 dev로 기록된 요청은 그대로 남습니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
 
 auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 로그인 교체, refreshed는 토큰 갱신입니다. new_approval은 새 쓰기 동의, approval_reused는 기존 동의 재사용입니다. 각각 한 명령에서 여러 번 발생해도 한 번으로 셉니다. OS 확인 창의 노출 횟수와는 차이가 있습니다.
 
