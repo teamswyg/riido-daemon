@@ -19,6 +19,9 @@ func runWorkspace(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	if raw[0] == "integration" {
+		return runWorkspaceIntegration(c, raw[1:])
+	}
 	if raw[0] == "admin-change" || raw[0] == "admin-status" {
 		return runOrganizationCommand(c, raw[1:], raw[0] == "admin-status")
 	}
@@ -74,6 +77,7 @@ func runWorkspace(c contextIO, raw []string) error {
 }
 
 func printWorkspaceUsage(w io.Writer) {
+	fmt.Fprintln(w, integrationUsage)
 	fmt.Fprintln(w, adminAccessUsage)
 	fmt.Fprintln(w, orgChangeUsage)
 	fmt.Fprintln(w, orgStatusUsage)
