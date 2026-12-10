@@ -81,6 +81,9 @@ func checkQuickstartCommand(t *testing.T, catalog []clicompletion.Command, line 
 	}
 	options := clicompletion.Candidates(catalog, append(path, "--"))
 	for _, arg := range args[len(path):] {
+		if arg == "--" {
+			break
+		}
 		flag, _, _ := strings.Cut(arg, "=")
 		if strings.HasPrefix(flag, "--") && !slices.Contains(options, flag) {
 			t.Errorf("missing completion for %s in %s", flag, line)
