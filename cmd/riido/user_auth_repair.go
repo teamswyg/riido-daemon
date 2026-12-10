@@ -26,7 +26,11 @@ func (c contextIO) runAuthRepair(raw []string) error {
 		return c.fail(args.JSON, id, cliErr)
 	}
 	if args.NoInput && args.Bool("--restart") {
-		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "새 복구 요청은 사용자 확인이 필요합니다", "--no-input 없이 다시 실행하세요"))
+		action := "--no-input 없이 다시 실행하세요"
+		if !args.JSON {
+			action = "사람의 터미널에서 " + deviceApproval(args, "auth repair --restart") + " 를 실행하세요"
+		}
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "새 복구 요청은 사용자 확인이 필요합니다", action))
 	}
 	if !args.HasValue("--timeout") {
 		args.Timeout = 5 * time.Minute
