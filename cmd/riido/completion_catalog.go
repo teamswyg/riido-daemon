@@ -173,7 +173,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWhoami), "")
 	user(string(mainCommandAuth)+" "+string(authCommandTransfer), "", "--repair", "--restart")
 	user(string(mainCommandCapabilities), "")
-	user(string(mainCommandDoctor), "", "--check-api")
+	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}
 	for i := range result {

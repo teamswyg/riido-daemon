@@ -193,6 +193,24 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 작업 생성·수정·시작·완료·보관·복구의 응답을 놓쳤다면 같은 계정과 요청 키로 저장 결과를 확인하세요. found가 true이면 workId로 작업을 조회하세요. false이면 아직 저장 처리 중일 수 있습니다. 재시도할 때는 처음과 같은 입력과 키를 사용하세요. 다른 작업에는 새 키를 지정하세요.
 
+## 반복 인증과 오류를 요청 ID로 확인하기
+
+진단은 기본적으로 꺼져 있습니다. 필요한 터미널에서 RIIDO_CLI_DIAGNOSTICS_DIR을 개인 폴더의 절대 경로로 지정하고 문제를 재현하세요. 같은 폴더를 지정한 상태에서 개인 CLI로 최근 7일의 명령별 통계를 조회합니다. 에이전트 실행도 같은 환경 변수가 설정돼 있을 때만 기록됩니다.
+
+```sh
+export RIIDO_CLI_DIAGNOSTICS_DIR="$HOME/.riido-diagnostics"
+riido whoami --json
+riido doctor --usage --json
+riido doctor --usage --request-id "$REQUEST_ID" --json
+unset RIIDO_CLI_DIAGNOSTICS_DIR
+```
+
+REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
+
+auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 로그인 교체, refreshed는 토큰 갱신입니다. new_approval은 새 쓰기 동의, approval_reused는 기존 동의 재사용입니다. 각각 한 명령에서 여러 번 발생해도 한 번으로 셉니다. OS 확인 창의 노출 횟수와는 차이가 있습니다.
+
+지정 폴더 아래 riido-cli-usage-v1에 UTC 날짜별로 하루 약 4MiB까지 기록합니다. 다음 기록 때 최근 7일 이전 파일을 지웁니다. 환경 변수를 해제하면 기록이 멈추며 기존 파일은 해당 폴더에서 직접 지울 수 있습니다.
+
 ## 여러 작업을 확인한 뒤 한 번에 변경하기
 
 work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다.

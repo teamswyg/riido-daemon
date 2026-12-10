@@ -66,7 +66,7 @@ var commandHelpCatalog = map[string]commandHelp{
 	},
 	"doctor": {
 		name: "doctor", summary: "설치·연결 상태를 진단합니다.", usage: "riido doctor [옵션]",
-		flags:    []helpEntry{{"--check-api", "로그인과 API 호출까지 확인"}, jsonFlag},
+		flags:    []helpEntry{{"--check-api", "로그인과 API 호출까지 확인"}, {"--usage", "최근 7일간 이 기기에서 기록한 명령 통계"}, {"--request-id <ID>", "해당 요청의 진단 정보만 확인"}, jsonFlag},
 		examples: []string{"riido doctor", "riido doctor --check-api"},
 	},
 	"work": {

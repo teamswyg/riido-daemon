@@ -136,5 +136,6 @@ func printMeetingUsage(w io.Writer) {
 }
 
 func printDoctorUsage(w io.Writer) {
+	fmt.Fprintln(w, "  riido doctor --usage [--request-id <ID>] [--json]   (opt-in local diagnostics, RIIDO_CLI_DIAGNOSTICS_DIR)")
 	fmt.Fprintln(w, "  riido doctor [--check-api] [--no-input] [--timeout DURATION] [--json]   (--check-api verifies user Whoami; agent API check is unsupported)")
 }
