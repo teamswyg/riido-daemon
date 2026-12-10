@@ -114,7 +114,7 @@ func (c contextIO) parseSettingsWithTeamDefault(raw []string, spec contextcli.Ar
 
 func settingsError(err error) *contextcli.CLIError {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return userAuthError(err)
+		return userAuthErrorFor(contextcli.Args{}, err)
 	}
 	if errors.Is(err, cliconfig.ErrInvalid) {
 		return contextcli.Fail(contextcli.CodeUsage, "CLI 설정 형식이나 값이 유효하지 않습니다", "프로필·환경변수와 config.json을 확인하세요. 설정을 자동 초기화하지 않습니다")

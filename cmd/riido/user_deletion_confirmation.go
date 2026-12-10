@@ -44,27 +44,27 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 	id := args.Positionals[0]
 	session, e := c.openUserSession(args)
 	if e != nil {
-		return c.fail(args.JSON, rid, userAuthError(e))
+		return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	completed, e := session.PermanentDeletionCompleted(ctx, args.Workspace, id, version)
 	if e != nil {
-		return c.fail(args.JSON, rid, userAuthError(e))
+		return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
 	}
 	var address string
 	var opened bool
 	if !completed && !args.Bool("--status") {
 		preview, e := session.PermanentDeletionPreview(ctx, args.Workspace, id, userapi.ActivityPagination{Page: "1", Limit: "1"}, version)
 		if e != nil {
-			return c.fail(args.JSON, rid, userAuthError(e))
+			return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
 		}
 		if preview.OutsideTrash != 0 {
 			return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeConflict, fmt.Sprintf("휴지통 밖에 하위 항목 %d개가 있습니다", preview.OutsideTrash), "하위 항목을 먼저 정리한 뒤 delete-preview로 다시 확인하세요"))
 		}
 		address, opened, e = session.OpenDeletionConfirmation(ctx, args.Workspace, id, version, !args.NoInput && !args.JSON)
 		if e != nil {
-			return c.fail(args.JSON, rid, userAuthError(e))
+			return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
 		}
 		if opened {
 			fmt.Fprintln(c.stderr, "브라우저에서 삭제할 항목과 하위 항목을 확인하세요. 영구 삭제 결과를 기다립니다.")
@@ -76,7 +76,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 				case <-ticker.C:
 					completed, e = session.PermanentDeletionCompleted(ctx, args.Workspace, id, version)
 					if e != nil && ctx.Err() == nil {
-						return c.fail(args.JSON, rid, userAuthError(e))
+						return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
 					}
 				}
 			}

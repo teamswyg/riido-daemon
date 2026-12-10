@@ -63,7 +63,7 @@ func runOrganizationCommand(c contextIO, raw []string, status bool) error {
 	}
 	s, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
@@ -74,7 +74,7 @@ func runOrganizationCommand(c contextIO, raw []string, status bool) error {
 		result, err = s.OrganizationChange(ctx, input, !a.NoInput && !a.JSON)
 	}
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "%s · %s · %s\n", result.WorkspaceID, result.Action, result.State)

@@ -76,14 +76,14 @@ func runIntake(c contextIO, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if list {
 		p, err := session.IntakeList(ctx, team, page, args.Bool("--closed"))
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
 			for _, item := range p.Intakes {
@@ -99,7 +99,7 @@ func runIntake(c contextIO, raw []string) error {
 	}
 	item, err := session.IntakeGet(ctx, team, args.Positionals[0], args.Bool("--body"))
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, item), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "%s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.Status), cliui.Safe(item.Title))

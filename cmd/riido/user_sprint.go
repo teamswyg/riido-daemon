@@ -79,14 +79,14 @@ func runSprint(c contextIO, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if list {
 		p, err := session.SprintList(ctx, team, page)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
 			for _, item := range p.Sprints {
@@ -106,7 +106,7 @@ func runSprint(c contextIO, raw []string) error {
 	}
 	item, err := session.SprintGet(ctx, team, sprintID)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, item), func(w io.Writer, _ any) {
 		if item == nil {

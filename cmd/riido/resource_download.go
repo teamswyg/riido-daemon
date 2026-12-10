@@ -115,7 +115,7 @@ func (c contextIO) runResourceDownload(raw []string) error {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeUnavailable, "첨부 파일을 저장할 수 없습니다.", "저장할 파일 경로와 쓰기 권한을 확인하세요."))
 	}
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "file": meta, "path": path}), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "%q 저장 완료 · %d바이트 · %q\n", meta.Name, meta.Size, path)

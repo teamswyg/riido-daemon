@@ -23,7 +23,7 @@ func runInboxSubscription(c contextIO, cmd string, args contextcli.Args, id stri
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -34,7 +34,7 @@ func runInboxSubscription(c contextIO, cmd string, args contextcli.Args, id stri
 	}
 	subscribed, err := s.Subscription(ctx, target, desired)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"kind": kind, "id": target.ID, "subscribed": subscribed}), func(w io.Writer, _ any) {
 		state := "구독 안 함"

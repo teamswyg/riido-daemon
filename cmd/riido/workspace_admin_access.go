@@ -30,13 +30,13 @@ func runWorkspaceAdminAccess(c contextIO, raw []string) error {
 	}
 	svc, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	a, err := svc.OrgAccess(ctx, args.Workspace, team)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, a), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "워크스페이스 %s · %s\n", a.WorkspaceID, oneLine(a.WorkspaceRole))

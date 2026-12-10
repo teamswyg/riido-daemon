@@ -41,7 +41,7 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	if !dry && !args.HasValue("--timeout") {
 		args.Timeout = 5 * time.Minute
@@ -50,7 +50,7 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 	defer cancel()
 	result, err := s.ExecuteAgent(ctx, in, dry)
 	if err != nil {
-		return fail(agentExecutionError(err))
+		return fail(agentExecutionError(args, err))
 	}
 	return c.succeed(args.JSON, agentExecutionEnvelope(id, result), func(w io.Writer, _ any) {
 		run := result.Execution
@@ -75,7 +75,7 @@ func agentExecutionEnvelope(id string, result standalonecli.AgentExecutionResult
 	return env
 }
 
-func agentExecutionError(err error) *contextcli.CLIError {
+func agentExecutionError(args contextcli.Args, err error) *contextcli.CLIError {
 	if errors.Is(err, userapi.ErrThreadNotRetained) {
 		return contextcli.Fail(contextcli.CodeConflict, "지정한 실행이 종료됐거나 현재 내 실행과 일치하지 않습니다", "riido thread list로 실행 정보를 확인하세요")
 	}
@@ -90,5 +90,5 @@ func agentExecutionError(err error) *contextcli.CLIError {
 			return contextcli.Fail(contextcli.CodeUnavailable, "실행 결과를 확인할 수 없습니다", "실행 내역을 먼저 확인하세요. 다시 요청할 때는 같은 대상과 메시지, 요청 키를 사용하세요")
 		}
 	}
-	return userCPReadError(err)
+	return userCPReadError(args, err)
 }

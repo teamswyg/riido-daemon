@@ -40,13 +40,13 @@ func runWorkspaceDashboard(c contextIO, raw []string) error {
 	}
 	svc, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	v, err := svc.Dashboard(ctx, q)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, v), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "팀 %s · 생성일 %s ~ %s (UTC)\n", v.TeamID, v.From, v.Through)

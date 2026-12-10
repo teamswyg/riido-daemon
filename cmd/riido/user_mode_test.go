@@ -224,7 +224,7 @@ func TestStandaloneAuthHelpAccuratelyDescribesSupportedMethods(t *testing.T) {
 }
 
 func TestProtectedStorageUnavailableHasUnsupportedExit(t *testing.T) {
-	if got := userAuthError(&userauth.Error{Code: "STORAGE_ERROR"}); got.Code != contextcli.CodeUnsupported {
+	if got := userAuthErrorFor(contextcli.Args{}, &userauth.Error{Code: "STORAGE_ERROR"}); got.Code != contextcli.CodeUnsupported {
 		t.Fatal("protected storage failure must fail closed with unsupported error")
 	}
 }

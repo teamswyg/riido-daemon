@@ -37,13 +37,13 @@ func (c contextIO) runAuthTransfer(raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userLinkError(err))
+		return c.fail(args.JSON, id, userLinkError(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	res, err := s.Transfer(ctx, cliLinkDaemon{io: c}, !args.NoInput, repair, restart)
 	if err != nil {
-		return c.fail(args.JSON, id, userTransferError(err))
+		return c.fail(args.JSON, id, userTransferError(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, res), func(w io.Writer, _ any) {
 		fmt.Fprintln(w, "기기 전환 상태:", res.State)
@@ -58,7 +58,7 @@ func (c contextIO) runAuthTransfer(raw []string) error {
 	})
 }
 
-func userTransferError(err error) *contextcli.CLIError {
+func userTransferError(args contextcli.Args, err error) *contextcli.CLIError {
 	var e *userauth.DeviceLinkError
 	if errors.As(err, &e) {
 		switch e.Code {
@@ -72,5 +72,5 @@ func userTransferError(err error) *contextcli.CLIError {
 	if errors.As(err, &re) {
 		return contextcli.Fail(contextcli.CodeUnavailable, "서버가 기기 전환 복구를 확인하지 못했습니다", "기존 요청으로 riido auth transfer --repair 를 다시 실행하세요")
 	}
-	return userLinkError(err)
+	return userLinkError(args, err)
 }

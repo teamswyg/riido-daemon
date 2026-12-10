@@ -36,7 +36,7 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -45,14 +45,14 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 	if sub == workCommandComments {
 		page, err := session.Comments(ctx, work, team, pagination, args.Workspace)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		data["comments"], data["meta"] = page.Comments, page.Meta
 		render = commentsView(c.stdout, page)
 	} else {
 		replies, err := session.Replies(ctx, work, team, parent, args.Workspace)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		data["replies"] = replies
 		render = repliesView(c.stdout, replies)

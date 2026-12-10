@@ -78,20 +78,20 @@ func runInbox(c contextIO, raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if cmd == "read" {
 		n, err := s.MarkInboxRead(ctx, q.Workspace, args.Positionals[0])
 		if err != nil {
-			return c.fail(args.JSON, id, userAuthError(err))
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"notification_id": n, "is_read": true}), func(w io.Writer, _ any) { fmt.Fprintf(w, "%s 읽음\n", n) })
 	}
 	p, err := s.Inbox(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, p), func(w io.Writer, _ any) {
 		if len(p.Items) == 0 {

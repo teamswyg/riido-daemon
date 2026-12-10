@@ -25,7 +25,7 @@ func TestDocumentChangeErrorRecovery(t *testing.T) {
 		{"WORK_CHANGE_INVALID", contextcli.CodeUsage, "버전"},
 		{"WORK_CHANGE_UNCONFIRMED", contextcli.CodeUnavailable, "--idempotency-key"},
 	} {
-		got := documentChangeError(fmt.Errorf("change: %w", &userauth.Error{Code: tc.reason}))
+		got := documentChangeError(contextcli.Args{}, fmt.Errorf("change: %w", &userauth.Error{Code: tc.reason}))
 		if got.Code != tc.code || !strings.Contains(got.NextAction, tc.hint) {
 			t.Errorf("%s: unexpected recovery %+v", tc.reason, got)
 		}

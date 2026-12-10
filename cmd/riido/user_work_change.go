@@ -174,7 +174,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workChangePreview, key string) error {
 	service, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	timeout := args.Timeout
 	if !args.HasValue("--timeout") {
@@ -197,7 +197,7 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력과 팀 상태를 확인하세요", workChangeUsage[plan.Action]))
 			}
 		}
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	result := struct {
 		WorkID         string `json:"workId"`

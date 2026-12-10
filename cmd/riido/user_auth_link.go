@@ -34,13 +34,13 @@ func (c contextIO) runAuthLink(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userLinkError(err))
+		return c.fail(args.JSON, requestID, userLinkError(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	result, err := session.LinkWithRestart(ctx, cliLinkDaemon{io: c}, !args.NoInput, args.Bool("--restart"))
 	if err != nil {
-		return c.fail(args.JSON, requestID, userLinkError(err))
+		return c.fail(args.JSON, requestID, userLinkError(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, result), func(w io.Writer, _ any) {
 		fmt.Fprintln(w, "Riido CLI 기기 연결을 서버에서 확인했습니다.")

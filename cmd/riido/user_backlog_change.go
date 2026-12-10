@@ -137,7 +137,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	timeout := args.Timeout
 	if !args.HasValue("--timeout") {
@@ -160,7 +160,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 				return c.fail(args.JSON, id, unconfirmedChange("백로그 저장 결과를 확인할 수 없습니다", "먼저 변경 결과를 조회하세요. 재시도할 때는 같은 입력과 --idempotency-key "+ch.Key+"를 사용하세요"))
 			}
 		}
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]string{"id": saved, "idempotencyKey": ch.Key}), func(w io.Writer, _ any) { fmt.Fprintln(w, cliui.Safe(saved)) })
 }

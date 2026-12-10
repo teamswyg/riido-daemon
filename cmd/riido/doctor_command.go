@@ -75,7 +75,7 @@ func runDoctor(c contextIO, raw []string) error {
 	} else if env.Mode == contextcli.ModeUser {
 		origin, source, originErr := c.userAPIOrigin(args)
 		if originErr != nil {
-			apiErr = userAuthError(originErr)
+			apiErr = userAuthErrorFor(args, originErr)
 			checks = append(checks, doctorErrorCheck("api_origin", apiErr))
 		} else {
 			data.APIOrigin, data.APIOriginSource = origin, source

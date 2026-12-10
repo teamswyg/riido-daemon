@@ -72,13 +72,13 @@ func (c contextIO) runMeetingSchedule(command string, raw []string) error {
 	}
 	svc, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	saved, err := svc.ScheduleMeeting(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	result := map[string]any{"mode": "user", "completed": true, "template_id": q.TemplateID, "start_date": q.StartDate, "timezone": q.Timezone, "action": q.Action}
 	if command == "from-template" {
