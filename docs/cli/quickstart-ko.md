@@ -150,6 +150,14 @@ riido inbox mentions --workspace "$WORKSPACE_ID" --page 1 --json
 riido inbox read "$NOTIFICATION_ID" --workspace "$WORKSPACE_ID"
 ```
 
+내가 볼 수 있는 작업·미팅·댓글의 알림 구독을 확인하거나 변경합니다. 댓글 답글은 원 댓글과 같은 구독을 사용합니다. 직접 멘션 알림은 구독을 해제해도 받을 수 있습니다.
+
+```sh
+riido inbox subscription "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido inbox subscribe "$MEETING_ID" --kind meeting --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido inbox unsubscribe "$COMMENT_ID" --kind comment --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+```
+
 이력에서 원하는 버전의 ID를 골라 내용을 확인한 뒤 복원합니다. 복원 전후 본문은 이력에 남습니다.
 
 ```sh
