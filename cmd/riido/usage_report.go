@@ -30,6 +30,9 @@ type usageSummary struct {
 func summarizeUsage(events []usageEvent) []usageSummary {
 	groups := make(map[usageGroup]*usageSummary)
 	for _, e := range events {
+		if e.Invocation == "" {
+			e.Invocation = "legacy"
+		}
 		g := groups[e.usageGroup]
 		if g == nil {
 			g = &usageSummary{usageGroup: e.usageGroup, ExitCounts: make(map[int]int)}
@@ -70,7 +73,7 @@ func summarizeUsage(events []usageEvent) []usageSummary {
 		out = append(out, *g)
 	}
 	slices.SortFunc(out, func(a, b usageSummary) int {
-		return cmp.Or(cmp.Compare(a.Command, b.Command), cmp.Compare(a.Mode, b.Mode), cmp.Compare(a.Version, b.Version), cmp.Compare(a.OS, b.OS))
+		return cmp.Or(cmp.Compare(a.Command, b.Command), cmp.Compare(a.Mode, b.Mode), cmp.Compare(a.Version, b.Version), cmp.Compare(a.OS, b.OS), cmp.Compare(a.Invocation, b.Invocation))
 	})
 	return out
 }
@@ -101,7 +104,14 @@ func (c contextIO) usageReport(args contextcli.Args, id string, mode contextcli.
 			fmt.Fprintln(w, "최근 7일간 기록된 명령이 없습니다.")
 		}
 		for _, g := range data.Groups {
-			fmt.Fprintf(w, "%s  %s  %s  %s  성공 %d/%d (%.1f%%)  평균 %.1fms  인증 필요 %d  재로그인 %d  새 동의 %d  동의 재사용 %d  갱신 %d\n", g.Command, g.Mode, g.OS, g.Version, g.Success, g.Calls, g.SuccessPercent, g.AverageMillis, g.AuthRequired, g.Reauthenticated, g.NewApproval, g.ApprovalReused, g.Refreshed)
+			label := "일반 호출"
+			switch g.Invocation {
+			case "legacy":
+				label = "이전 기록"
+			case "dry_run":
+				label = "미리보기"
+			}
+			fmt.Fprintf(w, "%s  [%s]  %s  %s  %s  성공 %d/%d (%.1f%%)  평균 %.1fms  인증 필요 %d  재로그인 %d  새 동의 %d  동의 재사용 %d  갱신 %d\n", g.Command, label, g.Mode, g.OS, g.Version, g.Success, g.Calls, g.SuccessPercent, g.AverageMillis, g.AuthRequired, g.Reauthenticated, g.NewApproval, g.ApprovalReused, g.Refreshed)
 		}
 	})
 }

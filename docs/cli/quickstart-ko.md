@@ -638,7 +638,9 @@ riido whoami --json --profile staging
 riido doctor --usage --json --profile staging
 ```
 
-REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. staging 검증용 설치본은 stage- 뒤에 8자리 커밋 번호가 붙어 버전별로 구분됩니다. 기존에 dev로 기록된 요청은 그대로 남습니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
+도움말만 열면 호출로 세지 않습니다. 진단 결과의 invocation은 미리보기(--dry-run)를 dry_run, 일반 호출을 command로 구분합니다. 구분 정보가 없던 이전 기록은 legacy로 따로 표시합니다. 일반 호출에는 조회와 실패한 요청도 포함됩니다. 실제 저장 여부는 명령 결과나 저장 기록을 확인하세요.
+
+REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, 호출 유형, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. staging 검증용 설치본은 stage- 뒤에 8자리 커밋 번호가 붙어 버전별로 구분됩니다. 기존에 dev로 기록된 요청은 그대로 남습니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
 
 ```sh
 riido doctor --usage --request-id "$REQUEST_ID" --json --profile staging

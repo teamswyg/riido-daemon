@@ -32,6 +32,9 @@ func (c contextIO) parseSettingsWithTeamDefault(raw []string, spec contextcli.Ar
 	spec.AllowAuthOrigin = userMode
 	spec.AllowTeam = userMode && slices.Contains(spec.Values, "--team-id")
 	args, cliErr := contextcli.ParseArgs(raw, spec)
+	if cliErr == nil {
+		recordUsagePreview(args)
+	}
 	if cliErr != nil || args.Help || !userMode {
 		return args, nil, cliErr
 	}
