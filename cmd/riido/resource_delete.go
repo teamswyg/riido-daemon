@@ -47,14 +47,14 @@ func (c contextIO) runResourceDelete(raw []string) error {
 		return c.fail(a.JSON, id, userAuthError(err))
 	}
 	var address string
+	var opened bool
 	if !p.Completed && confirm {
-		var opened bool
 		address, opened, err = session.OpenAttachmentDeletion(ctx, p, !a.NoInput && !a.JSON)
 		if err != nil {
 			return c.fail(a.JSON, id, userAuthError(err))
 		}
 		if opened {
-			fmt.Fprintln(c.stderr, "브라우저에서 파일명과 작업을 확인하고 삭제를 승인하세요.")
+			fmt.Fprintln(c.stderr, "브라우저에서 파일명과 작업을 확인하세요. 첨부 파일 영구 삭제 결과를 기다립니다.")
 			ticker := time.NewTicker(2 * time.Second)
 			defer ticker.Stop()
 		wait:
@@ -90,9 +90,6 @@ func (c contextIO) runResourceDelete(raw []string) error {
 			fmt.Fprintln(w, userFollowUp(a, command+" --confirm"))
 			return
 		}
-		if address != "" {
-			fmt.Fprintln(w, address)
-		}
-		fmt.Fprintln(w, "삭제 미완료 ·", userFollowUp(a, command+" --status"))
+		printPendingDeletion(w, address, opened, userFollowUp(a, command+" --status"))
 	})
 }

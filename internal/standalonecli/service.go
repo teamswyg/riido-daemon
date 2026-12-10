@@ -29,20 +29,24 @@ type Config struct {
 	AuthOrigin  string
 	Store       Store
 	OpenBrowser func(context.Context, string) error
-	OpenDesktop func(context.Context, userauth.DesktopAuthorizationRequest) error
-	HTTPClient  *http.Client
+	// OnApprovalWait is called after a successful browser launch only when
+	// the CLI waits for OAuth or device authorization.
+	OnApprovalWait func()
+	OpenDesktop    func(context.Context, userauth.DesktopAuthorizationRequest) error
+	HTTPClient     *http.Client
 }
 type Service struct {
-	workURL     *contextcli.WorkURL
-	client      *userauth.Client
-	manager     *userauth.Manager
-	reader      userapi.Reader
-	store       Store
-	origin      string
-	authOrigin  string
-	httpClient  *http.Client
-	openBrowser func(context.Context, string) error
-	openDesktop func(context.Context, userauth.DesktopAuthorizationRequest) error
+	workURL        *contextcli.WorkURL
+	client         *userauth.Client
+	manager        *userauth.Manager
+	reader         userapi.Reader
+	store          Store
+	origin         string
+	authOrigin     string
+	httpClient     *http.Client
+	openBrowser    func(context.Context, string) error
+	onApprovalWait func()
+	openDesktop    func(context.Context, userauth.DesktopAuthorizationRequest) error
 }
 
 func New(config Config) (*Service, error) {
@@ -61,7 +65,19 @@ func New(config Config) (*Service, error) {
 		return nil, userauth.ErrStoreLocked
 	}
 	manager := userauth.NewManager(client, config.Store)
-	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, openDesktop: config.OpenDesktop}, nil
+	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, onApprovalWait: config.OnApprovalWait, openDesktop: config.OpenDesktop}, nil
+}
+
+// Settings and one-off decisions use openBrowser directly. Their callers
+// either return immediately or describe the specific deletion being watched.
+func (s *Service) openApproval(ctx context.Context, address string) error {
+	if err := s.openBrowser(ctx, address); err != nil {
+		return err
+	}
+	if s.onApprovalWait != nil {
+		s.onApprovalWait()
+	}
+	return nil
 }
 
 // ForWorkURL creates a read view for one CLI invocation, retaining the same
