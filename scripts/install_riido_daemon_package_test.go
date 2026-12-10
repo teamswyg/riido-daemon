@@ -211,3 +211,53 @@ func TestInstallRiidoDaemonStagingLinkResolvesRelativeInstallDir(t *testing.T) {
 		t.Fatalf("riido-staging -> %s, want %s", resolved, want)
 	}
 }
+
+func TestInstallerFailureRestoresStagingPackage(t *testing.T) {
+	fixture := newInstallFixture(t)
+	root, links := t.TempDir(), t.TempDir()
+	writePackageAssets(t, fixture, helperPackage("v0.1.43"))
+	if out, err := runInstaller(t, fixture, root, "RIIDO_DAEMON_CHANNEL=staging", "RIIDO_DAEMON_LINK_DIR="+links); err != nil {
+		t.Fatalf("initial install: %v %s", err, out)
+	}
+	previous := map[string]string{
+		"riido": "original", "VERSION": "v0.1.43\n", "INSTALL_CHANNEL": "staging\n",
+		"RiidoCLIAuthHelper.app/Contents/Info.plist": "original helper", "CLI_AUTH_HELPER.json": "original manifest",
+	}
+	for name, data := range previous {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writePackageAssets(t, fixture, helperPackage("v0.1.49"))
+	writeExecutable(t, filepath.Join(fixture.binDir, "install"), "#!/bin/sh\necho partial > \"$4\"\nexit 71\n")
+	out, err := runInstaller(t, fixture, root, "RIIDO_DAEMON_CHANNEL=latest")
+	if err == nil {
+		t.Fatalf("install succeeded despite simulated I/O failure: %s", out)
+	}
+	for name, data := range previous {
+		if got := mustRead(t, filepath.Join(root, name)); got != data {
+			t.Errorf("restoring %s: got %q, want %q", name, got, data)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".riido-install.lock")); !os.IsNotExist(err) {
+		t.Fatalf("left lock: %v", err)
+	}
+}
+
+func TestInstallerPreservesActiveRecoveryDirectory(t *testing.T) {
+	fixture := newInstallFixture(t)
+	root := t.TempDir()
+	lock := filepath.Join(root, ".riido-install.lock")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lock, "VERSION"), []byte("backup"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runInstaller(t, fixture, root, "RIIDO_DAEMON_VERSION=v-test"); err == nil || !strings.Contains(out, ".riido-install.lock") {
+		t.Fatalf("concurrent install: %v %s", err, out)
+	}
+	if got := mustRead(t, filepath.Join(lock, "VERSION")); got != "backup" {
+		t.Fatalf("backup changed to %q", got)
+	}
+}
