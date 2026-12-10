@@ -99,7 +99,7 @@ func (f *transferFlow) open(ctx context.Context, path string) error {
 	if f.s.openBrowser == nil {
 		return ErrBrowserUnavailable
 	}
-	if err := f.s.openBrowser(ctx, f.s.origin+"/oauth/cli/installation-transfers/"+path+"/authorize"); err != nil {
+	if err := f.s.openApproval(ctx, f.s.origin+"/oauth/cli/installation-transfers/"+path+"/authorize"); err != nil {
 		return ErrBrowserUnavailable
 	}
 	f.opened = true

@@ -53,6 +53,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 		return c.fail(args.JSON, rid, userAuthError(e))
 	}
 	var address string
+	var opened bool
 	if !completed && !args.Bool("--status") {
 		preview, e := session.PermanentDeletionPreview(ctx, args.Workspace, id, userapi.ActivityPagination{Page: "1", Limit: "1"}, version)
 		if e != nil {
@@ -61,12 +62,12 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 		if preview.OutsideTrash != 0 {
 			return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeConflict, fmt.Sprintf("휴지통 밖에 하위 항목 %d개가 있습니다", preview.OutsideTrash), "하위 항목을 먼저 정리한 뒤 delete-preview로 다시 확인하세요"))
 		}
-		var opened bool
 		address, opened, e = session.OpenDeletionConfirmation(ctx, args.Workspace, id, version, !args.NoInput && !args.JSON)
 		if e != nil {
 			return c.fail(args.JSON, rid, userAuthError(e))
 		}
 		if opened {
+			fmt.Fprintln(c.stderr, "브라우저에서 삭제할 항목과 하위 항목을 확인하세요. 영구 삭제 결과를 기다립니다.")
 			ticker := time.NewTicker(2 * time.Second)
 			defer ticker.Stop()
 			for !completed && ctx.Err() == nil {
@@ -93,11 +94,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 			fmt.Fprintln(w, "영구 삭제가 완료됐습니다.")
 			return
 		}
-		fmt.Fprintln(w, "영구 삭제가 승인되지 않았습니다.")
-		if address != "" {
-			fmt.Fprintln(w, address)
-			fmt.Fprintln(w, "완료 확인", deletionFollowUp(args, id, version, true))
-		}
+		printPendingDeletion(w, address, opened, deletionFollowUp(args, id, version, true))
 	})
 }
 
@@ -108,4 +105,18 @@ func deletionFollowUp(args contextcli.Args, id, version string, status bool) str
 		command += " --status"
 	}
 	return userFollowUp(args, command) + " -- " + id
+}
+
+// An absent completion record cannot distinguish a declined request from
+// a decision that has not arrived yet.
+func printPendingDeletion(w io.Writer, address string, opened bool, command string) {
+	if address != "" && !opened {
+		fmt.Fprintln(w, "아래 링크를 열어 삭제 대상을 확인하세요.")
+	} else {
+		fmt.Fprintln(w, "아직 삭제 완료를 확인하지 못했습니다.")
+	}
+	if address != "" {
+		fmt.Fprintln(w, address)
+	}
+	fmt.Fprintln(w, "완료 확인", command)
 }

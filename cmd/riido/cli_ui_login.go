@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -31,17 +30,10 @@ func (c contextIO) loginNotice(jsonOut bool, message string) {
 	fmt.Fprintf(c.stderr, "%s %s\n", term.Accent("›"), message)
 }
 
-// announcingBrowser reports a successfully opened approval page.
-func (c contextIO) announcingBrowser(jsonOut bool, open func(context.Context, string) error) func(context.Context, string) error {
-	if !c.loginNoticeTerminal(jsonOut).Interactive {
-		return open
-	}
-	return func(ctx context.Context, address string) error {
-		if err := open(ctx, address); err != nil {
-			return err
-		}
-		c.loginNotice(jsonOut, "브라우저에서 승인 화면을 열었어요. 승인하면 자동으로 이어져요 (취소: Ctrl+C)")
-		return nil
+// Only flows that keep the terminal waiting for authorization use this notice.
+func (c contextIO) approvalWaitNotice(jsonOut bool) func() {
+	return func() {
+		c.loginNotice(jsonOut, "브라우저에서 승인하면 자동으로 이어집니다. 대기를 중단하려면 Ctrl+C를 누르세요.")
 	}
 }
 

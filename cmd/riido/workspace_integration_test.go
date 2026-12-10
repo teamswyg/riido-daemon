@@ -31,7 +31,9 @@ func TestWorkspaceIntegrationStatusAndTrustedSettingsURL(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(data))}, nil
 	})}
 	store := &cliMemoryStore{present: true, credential: userauth.Credential{SessionID: "fixture-session", AccessToken: "fixture-access", RefreshToken: "fixture-refresh", TokenType: "Bearer", ExpiresAt: time.Now().Add(time.Hour)}}
-	service, err := standalonecli.New(standalonecli.Config{APIOrigin: "https://monolith.api.riido.io", Store: store, HTTPClient: client, OpenBrowser: func(_ context.Context, url string) error { opened = url; return nil }})
+	service, err := standalonecli.New(standalonecli.Config{APIOrigin: "https://monolith.api.riido.io", Store: store, HTTPClient: client, OnApprovalWait: func() {
+		t.Fatal("unexpected authorization wait on a workspace page")
+	}, OpenBrowser: func(_ context.Context, url string) error { opened = url; return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

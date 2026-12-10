@@ -47,7 +47,7 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 			return userauth.Credential{}, err
 		}
 		defer flow.Close()
-		if err := s.openBrowser(ctx, flow.URL); err != nil {
+		if err := s.openApproval(ctx, flow.URL); err != nil {
 			return userauth.Credential{}, ErrBrowserUnavailable
 		}
 		return flow.Wait(ctx)

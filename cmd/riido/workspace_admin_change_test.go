@@ -43,7 +43,9 @@ func TestOrganizationApprovalUsesFixedBrowserAndSeparateDecision(t *testing.T) {
 	})}
 	session := &cliMemoryStore{present: true, credential: userauth.Credential{SessionID: "fixture-session", AccessToken: "fixture-access", RefreshToken: "fixture-refresh", TokenType: "Bearer", ExpiresAt: time.Now().Add(time.Hour)}}
 	url := "https://staging.v2.app.riido.io/oauth/cli/organization?request=" + id
-	service, err := standalonecli.New(standalonecli.Config{APIOrigin: "https://monolith.api.riido.io", Store: session, HTTPClient: client, OpenBrowser: func(_ context.Context, address string) error {
+	service, err := standalonecli.New(standalonecli.Config{APIOrigin: "https://monolith.api.riido.io", Store: session, HTTPClient: client, OnApprovalWait: func() {
+		t.Fatal("unexpected authorization wait on a workspace page")
+	}, OpenBrowser: func(_ context.Context, address string) error {
 		opens++
 		if address != url {
 			t.Fatal(address)
