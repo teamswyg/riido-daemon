@@ -11,6 +11,22 @@ import (
 
 const workReceiptUsage = "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key <KEY> [--json]"
 
+// Re-running a write without an explicit key could create a second item.
+// Inspect the receipt or make a new preview before any explicit retry.
+func unconfirmedChange(message, next string) *contextcli.CLIError {
+	result := contextcli.Fail(contextcli.CodeUnavailable, message, next)
+	result.NoRetry = true
+	return result
+}
+
+func workReceiptFollowUp(args contextcli.Args, workspace, team, key string) string {
+	command := fmt.Sprintf("work receipt --workspace %s --team-id %s --idempotency-key %s", workspace, team, key)
+	if args.JSON {
+		command += " --json"
+	}
+	return userFollowUp(args, command)
+}
+
 func (c contextIO) runWorkReceipt(raw []string) error {
 	id := contextcli.NewRequestID()
 	a, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, Values: []string{"--team-id", "--idempotency-key"}})

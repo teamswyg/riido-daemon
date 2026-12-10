@@ -24,6 +24,7 @@ func TestWorkBatchChecksPlanAndResumesAfterPartialFailure(t *testing.T) {
 	receipts := map[string]string{}
 	attempts := map[string]int{}
 	version := "2026-12-01T00:00:00Z"
+	var wrongReplyKey string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var v struct {
 			Query     string
@@ -63,6 +64,10 @@ func TestWorkBatchChecksPlanAndResumesAfterPartialFailure(t *testing.T) {
 				return
 			}
 			receipts[change.Key] = change.ComponentID
+			if change.Key == wrongReplyKey {
+				fmt.Fprint(w, `{"data":{"applyCLIWorkChange":"unrelated-task"}}`)
+				return
+			}
 			fmt.Fprintf(w, `{"data":{"applyCLIWorkChange":%q}}`, change.ComponentID)
 		default:
 			t.Error("unexpected operation")
@@ -97,5 +102,27 @@ func TestWorkBatchChecksPlanAndResumesAfterPartialFailure(t *testing.T) {
 	done, err := svc.WorkBatch(t.Context(), q, retry.Confirmation)
 	if err != nil || done.Items[1].Status != "saved" || attempts["task-one"] != 1 || attempts["task-two"] != 2 {
 		t.Fatal(done, attempts, err)
+	}
+
+	// The first item was committed, but its response named a different task.
+	// Stop before the next item, then resume using the actual receipt.
+	q.Key = "archive-second-batch"
+	plan, err := svc.WorkBatch(t.Context(), q, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongReplyKey = plan.Items[0].RequestKey
+	interrupted, err := svc.WorkBatch(t.Context(), q, plan.Confirmation)
+	if !errors.Is(err, ErrBatchIncomplete) || interrupted.Items[0].Status != "unconfirmed" || interrupted.Items[0].ID != "task-one" ||
+		interrupted.Items[1].Status != "pending" || attempts["task-one"] != 2 || attempts["task-two"] != 2 {
+		t.Fatal(interrupted, attempts, err)
+	}
+	resume, err := svc.WorkBatch(t.Context(), q, "")
+	if err != nil || resume.Items[0].Status != "already_saved" || resume.Items[1].Status != "pending" {
+		t.Fatal(resume, err)
+	}
+	finished, err := svc.WorkBatch(t.Context(), q, resume.Confirmation)
+	if err != nil || finished.Items[1].Status != "saved" || attempts["task-one"] != 2 || attempts["task-two"] != 3 {
+		t.Fatal(finished, attempts, err)
 	}
 }

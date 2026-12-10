@@ -17,9 +17,6 @@ func (c *Client) SetSubscription(ctx context.Context, g Credential, q Subscripti
 		return failure("UNSAFE_REQUEST")
 	}
 	const op = "mutation CLISetSubscription($input:CLISubscriptionChangeInput!){setCLINotificationSubscription(input:$input)}"
-	id, err := c.submitPlanningOrWorkChange(ctx, g, NotificationManageScope, op, "setCLINotificationSubscription", q)
-	if err == nil && id != q.TargetID {
-		return failure("WORK_CHANGE_UNCONFIRMED")
-	}
+	_, err := c.submitPlanningOrWorkChange(ctx, g, NotificationManageScope, op, "setCLINotificationSubscription", q, &q.TargetID)
 	return err
 }

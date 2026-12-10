@@ -49,10 +49,17 @@ func (change WorkChange) Scope() string {
 }
 
 func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
-	return c.submitPlanningOrWorkChange(ctx, grant, input.Scope(), "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}", "applyCLIWorkChange", input)
+	const op = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"
+	expected := &input.ComponentID
+	if input.Action == "CREATE" {
+		expected = nil
+	}
+	return c.submitPlanningOrWorkChange(ctx, grant, input.Scope(), op, "applyCLIWorkChange", input, expected)
 }
 
-func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any) (string, error) {
+// A nil expectedID is reserved for operations that return a newly assigned ID.
+// A mismatched response cannot confirm a write, even if it contains a valid ID.
+func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any, expectedID *string) (string, error) {
 	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != scope || grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
 		return "", failure("UNSAFE_REQUEST")
 	}
@@ -93,8 +100,9 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 			return "", failure("WORK_CHANGE_UNCONFIRMED")
 		}
 	}
-	if !threadReadID(out.Data[field]) {
+	id := out.Data[field]
+	if !threadReadID(id) || expectedID != nil && id != *expectedID {
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
-	return out.Data[field], nil
+	return id, nil
 }

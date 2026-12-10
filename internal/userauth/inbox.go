@@ -14,9 +14,5 @@ func (c *Client) MarkInboxRead(ctx context.Context, g Credential, q InboxChange)
 		return "", failure("UNSAFE_REQUEST")
 	}
 	const op = "mutation CLIMarkInboxRead($input:CLINotificationChangeInput!){markCLIInboxRead(input:$input)}"
-	id, err := c.submitPlanningOrWorkChange(ctx, g, NotificationManageScope, op, "markCLIInboxRead", q)
-	if err == nil && id != q.NotificationID {
-		return "", failure("WORK_CHANGE_UNCONFIRMED")
-	}
-	return id, err
+	return c.submitPlanningOrWorkChange(ctx, g, NotificationManageScope, op, "markCLIInboxRead", q, &q.NotificationID)
 }

@@ -17,5 +17,9 @@ type SprintChange struct {
 
 func (c *Client) SubmitSprintChange(ctx context.Context, grant Credential, input SprintChange) (string, error) {
 	const op = "mutation CLISprintChange($input:CLISprintChangeInput!){applyCLISprintChange(input:$input)}"
-	return c.submitPlanningOrWorkChange(ctx, grant, PlanningManageScope, op, "applyCLISprintChange", input)
+	expected := &input.SprintID
+	if input.Action == "CREATE" {
+		expected = nil
+	}
+	return c.submitPlanningOrWorkChange(ctx, grant, PlanningManageScope, op, "applyCLISprintChange", input, expected)
 }

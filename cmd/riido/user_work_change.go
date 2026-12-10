@@ -188,7 +188,7 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 		if errors.As(err, &apiErr) {
 			switch apiErr.Code {
 			case "WORK_CHANGE_UNCONFIRMED":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnavailable, "작업 저장 결과를 확인할 수 없습니다", "riido work receipt --workspace "+plan.WorkspaceID+" --team-id "+plan.TeamID+" --idempotency-key "+key+" 로 확인한 뒤 필요하면 같은 입력과 키로 재시도하세요"))
+				return c.fail(args.JSON, id, unconfirmedChange("작업 저장 결과를 확인할 수 없습니다. 다시 저장하기 전에 아래 명령으로 결과를 조회하세요.", workReceiptFollowUp(args, plan.WorkspaceID, plan.TeamID, key)))
 			case "WORK_CHANGE_DENIED":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
 			case "WORK_CHANGE_CONFLICT":

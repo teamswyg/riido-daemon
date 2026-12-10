@@ -157,7 +157,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			case "WORK_CHANGE_INVALID":
 				return fail("입력 및 현재 백로그 상태를 확인하세요")
 			case "WORK_CHANGE_UNCONFIRMED":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnavailable, "백로그 저장 결과를 확인할 수 없습니다", "같은 입력과 --idempotency-key "+ch.Key+"로 재시도하세요"))
+				return c.fail(args.JSON, id, unconfirmedChange("백로그 저장 결과를 확인할 수 없습니다", "먼저 변경 결과를 조회하세요. 재시도할 때는 같은 입력과 --idempotency-key "+ch.Key+"를 사용하세요"))
 			}
 		}
 		return c.fail(args.JSON, id, userAuthError(err))

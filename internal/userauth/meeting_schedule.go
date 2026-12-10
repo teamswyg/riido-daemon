@@ -61,8 +61,11 @@ func (c *Client) ScheduleMeeting(ctx context.Context, grant Credential, q Meetin
 		return "", failure("UNSAFE_REQUEST")
 	}
 	const op = "mutation CLIScheduleMeeting($input:CLIMeetingScheduleInput!){scheduleCLIMeeting(input:$input)}"
-	id, err := c.submitPlanningOrWorkChange(ctx, grant, MeetingScheduleScope, op, "scheduleCLIMeeting", q)
-	if err == nil && (!threadReadID(id) || (q.Action == "SET_REPEAT") != (id == q.TemplateID)) {
+	if q.Action == "SET_REPEAT" {
+		return c.submitPlanningOrWorkChange(ctx, grant, MeetingScheduleScope, op, "scheduleCLIMeeting", q, &q.TemplateID)
+	}
+	id, err := c.submitPlanningOrWorkChange(ctx, grant, MeetingScheduleScope, op, "scheduleCLIMeeting", q, nil)
+	if err == nil && id == q.TemplateID {
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
 	return id, err
