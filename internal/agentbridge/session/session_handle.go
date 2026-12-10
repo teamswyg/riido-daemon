@@ -23,7 +23,7 @@ type Session struct {
 	// Only the runner writes this before publishing Result. Read only after
 	// Result or Done; provider events cannot supply this local observation.
 	childExitObserved bool
-	// terminalResult mirrors the published Result. Written only by the runner
+	// terminalResult keeps the reduced terminal status/error. Written only by the runner
 	// before Done closes; read only after Done.
 	terminalResult agentbridge.Result
 	claimAttempt   *executionproof.Attempt
@@ -45,8 +45,9 @@ func (s *Session) Events() <-chan agentbridge.Event { return s.events }
 // Result returns one terminal Result then closes.
 func (s *Session) Result() <-chan agentbridge.Result { return s.result }
 
-// TerminalResult returns the published terminal Result. Call only after Done
-// has closed; before that it returns the zero value.
+// TerminalResult returns the terminal status and error (without the timing,
+// usage and workdir fields added on delivery). Call only after Done has
+// closed; before that it returns the zero value.
 func (s *Session) TerminalResult() agentbridge.Result {
 	select {
 	case <-s.done:
