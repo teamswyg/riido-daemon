@@ -199,6 +199,8 @@ var commandHelpCatalog = map[string]commandHelp{
 		name: "workspace", summary: "참여 중인 워크스페이스를 보고 기본값을 정합니다.", usage: "riido workspace <명령> [옵션]",
 		subs: []subHelp{
 			{"list", "참여 중인 워크스페이스를 봅니다.", "riido workspace list", []helpEntry{{"--limit <N>", "한 번에 볼 개수 (기본 50, 최대 100)"}, {"--cursor <C>", "다음 페이지"}}, "riido workspace list"},
+			{"admin-change", "조직 변경을 요청하고 브라우저에서 한 건씩 승인합니다.", orgChangeUsage, nil, "riido workspace admin-change team-rename --workspace <ID> --team-id <ID> --name QA"},
+			{"admin-status", "조직 변경 요청의 처리 결과를 확인합니다.", orgStatusUsage, nil, "riido workspace admin-status --request-id <ID>"},
 			{"admin-access", "현재 계정의 워크스페이스 또는 팀 관리자 권한을 확인합니다.", adminAccessUsage, nil, "riido workspace admin-access --workspace <ID>"},
 			{"use", "기본 워크스페이스로 저장합니다. 지금 멤버인지 확인한 뒤 저장해요.", "riido workspace use <WORKSPACE-ID>", nil, "riido workspace use <WORKSPACE-ID>"},
 		},
