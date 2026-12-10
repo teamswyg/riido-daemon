@@ -23,7 +23,10 @@ type Session struct {
 	// Only the runner writes this before publishing Result. Read only after
 	// Result or Done; provider events cannot supply this local observation.
 	childExitObserved bool
-	claimAttempt      *executionproof.Attempt
+	// terminalResult mirrors the published Result. Written only by the runner
+	// before Done closes; read only after Done.
+	terminalResult agentbridge.Result
+	claimAttempt   *executionproof.Attempt
 }
 
 type cancelRequest struct {
@@ -41,6 +44,17 @@ func (s *Session) Events() <-chan agentbridge.Event { return s.events }
 
 // Result returns one terminal Result then closes.
 func (s *Session) Result() <-chan agentbridge.Result { return s.result }
+
+// TerminalResult returns the published terminal Result. Call only after Done
+// has closed; before that it returns the zero value.
+func (s *Session) TerminalResult() agentbridge.Result {
+	select {
+	case <-s.done:
+		return s.terminalResult
+	default:
+		return agentbridge.Result{}
+	}
+}
 
 // Done closes when the session terminates without consuming Result.
 func (s *Session) Done() <-chan struct{} { return s.done }
