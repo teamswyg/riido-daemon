@@ -584,6 +584,8 @@ riido workspace dashboard --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --fro
 
 워크스페이스 관리자는 현재 요금제와 체험 여부, 다음 갱신일, 최근 결제 상태와 청구 예정 금액을 조회할 수 있습니다. 예정 금액은 현재 구독 기준입니다. 견적이 비어 있으면 청구 화면에서 직접 확인하세요.
 
+해외 구독은 현재 결제 기간의 종료일과 최근 달러 청구액을 보여 줍니다. 기간 종료일에 구독이 자동으로 해지된다는 뜻은 아닙니다. 19.80 USD는 JSON의 international.latestInvoice.amountMinor에 센트 단위 문자열 1980으로 표시됩니다. international.invoiceState가 empty이면 최근 청구서가 없고, unavailable이면 조회하지 못한 상태입니다. 조회에 실패하면 청구 내역 화면에서 먼저 확인하세요.
+
 ```sh
 riido workspace billing --workspace "$WORKSPACE_ID" --json --profile staging
 ```
