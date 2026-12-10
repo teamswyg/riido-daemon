@@ -586,6 +586,8 @@ riido workspace dashboard --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --fro
 
 해외 구독은 현재 결제 기간의 종료일과 최근 달러 청구액을 보여 줍니다. 기간 종료일에 구독이 자동으로 해지된다는 뜻은 아닙니다. 19.80 USD는 JSON의 international.latestInvoice.amountMinor에 센트 단위 문자열 1980으로 표시됩니다. international.invoiceState가 empty이면 최근 청구서가 없고, unavailable이면 조회하지 못한 상태입니다. 조회에 실패하면 청구 내역 화면에서 먼저 확인하세요.
 
+이전 서버에서 해외 청구 필드를 지원하지 않으면 국내 청구만 다시 조회합니다. 이때 JSON에 domesticOnly가 true로 표시됩니다. 해외 결제 여부는 청구 내역 화면에서 확인하세요.
+
 ```sh
 riido workspace billing --workspace "$WORKSPACE_ID" --json --profile staging
 ```

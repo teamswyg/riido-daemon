@@ -175,3 +175,18 @@ func TestWorkspaceBillingInternational(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkspaceBillingPreviousServerNotice(t *testing.T) {
+	var b bytes.Buffer
+	var result standalonecli.BillingResult
+	result.DomesticOnly = true
+	printBilling(&b, result)
+	out := b.String()
+	if !strings.Contains(out, "국내 청구 내역만") || !strings.Contains(out, "최근 국내 청구 내역 없음") || strings.Contains(out, "최근 청구 내역 없음") {
+		t.Fatalf("overstated previous server coverage %q", out)
+	}
+	raw, err := json.Marshal(result)
+	if err != nil || !bytes.Contains(raw, []byte(`"domesticOnly":true`)) {
+		t.Fatal("missing machine-readable warning")
+	}
+}

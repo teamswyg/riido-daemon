@@ -2,11 +2,16 @@ package userapi
 
 import (
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
 type BillingSummary struct {
+	DomesticOnly  bool                  `json:"domesticOnly,omitempty"`
 	International *InternationalBilling `json:"international,omitempty"`
 	WorkspaceID   string                `json:"workspaceId"`
 	Subscription  *BillingSubscription  `json:"subscription"`
@@ -54,22 +59,41 @@ func (r Reader) Billing(ctx context.Context, workspace string) (BillingSummary, 
 	if !ValidThreadReadID(workspace) {
 		return BillingSummary{}, ErrInvalidRequest
 	}
+	const added = "international{subscriptionStatus invoiceState latestInvoice{status currency amountMinor createdAt}}"
 	const query = `query CLIBilling($workspace:String!){
         getCLIBilling(workspaceId:$workspace){
             workspaceId
             subscription{plan trial interval endDate cancelledAt nextRenewalDate nextPlan}
             latestInvoice{status amount currency createdAt cancelledAmount}
             upcoming{date currency total}
-  international{subscriptionStatus invoiceState latestInvoice{status currency amountMinor createdAt}}
+  ` + added + `
         }
     }`
 	var data struct {
 		Summary BillingSummary `json:"getCLIBilling"`
 	}
-	if err := r.read(ctx, query, map[string]string{"workspace": workspace}, &data); err != nil {
+	vars := map[string]string{"workspace": workspace}
+	res, err := r.readResponse(ctx, query, vars)
+	if err != nil {
+		return BillingSummary{}, err
+	}
+	domesticOnly := res != nil && res.StatusCode == http.StatusUnprocessableEntity
+	if domesticOnly {
+		if !missingInternationalBilling(res) {
+			return BillingSummary{}, ErrUnavailable
+		}
+		err = r.read(ctx, strings.Replace(query, added, "", 1), vars, &data)
+	} else {
+		err = decodeGraphResponse(res, &data)
+	}
+	if err != nil {
 		return BillingSummary{}, err
 	}
 	result := data.Summary
+	if domesticOnly && result.International != nil {
+		return BillingSummary{}, ErrInvalidResponse
+	}
+	result.DomesticOnly = domesticOnly
 	if result.WorkspaceID != workspace || result.Upcoming == nil {
 		return BillingSummary{}, ErrInvalidResponse
 	}
@@ -131,4 +155,26 @@ func (b InternationalBilling) valid() bool {
 	default:
 		return false
 	}
+}
+
+// Match the pre-9141 schema diagnostic only. Never fall back on partial data,
+// authorization failures, unrelated validation errors or provider outages.
+func missingInternationalBilling(res *http.Response) bool {
+	if res.Body == nil {
+		return false
+	}
+	defer res.Body.Close()
+	var failure struct {
+		Data   json.RawMessage
+		Errors []struct {
+			Message    string
+			Extensions struct{ Code string }
+		}
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBodyBytes+1))
+	if err != nil || len(raw) > maxBodyBytes || json.Unmarshal(raw, &failure) != nil || len(failure.Errors) != 1 || len(failure.Data) > 0 && string(failure.Data) != "null" {
+		return false
+	}
+	problem := failure.Errors[0]
+	return problem.Extensions.Code == "GRAPHQL_VALIDATION_FAILED" && problem.Message == `Cannot query field "international" on type "CLIBilling".`
 }

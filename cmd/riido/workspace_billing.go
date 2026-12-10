@@ -46,6 +46,9 @@ func runWorkspaceBilling(c contextIO, raw []string) error {
 
 func printBilling(w io.Writer, b standalonecli.BillingResult) {
 	fmt.Fprintf(w, "워크스페이스  %s\n", b.WorkspaceID)
+	if b.DomesticOnly {
+		fmt.Fprintln(w, "이 서버는 국내 청구 내역만 제공합니다. 해외 결제는 청구 내역 화면에서 확인하세요.")
+	}
 	if sub := b.Subscription; sub != nil {
 		fmt.Fprintf(w, "요금제  %s", sub.Plan)
 		if sub.Trial {
@@ -56,7 +59,7 @@ func printBilling(w io.Writer, b standalonecli.BillingResult) {
 			fmt.Fprintf(w, "다음 요금제  %s\n", sub.NextPlan)
 		}
 		printBillingDate(w, "해지 신청", sub.CancelledAt)
-		if b.International != nil {
+		if b.International != nil || b.DomesticOnly {
 			printBillingDate(w, "현재 결제 기간 종료", sub.EndDate)
 		} else {
 			printBillingDate(w, "구독 종료", sub.EndDate)
@@ -73,6 +76,8 @@ func printBilling(w io.Writer, b standalonecli.BillingResult) {
 		if inv.CancelledAmount != nil && *inv.CancelledAmount > 0 {
 			fmt.Fprintf(w, "결제 취소  %d %s\n", *inv.CancelledAmount, inv.Currency)
 		}
+	} else if b.DomesticOnly {
+		fmt.Fprintln(w, "최근 국내 청구 내역 없음")
 	} else {
 		fmt.Fprintln(w, "최근 청구 내역 없음")
 	}
