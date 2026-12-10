@@ -65,7 +65,7 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 
 func agentExecutionError(err error) *contextcli.CLIError {
 	if errors.Is(err, userapi.ErrThreadNotRetained) {
-		return contextcli.Fail(contextcli.CodeConflict, "지정한 실행이 현재 내 실행과 일치하지 않습니다", "riido threads list로 실행 정보를 확인하세요")
+		return contextcli.Fail(contextcli.CodeConflict, "지정한 실행이 현재 내 실행과 일치하지 않습니다", "riido thread list로 실행 정보를 확인하세요")
 	}
 	var remote *userauth.Error
 	if errors.As(err, &remote) {

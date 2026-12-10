@@ -153,6 +153,9 @@ func completionCatalog() []clicompletion.Command {
 		user(string(mainCommandThread)+" "+sub, "--work --workspace --team-id --team")
 	}
 	user(string(mainCommandAgents)+" list", "--work --workspace --team-id --team --cursor")
+	user("agents start", "--work --workspace --team-id --message --idempotency-key", "--dry-run", "--confirm")
+	user("agents send", "--work --workspace --team-id --message --thread-id --assignment-id --run-id --idempotency-key", "--dry-run", "--confirm")
+	user("agents stop", "--work --workspace --team-id --thread-id --assignment-id --run-id --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandAgents)+" show", "--work --workspace --team-id --team")
 	user(string(mainCommandAuth)+" login", "", "--browser")
 	delete(result[len(result)-1].Values, "--auth-origin")

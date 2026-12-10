@@ -146,10 +146,13 @@ var commandHelpCatalog = map[string]commandHelp{
 		examples: []string{"riido meeting list --work RIID-1234"},
 	},
 	"agents": {
-		name: "agents", summary: "작업에서 볼 수 있는 Agent를 조회합니다.", usage: "riido agents <명령> --work <RIID-1234|ID> [옵션]",
+		name: "agents", summary: "작업의 에이전트를 조회하고 내 실행을 제어합니다.", usage: "riido agents <명령> --work <RIID-1234|ID> [옵션]",
 		notes: []string{"연결 상태는 멘션·실행 허가를 뜻하지 않아요."},
 		subs: []subHelp{
 			{"list", "Agent 목록을 봅니다.", "riido agents list --work <RIID-1234|ID>", []helpEntry{{"--cursor <C>", "다음 페이지"}}, "riido agents list --work RIID-1234"},
+			{"start", "작업의 에이전트를 시작합니다.", "riido agents start <AGENT-ID> --work <RIID-1234|ID> --workspace <ID> --team-id <ID> --message <TEXT> --idempotency-key <KEY> (--dry-run|--confirm)", nil, ""},
+			{"send", "내 실행에 후속 메시지를 보냅니다.", "riido agents send <AGENT-ID> --work <RIID-1234|ID> --workspace <ID> --team-id <ID> --thread-id <ID> --assignment-id <ID> --run-id <ID> --message <TEXT> --idempotency-key <KEY> (--dry-run|--confirm)", nil, ""},
+			{"stop", "지정한 내 실행을 중지합니다.", "riido agents stop <AGENT-ID> --work <RIID-1234|ID> --workspace <ID> --team-id <ID> --thread-id <ID> --assignment-id <ID> --run-id <ID> --idempotency-key <KEY> (--dry-run|--confirm)", nil, ""},
 			{"show", "Agent 상세를 봅니다.", "riido agents show <AGENT-ID> --work <RIID-1234|ID>", nil, "riido agents show <AGENT-ID> --work RIID-1234"},
 		},
 		flags:    []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag},
