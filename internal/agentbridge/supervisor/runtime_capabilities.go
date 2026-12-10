@@ -3,6 +3,7 @@ package supervisor
 import (
 	"time"
 
+	"github.com/teamswyg/riido-daemon/internal/agentbridge/detectutil"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/runtimeactor"
 )
 
@@ -44,9 +45,28 @@ func runtimeCapabilityAttrs(out map[string]string, capability runtimeactor.Capab
 	out[prefix+"adapter_id"] = capability.AdapterID
 	out[prefix+"adapter_version"] = capability.AdapterVersion
 	out[prefix+"provider_version"] = capability.Version
+	if method := runtimeLoginMethod(capability); method != "" {
+		out[prefix+"login_method"] = method
+	}
 	if !capability.VersionObservedAt.IsZero() {
 		out[prefix+"provider_version_observed_at"] = capability.VersionObservedAt.Format(time.RFC3339Nano)
 	}
+}
+
+// runtimeLoginMethod tells the UI how a user can restore provider login:
+// "desktop-app" when only the desktop app's bundled helper is available (sign
+// in through the app/web), "cli" when a standalone CLI is used.
+func runtimeLoginMethod(capability runtimeactor.Capability) string {
+	if capability.Provider != "claude" && capability.Provider != "codex" {
+		return ""
+	}
+	if capability.Executable == "" {
+		return ""
+	}
+	if detectutil.IsDesktopAppExecutable(capability.Provider, capability.Executable) {
+		return "desktop-app"
+	}
+	return "cli"
 }
 
 func runtimeCapabilityPrefix(capability runtimeactor.Capability) string {

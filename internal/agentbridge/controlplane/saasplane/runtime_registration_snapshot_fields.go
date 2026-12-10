@@ -55,3 +55,12 @@ func runtimeRequiresExperimentalOptIn(rt controlplane.RuntimeRegistration, provi
 func runtimeProviderVersion(rt controlplane.RuntimeRegistration, provider string) string {
 	return strings.TrimSpace(rt.CapabilityAttributes["provider."+provider+".provider_version"])
 }
+
+func runtimeLoginMethod(rt controlplane.RuntimeRegistration, provider string) string {
+	switch value := strings.TrimSpace(rt.CapabilityAttributes["provider."+provider+".login_method"]); value {
+	case "desktop-app", "cli":
+		return value
+	default:
+		return ""
+	}
+}
