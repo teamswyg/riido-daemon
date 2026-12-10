@@ -54,6 +54,9 @@ func (c contextIO) runWorkBatch(raw []string) error {
 		return c.fail(a.JSON, id, userCPReadError(err))
 	}
 	reason := userAuthError(err)
+	if errors.Is(err, standalonecli.ErrWriteRefreshRequired) {
+		reason = contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 인증이 중단되어 일괄 변경을 멈췄습니다", "같은 대상과 요청 키로 --dry-run을 다시 실행하고 새 확인 값을 사용하세요. 이미 저장한 항목은 건너뜁니다")
+	}
 	if errors.Is(err, standalonecli.ErrBatchIncomplete) {
 		reason = contextcli.Fail(contextcli.CodeUnavailable, "일부 작업의 저장을 확인할 수 없습니다", "같은 대상과 요청 키로 --dry-run 후 새 확인 값을 사용하세요. 저장된 항목은 건너뜁니다.")
 	}

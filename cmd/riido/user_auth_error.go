@@ -16,6 +16,8 @@ import (
 
 func userAuthError(err error) *contextcli.CLIError {
 	switch {
+	case errors.Is(err, standalonecli.ErrWriteRefreshRequired):
+		return contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 권한을 갱신해야 합니다", "같은 요청 키로 다시 실행하세요. 기존 동의로 갱신을 먼저 시도합니다")
 	case errors.Is(err, standalonecli.ErrWriteConsentRequired):
 		return contextcli.Fail(contextcli.CodeAuthRequired, "이 워크스페이스의 쓰기 권한 승인이 필요합니다", "사용자 터미널에서 같은 쓰기 명령을 --no-input 없이 실행하세요. 세션 자동 연장은 먼저 session link로 승인하세요.")
 	case errors.Is(err, standalonecli.ErrDesktopUnavailable):
