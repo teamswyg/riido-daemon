@@ -182,6 +182,17 @@ workspace-create와 workspace-rename은 --name을 사용합니다. team-create�
 
 member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
 
+## 외부 서비스 연결 관리
+
+워크스페이스 관리자는 github, figma, slack, google-calendar 중 하나를 선택해 연결 상태를 조회합니다. --open을 붙여 해당 설정 화면에서 연결하거나 연결을 해제하세요. 서비스 제공자 화면에서 요청한 권한과 계정을 확인하고, 승인하거나 취소한 뒤 같은 명령으로 상태를 다시 확인하세요.
+
+```sh
+riido workspace integration github --workspace "$WORKSPACE_ID" --open
+riido workspace integration github --workspace "$WORKSPACE_ID" --json
+```
+
+connected는 연결됨, disconnected는 연결 안 됨, update는 연동 업데이트 필요, error는 확인 실패입니다. --json과 --no-input을 사용하면 브라우저 대신 settingsUrl로 이동할 수 있습니다.
+
 ## 4. 미팅과 연결 자료 읽기
 
 ```sh
