@@ -94,7 +94,7 @@ func completionCatalog() []clicompletion.Command {
 	}
 	user("work receipt", "--workspace --team-id --idempotency-key")
 	user("work create", "--workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run")
-	user("work update", "--estimate --workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate --dry-run")
+	user("work update", "--estimate --workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--dry-run")
 	user("work delete", "--workspace --version", "--status", "--dry-run")
 	user("work delete-preview", "--workspace --page --limit --version")
 	for _, sub := range []workCommand{workCommandArchive, workCommandRestore} {
@@ -124,11 +124,11 @@ func completionCatalog() []clicompletion.Command {
 	user("sprint get", "--team-id")
 	user("backlog sections", "--team-id")
 	for _, cmd := range backlogWrites {
-		flags := "--dry-run"
+		flags := []string{"--dry-run"}
 		if cmd.name == "section-delete" {
-			flags += " --include-items"
+			flags = append(flags, "--include-items")
 		}
-		user("backlog "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.fields, " "), flags)
+		user("backlog "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.fields, " "), flags...)
 	}
 	user("intake get", "--team-id", "--body")
 	for _, cmd := range intakeWrites {
@@ -140,8 +140,8 @@ func completionCatalog() []clicompletion.Command {
 	user("inbox subscribe", "--workspace --team-id --kind")
 	user("inbox unsubscribe", "--workspace --team-id --kind")
 	user("inbox read", "--workspace")
-	user(string(mainCommandDocument)+" edit", "--team-id --kind --workspace --description --file --expected-revision --idempotency-key", "--clear --dry-run --confirm")
-	user(string(mainCommandDocument)+" restore", "--team-id --kind --workspace --version-id --expected-revision --idempotency-key", "--dry-run --confirm")
+	user(string(mainCommandDocument)+" edit", "--team-id --kind --workspace --description --file --expected-revision --idempotency-key", "--clear", "--dry-run", "--confirm")
+	user(string(mainCommandDocument)+" restore", "--team-id --kind --workspace --version-id --expected-revision --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandDocument)+" get", "--team-id --kind")
 	user(string(mainCommandDocument)+" history", "--team-id --workspace --page --limit")
 	user(string(mainCommandDocument)+" version", "--team-id --workspace --version-id")
@@ -162,7 +162,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
 	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
-	user(string(mainCommandResource)+" delete", "--work --team-id --team --workspace --file-id --version", "--confirm --status")
+	user(string(mainCommandResource)+" delete", "--work --team-id --team --workspace --file-id --version", "--confirm", "--status")
 	user(string(mainCommandResource)+" download", "--work --team-id --team --workspace --file-id --output", "--overwrite")
 	for _, root := range []mainCommand{mainCommandResource, mainCommandRepo} {
 		user(string(root)+" list", "--work --team-id --team --workspace")

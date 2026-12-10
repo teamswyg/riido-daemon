@@ -8,11 +8,11 @@
 
 처음에는 설치와 로그인 후 내 팀의 작업을 찾고, 저장 전에 생성 결과를 미리 확인하세요. 개인 터미널에서는 로그인한 계정의 현재 접근 권한을 사용합니다. 에이전트 실행에서는 배정받은 범위와 명령별 모드가 적용됩니다.
 
-2026년 12월 10일 확인한 production 설치본은 v0.1.49, staging 설치본은 v0.1.43입니다. 두 설치본에서 로그인, 작업 검색·생성, 댓글 명령을 확인할 수 있습니다. 일괄 변경, 저장 결과 조회, 에이전트 실행 제어와 요청별 진단은 개발 빌드에서 검증 중입니다.
+2026년 12월 10일에 확인한 production 공개 버전은 v0.1.49, staging 공개 버전은 v0.1.43입니다. 1~7단계는 production용 `riido`를 기준으로 설명합니다. 새 팀이라면 2단계에서 팀을 고르고 7단계로 이동하세요.
 
 `riido capabilities`는 설치된 명령과 실행 모드를 보여줍니다. `user`는 개인 터미널, `agent`는 에이전트 실행을 뜻합니다. 세부 옵션은 `riido work create --help`처럼 확인하세요. 서버 지원과 내 권한은 실행할 때 확인합니다. 아래 예제 중 설치본에 없는 명령은 해당 기능이 릴리스된 후 사용하세요.
 
-## 1. 운영 CLI 설치
+## 1. macOS·Linux에 CLI 설치하기
 
 Apple Silicon Mac 또는 T2 칩이 있는 Intel Mac에서는 아래 명령으로 설치하세요. Linux는 배포 패키지에 linux-custody가 포함된 버전부터 같은 설치 명령으로 개인 로그인을 설정할 수 있습니다. 커널 6.5 이상, systemd, TPM 2.0과 polkit 승인 창을 사용할 수 있는 데스크톱 세션이 필요합니다.
 
@@ -23,7 +23,7 @@ riido --version
 
 설치 마지막에 PATH 설정이 표시되면 안내된 명령을 실행하고 새 터미널을 여세요. macOS에서 설치 스크립트로 설치한 CLI는 `riido update --check --channel latest`로 새 버전을 확인하고 `riido update --channel latest`로 업데이트하세요. Linux에서는 위의 운영 설치 명령을 다시 실행한 뒤 `riido --version`으로 버전을 확인하세요. 운영 명령은 `riido`, QA 명령은 `riido-staging`입니다.
 
-현재 공개 대상은 macOS와 Linux입니다. Windows 설치 파일은 조직 서명을 마친 뒤 추가합니다. Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 아래 웹 에이전트 경로를 사용하세요.
+Windows는 조직 서명을 마친 뒤 공개할 예정입니다.
 
 ## 2. 로그인하고 내 워크스페이스 찾기
 
@@ -36,23 +36,20 @@ riido workspace list
 
 운영체제의 인증 창에서 본인을 확인하고 브라우저에서 평소 사용하는 Riido 계정과 권한을 확인한 뒤 승인하세요. 터미널에서 로그인이 끝날 때까지 기다리세요. `whoami`에 내 계정이, `workspace list`에 웹에서 쓰는 워크스페이스 이름과 ID가 보이는지 확인하세요. 목록이 비어 있으면 웹에서 같은 계정의 가입 상태를 확인하세요. macOS에서는 갱신한 읽기 권한으로 최대 8시간 조회할 수 있습니다. 기존 토큰의 다음 갱신 때 기기 확인이 한 번 필요할 수 있습니다.
 
-## 첫 작업을 저장하기 전에
+## 내 팀과 작업 목록 확인하기
 
 `workspace list` 결과에서 워크스페이스 ID를 골라 입력하세요. `work options teams`에서 작업을 만들 팀의 ID를 복사합니다. 작업이 없는 팀에서도 실행할 수 있습니다.
 
 ```sh
 WORKSPACE_ID='내 워크스페이스 ID'
 riido work options teams --workspace "$WORKSPACE_ID"
-TEAM_ID='선택한 팀 ID'
-riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '첫 작업' --dry-run
 ```
 
-미리보기의 대상과 제목이 맞으면 마지막 명령에서 `--dry-run`을 빼고 실행하세요. 첫 쓰기 동의 화면에서 워크스페이스와 변경할 내용을 확인하세요. 결과의 작업 ID를 아래 명령에 넣으면 저장된 제목과 상태가 표시됩니다.
+팀 이름 옆의 ID를 아래에 넣으세요. 내 작업이 없으면 빈 목록이 표시됩니다.
 
 ```sh
-WORK_ID='생성 결과의 작업 ID'
-riido work get "$WORK_ID" --team-id "$TEAM_ID"
+TEAM_ID='선택한 팀 ID'
+riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 ```
 
 ## 3. 내가 볼 수 있는 작업 검색
@@ -64,7 +61,7 @@ WORKSPACE_ID='내 워크스페이스 ID'
 riido work search --workspace "$WORKSPACE_ID" --query '내 작업의 제목이나 키'
 ```
 
-검색 결과에서 종류가 `component`이고 찾던 작업 제목이 표시된 줄의 `id`와 `team`을 복사하세요. 새 워크스페이스에 작업이 하나도 없으면 빈 결과가 정상입니다. 웹에 작업이 생긴 뒤 다시 실행하세요.
+검색 결과에서 종류가 `component`이고 찾던 제목이 표시된 줄의 `id`와 `team`을 복사하세요. 검색 범위가 워크스페이스 전체이므로 앞에서 고른 팀과 다를 수 있습니다.
 
 ```sh
 WORK_ID='검색 결과의 작업 id'
@@ -74,49 +71,6 @@ riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
-개인 CLI의 `riido capabilities`에 `intake list`와 `intake get`이 표시되고 서버가 대기함 조회를 지원하면, 팀에서 접수한 요청을 볼 수 있습니다. 기본 목록에는 열린 요청이 표시됩니다. 승인·거절된 요청은 `--closed`로 조회하세요. 상세 조회에 `--body`를 붙이면 요청 본문도 읽을 수 있습니다.
-
-```sh
-riido intake list --team-id "$TEAM_ID"
-riido intake list --team-id "$TEAM_ID" --closed --page 1 --limit 20
-riido intake get '목록의 요청 id' --team-id "$TEAM_ID" --body
-```
-
-대기함을 관리할 때는 처음 한 번 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 동의하세요. 같은 로그인에서 이 동의를 다시 사용합니다. --dry-run은 변경할 대상과 입력을 보여 줍니다. 응답을 받지 못한 경우 같은 --idempotency-key와 입력으로 재시도하세요.
-
-```sh
-riido intake create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "새 요청" --idempotency-key intake-demo-1
-riido intake update "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "수정한 요청"
-riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --to task --dry-run
-```
-
-approve은 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
-
-backlog sections로 현재 팀의 섹션 ID와 순서를 확인할 수 있습니다. 이미 승인한 워크스페이스 계획 관리 권한으로 항목을 생성·편집·취소·복구하고 섹션 이름과 순서를 바꿀 수 있습니다. 섹션 삭제 시 안에 있는 활성 항목까지 휴지통으로 옮기려면 --include-items를 지정하세요.
-
-```sh
-riido backlog sections --team-id "$TEAM_ID"
-riido backlog create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --section-id "$SECTION_ID" --title "다음 개선"
-riido backlog section-move "$SECTION_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --position 1 --dry-run
-```
-
-팀의 현재 스프린트와 전체 일정을 확인하세요. 반복 일정이 실행 중인 팀에서 create는 다음 기간에 스프린트 한 건을 추가합니다. update로 제목·설명을 편집하고 add-work와 remove-work로 작업을 편입·제외합니다. delete는 예정된 스프린트 한 건을 취소합니다. 같은 워크스페이스에서 이미 동의한 계획 관리 권한을 재사용합니다.
-
-```sh
-riido sprint current --team-id "$TEAM_ID"
-riido sprint list --team-id "$TEAM_ID" --page 1 --limit 20
-riido sprint get "$SPRINT_ID" --team-id "$TEAM_ID"
-riido sprint add-work "$SPRINT_ID" --work-id "$WORK_ID" --team-id "$TEAM_ID" --workspace "$WORKSPACE_ID" --dry-run
-```
-
-휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 첫 페이지부터 다시 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 취소하면 항목은 휴지통에 남습니다. --status로 완료 여부를 확인할 수 있고, --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
-
-```sh
-riido work delete-preview "$DELETED_ID" --workspace "$WORKSPACE_ID" --json
-riido work delete "$DELETED_ID" --workspace "$WORKSPACE_ID" --version "$PREVIEW_VERSION"
-riido work delete "$DELETED_ID" --workspace "$WORKSPACE_ID" --version "$PREVIEW_VERSION" --status
-```
-
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
 
 ```sh
@@ -124,7 +78,7 @@ riido work search --workspace "$WORKSPACE_ID" --locator-version 2 --query '내 �
 riido work get '검색 결과의 id' --workspace "$WORKSPACE_ID" --locator-version 2
 ```
 
-팀 작업 목록, 내 작업, 선택 가능한 상태와 Git 브랜치명 조회는 v0.1.40 이후에 추가한 기능입니다. 설치한 CLI에서 `riido capabilities`를 실행해 아래 명령이 표시되는지 확인하세요. 목록과 선택지 조회에는 해당 기능이 배포된 Riido 서버도 필요합니다.
+팀의 상태 목록과 작업 목록을 조회하고, 작업에 사용할 Git 브랜치 이름을 확인할 수 있습니다.
 
 ```sh
 riido work options teams --workspace "$WORKSPACE_ID"
@@ -133,173 +87,6 @@ riido work list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 ```
-
-## 작업 첨부 파일 저장과 삭제
-
-개인 CLI에서 resource list로 첨부 파일 ID를 찾으세요. 링크 ID로는 첨부를 저장하거나 삭제할 수 없습니다. --output에는 저장할 파일 이름까지 입력합니다.
-
-```sh
-riido resource list --work "$WORK_ID" --team-id "$TEAM_ID" --json
-riido resource download --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --output ./brief.pdf
-```
-
-같은 경로에 파일이 있으면 중단합니다. 기존 파일을 교체할 때만 --overwrite를 추가하세요. 전송이 중단되거나 크기가 다르면 새 파일로 교체하지 않습니다.
-
-첨부 삭제는 되돌릴 수 없습니다. 먼저 작업과 파일 정보를 확인하고, 결과에 표시된 버전을 사용해 브라우저에서 한 건씩 승인하세요. --json 또는 --no-input을 사용하면 승인 링크를 출력합니다. 링크를 여는 것만으로 삭제되지 않습니다.
-
-```sh
-riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID"
-riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --version "$VERSION" --confirm
-riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --version "$VERSION" --status
-```
-
-## 본문 편집과 버전 복원
-
-개인 CLI에서 작업(component), 백로그(backlog), 대기 항목(intake), 미팅(meeting)의 현재 본문을 먼저 확인하세요. get에는 항목 ID를 넣고, 이후 명령에는 결과의 document_id를 사용하세요. revision은 저장 직전 확인할 현재 본문의 수정 버전입니다.
-
-```sh
-riido document get "$RESOURCE_ID" --kind backlog --team-id "$TEAM_ID" --json
-riido document history "$DOCUMENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --limit 20 --json
-riido document version "$DOCUMENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --version-id "$VERSION_ID" --json
-```
-
-백로그와 검토 전 대기 항목은 --file로 1 MiB 이하의 UTF-8 Markdown 파일을 읽거나 --description으로 본문을 직접 입력할 수 있습니다. 본문 전체를 교체하므로 내용을 먼저 확인하세요. 비울 때는 --clear만 사용하세요.
-
-```sh
-riido document edit "$DOCUMENT_ID" --kind backlog --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --expected-revision "$REVISION" --file ./body.md --dry-run
-```
-
-개인 CLI에서 받은 알림과 멘션을 페이지별로 확인합니다. --unread는 읽지 않은 알림만 표시합니다. 접근 가능한 관련 작업은 링크로 열 수 있습니다. 읽음 처리는 선택한 워크스페이스에서 내 알림 한 건에 적용됩니다.
-
-```sh
-riido inbox list --workspace "$WORKSPACE_ID" --unread --limit 20
-riido inbox mentions --workspace "$WORKSPACE_ID" --page 1 --json
-riido inbox read "$NOTIFICATION_ID" --workspace "$WORKSPACE_ID"
-```
-
-내가 볼 수 있는 작업·미팅·댓글의 알림 구독을 확인하거나 변경합니다. 댓글 답글은 원 댓글과 같은 구독을 사용합니다. 직접 멘션 알림은 구독을 해제해도 받을 수 있습니다.
-
-```sh
-riido inbox subscription "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido inbox subscribe "$MEETING_ID" --kind meeting --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido inbox unsubscribe "$COMMENT_ID" --kind comment --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-```
-
-이력에서 원하는 버전의 ID를 골라 내용을 확인한 뒤 복원합니다. 복원 전후 본문은 이력에 남습니다.
-
-```sh
-riido document restore "$DOCUMENT_ID" --kind meeting --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --expected-revision "$REVISION" --version-id "$VERSION_ID" --dry-run
-```
-
-미리보기는 로컬에서 입력값만 검사합니다. 저장하려면 --dry-run을 --confirm --idempotency-key <고유 키>로 바꾸세요. 문서 편집과 복원은 워크스페이스별로 따로 동의합니다. 같은 요청을 다시 보낼 때만 같은 키를 사용하세요. 충돌이 발생하면 get으로 바뀐 내용을 확인한 후 다시 편집하세요.
-
-## 관리자용 조직 변경과 건별 승인
-
-개인 CLI에서 관리 중인 워크스페이스 ID를 직접 지정하세요. 새 워크스페이스를 만들 때도 현재 관리자 권한을 확인할 워크스페이스가 필요합니다. 소속 팀의 관리자는 그 팀의 이름 변경과 삭제를 요청할 수 있습니다.
-
-```sh
-riido workspace admin-access --workspace "$WORKSPACE_ID"
-riido workspace admin-change team-rename --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --name "제품 기획"
-riido workspace admin-status --request-id "$REQUEST_ID"
-```
-
-브라우저에서 같은 계정으로 5분 안에 변경을 승인하거나 거절합니다. --json 또는 --no-input을 사용하면 응답의 승인 링크를 직접 여세요. pending은 승인 대기, executing은 처리 중, applied는 완료, declined는 거절입니다. unknown이면 다시 요청하기 전에 웹 설정에서 실제 결과를 확인하세요.
-
-workspace-create와 workspace-rename은 --name을 사용합니다. team-create는 --name과 --team-key로 비공개 팀을 만듭니다. workspace-delete 또는 team-delete를 요청하면 승인 화면에 영향을 받는 멤버 수가 표시됩니다. 팀 삭제에는 --team-id가 필요합니다.
-
-member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
-
-## 호출 제한과 저장 결과 확인
-
-개인 CLI의 일반 조회에서 서버가 429 또는 503으로 5초 이내 대기 시간을 지정하면, 남은 실행 시간 안에서 한 번 더 조회합니다. 대기 중에는 Ctrl+C로 중단할 수 있습니다. 작업 목록은 마지막으로 받은 nextCursor를 --cursor에 넣고 팀과 필터를 유지하세요.
-
-```sh
-riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "검토" --idempotency-key review-01
-riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotency-key review-01 --json
-```
-
-작업 생성·수정·시작·완료·보관·복구의 응답을 놓쳤다면 같은 계정과 요청 키로 저장 결과를 확인하세요. found가 true이면 workId로 작업을 조회하세요. false이면 아직 저장 처리 중일 수 있습니다. 재시도할 때는 처음과 같은 입력과 키를 사용하세요. 다른 작업에는 새 키를 지정하세요.
-
-## 반복 인증과 오류를 요청 ID로 확인하기
-
-진단은 기본적으로 꺼져 있습니다. 필요한 터미널에서 RIIDO_CLI_DIAGNOSTICS_DIR을 개인 폴더의 절대 경로로 지정하고 문제를 재현하세요. 같은 폴더를 지정한 상태에서 개인 CLI로 최근 7일의 명령별 통계를 조회합니다. 에이전트 실행도 같은 환경 변수가 설정돼 있을 때만 기록됩니다.
-
-```sh
-export RIIDO_CLI_DIAGNOSTICS_DIR="$HOME/.riido-diagnostics"
-riido whoami --json
-riido doctor --usage --json
-riido doctor --usage --request-id "$REQUEST_ID" --json
-unset RIIDO_CLI_DIAGNOSTICS_DIR
-```
-
-REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. staging 검증용 설치본은 stage- 뒤에 8자리 커밋 번호가 붙어 버전별로 구분됩니다. 기존에 dev로 기록된 요청은 그대로 남습니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
-
-auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 로그인 교체, refreshed는 토큰 갱신입니다. new_approval은 새 쓰기 동의, approval_reused는 기존 동의 재사용입니다. 각각 한 명령에서 여러 번 발생해도 한 번으로 셉니다. OS 확인 창의 노출 횟수와는 차이가 있습니다.
-
-지정 폴더 아래 riido-cli-usage-v1에 UTC 날짜별로 하루 약 4MiB까지 기록합니다. 다음 기록 때 최근 7일 이전 파일을 지웁니다. 환경 변수를 해제하면 기록이 멈추며 기존 파일은 해당 폴더에서 직접 지울 수 있습니다.
-
-## 여러 작업을 확인한 뒤 한 번에 변경하기
-
-work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다.
-
-```sh
-riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json
-riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --confirm "$CONFIRMATION" --no-input --json
-```
-
-첫 명령의 data.confirmation 값을 CONFIRMATION에 넣으세요. 대상이나 버전이 달라지면 실행 전에 중단됩니다. 일부만 성공하면 같은 대상·요청 키로 미리보기를 다시 실행해 새 확인 값을 사용하세요. 이미 저장한 항목(already_saved)은 건너뜁니다. 결과가 불확실한 항목(unconfirmed)은 항목별 idempotencyKey를 work receipt에 넣어 확인할 수 있습니다. 새 변경에는 새 요청 키를 사용하세요.
-
-영구 삭제는 work delete-preview로 휴지통 대상과 하위 항목을 확인하고 work delete로 건별 승인합니다. 휴지통 밖 하위 항목은 먼저 정리하세요.
-
-## 내 에이전트 실행 시작과 중지
-
-개인 CLI에서 팀 작업을 지정하고 에이전트를 시작할 수 있습니다. 워크스페이스마다 첫 실행에 브라우저에서 동의합니다. 먼저 --dry-run으로 대상을 확인하세요. AGENT_OFFLINE 경고가 나오면 에이전트를 실행하는 기기에서 연결을 복구한 뒤 다시 확인하세요. 실행할 준비가 되면 같은 입력으로 --confirm을 사용하세요. 한 요청을 다시 시도할 때는 같은 키를 사용하고 새 요청에는 다른 키를 사용하세요.
-
-```sh
-riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --dry-run
-riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --confirm --json
-```
-
-시작 결과의 thread_id, assignment_id, run_id로 본인의 실행을 지정합니다. 후속 메시지를 보낸 뒤에는 최신 결과의 ID를 사용하세요. 도구 승인과 다른 에이전트 호출은 웹에서 진행하세요.
-
-```sh
-riido agents send "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --thread-id "$THREAD_ID" --assignment-id "$ASSIGNMENT_ID" --run-id "$RUN_ID" --message "이번 주 작업으로 좁혀 줘" --idempotency-key follow-1 --confirm
-riido agents stop "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --thread-id "$THREAD_ID" --assignment-id "$ASSIGNMENT_ID" --run-id "$RUN_ID" --idempotency-key stop-1 --confirm
-```
-
-## 팀 대시보드와 작업 보고서
-
-팀 관리자 또는 해당 팀에 참여한 워크스페이스 관리자는 생성일 기준으로 팀 작업과 백로그·대기함 건수를 조회할 수 있습니다. --from과 --through는 웹과 같은 UTC 기준이며 양쪽 날짜를 포함합니다. 하루만 조회하려면 --from만 입력하세요.
-
-```sh
-riido workspace admin-access --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido workspace dashboard --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --from 2026-12-01 --through 2026-12-07 --limit 20 --page 1 --json
-```
-
-상태별 합계와 마감 임박·기한 초과 건수는 기간 전체 기준입니다. 마감 지표는 완료·취소 작업을 제외하며 상태별 합계와 겹칠 수 있습니다. 진행 전·진행 중·완료 작업은 한 페이지에 기본 20건, 최대 100건씩 표시합니다. nextPage가 있으면 같은 조건에서 --page에 해당 번호를 입력하세요.
-
-## 요금제와 청구 내역 확인
-
-워크스페이스 관리자는 현재 요금제와 체험 여부, 다음 갱신일, 최근 결제 상태와 청구 예정 금액을 조회할 수 있습니다. 예정 금액은 현재 구독 기준입니다. 견적이 비어 있으면 청구 화면에서 직접 확인하세요.
-
-```sh
-riido workspace billing --workspace "$WORKSPACE_ID" --json
-riido workspace billing --workspace "$WORKSPACE_ID" --open plans
-riido workspace billing --workspace "$WORKSPACE_ID" --open billing
-```
-
-요금제 변경과 구독 취소는 plans에서, 결제 내역은 billing에서 확인하세요. 변경 전 워크스페이스, 비용과 적용일을 검토하고 화면에서 최종 승인하세요. 승인 전에 창을 닫으면 변경이 적용되지 않습니다. 결과가 불분명하면 다시 조회한 뒤 같은 변경을 진행하세요. --json이나 --no-input을 붙이면 브라우저를 열지 않고 두 설정 주소를 제공합니다.
-
-## 외부 서비스 연결 관리
-
-워크스페이스 관리자는 github, figma, slack, google-calendar 중 하나를 선택해 연결 상태를 조회합니다. --open을 붙여 해당 설정 화면에서 연결하거나 연결을 해제하세요. 서비스 제공자 화면에서 요청한 권한과 계정을 확인하고, 승인하거나 취소한 뒤 같은 명령으로 상태를 다시 확인하세요.
-
-```sh
-riido workspace integration github --workspace "$WORKSPACE_ID" --open
-riido workspace integration github --workspace "$WORKSPACE_ID" --json
-```
-
-connected는 연결됨, disconnected는 연결 안 됨, update는 연동 업데이트 필요, error는 확인 실패입니다. --json과 --no-input을 사용하면 브라우저 대신 settingsUrl로 이동할 수 있습니다.
 
 ## 4. 미팅과 연결 자료 읽기
 
@@ -310,52 +97,6 @@ riido resource list --work "$WORK_ID" --team-id "$TEAM_ID"
 riido repo list --work "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
-연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다.
-
-```sh
-riido meeting list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json
-```
-
-미팅에 저장된 링크는 링크 ID·제목·URL로 조회할 수 있습니다. JSON 출력에는 설명과 다음 페이지 번호도 포함됩니다.
-
-미팅 템플릿을 제목으로 찾으려면 아래 명령을 사용하세요. 검색어를 생략하면 팀 템플릿을 페이지별로 볼 수 있습니다. 반복 일정이 있으면 설정한 시간대와 다음 발생일을 함께 표시합니다.
-
-```sh
-riido meeting templates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query "주간" --limit 20 --json
-```
-
-목록에서 템플릿 ID와 수정 시각(updatedAt)을 확인하고 시작일을 YYYY-MM-DD로 지정하세요. from-template은 템플릿의 시각을 UTC 기준으로 적용해 한 건만 만듭니다. repeat는 팀의 반복 일정을 새로 설정하거나 기존 반복 일정을 변경합니다. 주기는 daily, weekly, monthly 중에서 고르고 주간 반복에만 요일을 지정하세요.
-
-```sh
-riido meeting from-template "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --start "$START_DATE" --expected-updated-at "$UPDATED_AT" --dry-run
-riido meeting repeat "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --start "$START_DATE" --expected-updated-at "$UPDATED_AT" --frequency weekly --days mon,wed --timezone Asia/Seoul --dry-run
-```
-
-미리보기를 확인한 뒤 실행할 명령에서 `--dry-run`을 `--confirm --idempotency-key <고유 키>`로 바꾸세요. 워크스페이스별 미팅 생성·반복 설정 동의가 필요합니다. 같은 요청을 다시 보낼 때만 같은 키를 사용하세요. 템플릿이 변경된 경우 목록에서 다시 확인하세요.
-
-```sh
-riido meeting links "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --limit 20 --json
-```
-
-개인 CLI에서 미팅 링크나 보드 항목을 바꿀 때는 먼저 아래 명령으로 변경 내용을 미리 확인하세요. 미리보기는 로그인이나 저장을 요청하지 않습니다. 보드 항목을 작업으로 전환하면 같은 팀에 후속 작업이 생기고 원래 미팅과 연결됩니다.
-
-```sh
-riido meeting link-add "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --url https://example.org/notes --name "회의 자료"
-riido meeting link-edit "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --link-id "$LINK_ID" --name "최종 자료"
-riido meeting link-delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --link-id "$LINK_ID"
-riido meeting card-delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --card-id "$CARD_ID"
-riido meeting card-convert "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --card-id "$CARD_ID" --title "후속 작업"
-```
-
-실제로 실행할 명령 하나에 `--confirm --idempotency-key <고유 키>`를 붙이세요. 같은 요청을 재시도할 때만 같은 키를 씁니다. 처음 실행할 때 해당 워크스페이스의 미팅 링크·보드 관리 권한에 동의합니다. 미팅 자체를 휴지통으로 옮기는 권한은 별도입니다.
-
-일반 미팅을 휴지통으로 옮기려면 먼저 제목과 수정 시각을 확인하세요. 미리보기의 updatedAt 값을 사용해 실행하면 그사이 변경된 미팅은 보호됩니다. 재시도에는 같은 수정 시각과 키를 사용하세요.
-
-```sh
-riido meeting delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --json
-riido meeting delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --confirm --expected-updated-at "$UPDATED_AT" --idempotency-key meeting-trash-1
-```
-
 연결된 미팅이 있을 때 `riido meeting get '미팅 ID' --team-id '미팅 소유 팀 ID'`로 본문과 보드를 읽을 수 있습니다. 작업 자료 목록에는 Riido에 저장된 링크와 첨부·Figma 참조가, 저장소 목록에는 연결된 저장소·PR 정보가 나옵니다. 스크립트용 출력은 `--json`을 붙이세요. 검색 결과에 다음 커서가 있으면 같은 검색 조건으로 `--cursor`에 그 값을 넣어 이어 읽으세요.
 
 ## 5. 웹에서 에이전트에게 요청
@@ -364,59 +105,63 @@ riido meeting delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_
 
 개인 터미널에서 실행한 CLI는 로그인한 계정의 권한을 사용합니다. 외부 코딩 도구가 같은 터미널에서 명령을 실행하는 경우도 여기에 해당할 수 있습니다. riido capabilities --json의 modes에서 명령별 지원 모드를 확인하세요. --json은 출력 형식이고 --no-input은 사용자 입력 여부를 정합니다.
 
-## 6. 터미널에서 댓글 쓰기와 세션 요약 보내기
+## 6. 작업에 댓글 쓰기
 
 먼저 --dry-run으로 계정과 대상 작업을 확인하세요. 처음 댓글을 작성할 때 브라우저에서 해당 워크스페이스의 권한을 한 번 승인합니다. 같은 로그인에서는 해당 워크스페이스의 댓글 권한을 재사용합니다. 다른 워크스페이스나 새 로그인에서는 다시 승인합니다. `--no-input` 실행은 인증 창을 열지 않습니다. 사용자 확인이 필요하다는 안내가 뜨면 터미널에서 대화형으로 실행하세요. 응답이 중간에 끊기면 같은 본문과 같은 --idempotency-key로 다시 실행하세요. 새 댓글에는 새 키를 쓰세요. 브라우저에서 허용하는 워크스페이스 권한과 운영체제에서 확인하는 기기 소유자는 별개입니다. 이미 허용한 작업에서 창이 반복되면 창의 종류, CLI 버전과 직전 승인 후 경과 시간을 제보해 주세요.
 
 ```sh
 riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니다.' --idempotency-key review-1 --dry-run
+```
+
+검토한 댓글을 실제로 등록하려면 아래 명령을 실행하세요. 같은 키를 다른 댓글에 사용하지 마세요.
+
+```sh
 riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니다.' --idempotency-key review-1
 ```
 
-작업과 하위 작업의 댓글·답글에 이모지로 반응할 수 있습니다. 이 기기에서 해당 워크스페이스에 처음 반응할 때 브라우저에서 반응 권한을 승인하세요. 같은 댓글에 같은 이모지를 다시 보내도 한 번만 집계됩니다.
-
-```sh
-riido work comments "$WORK_ID" --team-id "$TEAM_ID" --json
-riido comment react --work "$WORK_ID" --team-id "$TEAM_ID" --comment-id "$COMMENT_ID" --emoji '👍' --idempotency-key thumbs-up-1
-```
-
-외부 세션 쓰기는 staging에서만 사용할 수 있습니다. 세션 요약은 본인이 요청했고 실행이 끝난 네이티브 세션에 보낼 수 있습니다. `thread list`에 작업 이력이 보여도 연결하려면 현재 계정이 해당 에이전트에 접근할 수 있어야 합니다. 접근 가능한 에이전트의 완료된 실행을 고르고, `session link`가 반환한 lease ID를 `session push`에 사용하세요. staging에서 처음 연결할 때 해당 워크스페이스의 세션 권한을 승인하세요.
-
-```sh
-riido thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID"
-THREAD_ID='대상 스레드 ID'
-riido session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --idempotency-key link-1
-LEASE_ID='연결 결과의 lease ID'
-riido session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1
-```
-
-push가 돌려준 작업 ID로 riido job status <JOB-ID> 또는 riido job wait <JOB-ID>를 실행하세요. 대기 중에는 riido job cancel <JOB-ID>로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido run --help에서 확인하세요.
-
 ## 7. 작업을 만들고 완료하기
 
-macOS·Linux용 v0.1.42에서 작업 생성, 제목·상태 변경, 시작·완료를 사용할 수 있습니다. 처음 저장할 때 브라우저에서 작업을 변경할 워크스페이스를 확인하고 승인하세요. 같은 계정과 기기의 유효한 로그인에서는 이 권한을 계속 사용합니다. v0.1.42에서는 생성 시 본문·참여자·라벨을 지정할 수 있고, 기존 작업은 제목과 상태를 고칠 수 있습니다.
+첫 작업을 만들 때는 2단계에서 고른 워크스페이스와 팀 ID를 사용하세요. 아래 미리보기로 저장할 위치와 제목을 확인하세요. 아직 작업은 생성되지 않습니다.
 
 ```sh
-riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --dry-run
-riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토'
-WORK_ID='생성 명령이 출력한 작업 ID'
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --idempotency-key release-review-1 --dry-run
+```
+
+입력이 맞으면 다음 명령으로 저장하세요. 처음 저장할 때 브라우저에서 해당 워크스페이스의 작업 변경 권한을 승인합니다. 응답이 중간에 끊기면 같은 키와 같은 입력으로 재시도하세요. 새 작업에는 새 키를 쓰세요.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --idempotency-key release-review-1
+```
+
+생성 결과의 작업 ID를 넣어 제목과 상태를 확인하세요.
+
+```sh
+WORK_ID='생성 결과의 작업 ID'
+riido work get "$WORK_ID" --team-id "$TEAM_ID"
+```
+
+이제 필요한 동작만 선택하세요. 아래 명령은 각각 작업을 시작하고, 제목을 고치고, 완료합니다.
+
+```sh
 riido work start "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+```
+
+```sh
 riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 최종 검토'
+```
+
+```sh
 riido work done "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 ```
 
 진행과 완료는 팀에서 정한 순서의 첫 진행·완료 상태를 사용합니다. 다른 상태를 선택하려면 `riido work options statuses`로 ID를 확인하고 `--status-id`로 지정하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
 
-## 8. 작업 또는 하위 작업의 추정치 편집
+## 문제가 생기면
 
-`riido work update --help`에서 `--estimate`를 제공하는 CLI와 서버에서 사용할 수 있습니다. 먼저 팀의 추정 방식과 허용값을 확인하세요. 처음 저장할 때 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 한 번 동의하면 로그아웃하거나 권한을 철회할 때까지 이 동의를 재사용합니다. 티셔츠 방식은 XS, S, M, L, XL에 각각 1~5를 사용합니다. 0을 저장할 수 있고, 빈 값으로 되돌릴 때는 `--clear-estimate`를 사용하세요.
-
-```sh
-riido work options estimates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
-riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --estimate 3
-riido work get "$WORK_ID" --team-id "$TEAM_ID"
-riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-estimate
-```
+- 명령을 찾을 수 없으면 `"$HOME/.riido/bin/riido" --version`을 확인하고 설치 시 안내한 PATH 설정을 적용하세요.
+- `AUTH_REQUIRED`이면 `riido config get profile`과 로그인 계정을 확인하세요. 해당 프로필에서 새 로그인이 필요한 경우에만 브라우저 승인을 다시 진행하세요.
+- 특정 작업만 보이지 않으면 같은 계정으로 웹에서 해당 작업을 여세요. API 연결은 `riido doctor --check-api`로 확인합니다.
+- 직접 요청하지 않은 승인 창은 취소하세요. 승인이 반복되면 브라우저 동의인지 기기 소유자 확인인지 구별하고, 직전 승인 후 지난 시간과 CLI 버전·명령 이름·오류 코드·요청 ID를 알려 주세요. 비밀번호·토큰·인증 링크·본문은 제외하세요.
 
 ## 업데이트 후 이전 버전으로 돌아가기
 
@@ -428,6 +173,10 @@ riido --version
 riido doctor
 ```
 
+설치 중 오류가 나면 먼저 현재 버전을 확인하세요. 설치가 끝난 뒤에도 `.riido-install.lock` 안내가 계속 나오면 해당 폴더를 보존하고 사용한 명령과 버전을 지원팀에 알려 주세요. 이전 설치 파일 복구에 필요할 수 있습니다.
+
+## staging 설치본 복구와 세션 요약 전송
+
 staging은 다음 명령으로 현재 검증 채널의 설치본을 복원합니다. 버전 고정과 채널 지정은 각각 사용하세요. 설치 후 `--version`과 `capabilities`로 필요한 명령과 버전을 확인하세요.
 
 ```sh
@@ -436,12 +185,445 @@ riido-staging --version
 riido-staging capabilities
 ```
 
-설치 중 오류가 나면 먼저 현재 버전을 확인하세요. 설치가 끝난 뒤에도 `.riido-install.lock` 안내가 계속 나오면 해당 폴더를 보존하고 사용한 명령과 버전을 지원팀에 알려 주세요. 이전 설치 파일 복구에 필요할 수 있습니다.
+외부 세션 쓰기는 production에서 제공하지 않습니다. 아래 예제는 기능이 활성화된 staging 환경에서만 사용하세요. staging에서 로그인한 뒤 staging의 워크스페이스와 작업 ID를 사용하세요.
 
-## 문제가 생기면
+세션 요약은 본인이 요청했고 실행이 끝난 네이티브 세션에 보낼 수 있습니다. `thread list`에 작업 이력이 보여도 연결하려면 현재 계정이 해당 에이전트에 접근할 수 있어야 합니다. 접근 가능한 에이전트의 완료된 실행을 고르고, `session link`가 반환한 lease ID를 `session push`에 사용하세요. staging에서 처음 연결할 때 해당 워크스페이스의 세션 권한을 승인하세요.
 
-- 명령을 찾을 수 없으면 `"$HOME/.riido/bin/riido" --version`을 확인하고 설치 시 안내한 PATH 설정을 적용하세요.
-- `AUTH_REQUIRED`이면 `riido config get profile`과 로그인 계정을 확인하세요. 해당 프로필에서 새 로그인이 필요한 경우에만 브라우저 승인을 다시 진행하세요.
-- `session link`에서 대상 스레드를 찾을 수 없으면 로그인한 계정과 작업·스레드 ID를 확인하세요. 웹에서 사용할 수 있는 에이전트에 직접 새 실행을 요청하고, 실행이 끝나면 해당 스레드 ID로 연결할 수 있습니다.
-- 특정 작업만 보이지 않으면 같은 계정으로 웹에서 해당 작업을 여세요. API 연결은 `riido doctor --check-api`로 확인합니다.
-- 지원을 요청할 때는 명령 이름, CLI 버전, 오류 코드와 요청 ID를 알려주세요. 비밀번호·토큰·작업 본문은 제외하세요.
+```sh
+riido-staging thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID"
+```
+
+내가 요청해 실행이 끝난 스레드 ID를 선택하세요.
+
+```sh
+THREAD_ID='대상 스레드 ID'
+riido-staging session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --idempotency-key link-1
+```
+
+연결 결과의 lease ID를 넣고 전송할 내용을 확인하세요.
+
+```sh
+LEASE_ID='연결 결과의 lease ID'
+riido-staging session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1
+```
+
+push가 돌려준 작업 ID로 riido-staging job status <JOB-ID> 또는 riido-staging job wait <JOB-ID>를 실행하세요. 대기 중에는 riido-staging job cancel <JOB-ID>로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido-staging run --help에서 확인하세요.
+
+`session link`에서 대상 스레드를 찾을 수 없으면 로그인한 계정과 작업·스레드 ID를 확인하세요. 웹에서 사용할 수 있는 에이전트에 직접 새 실행을 요청하고, 실행이 끝나면 해당 스레드 ID로 연결할 수 있습니다.
+
+## Windows 서명 패키지 공개 후 설치 조건
+
+Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 5단계 웹 에이전트 경로를 사용하세요.
+
+## 개발 빌드 · staging에서 검증 중인 기능
+
+이 아래는 개발 빌드의 예제입니다. 공개된 `riido`와 `riido-staging`에서 지원하지 않는 명령과 옵션이 포함됩니다. 개발 빌드를 실행하는 터미널에서 `riido --version`과 `riido capabilities`를 확인하고 staging 계정과 팀의 ID를 사용하세요. 예제의 `--profile staging`은 해당 명령에만 적용됩니다.
+
+예제의 요청 키와 작업 키는 테스트용입니다. 새 요청에는 새 키를 사용하세요. 미리보기 뒤 실행을 원하지 않으면 그 단계에서 멈추세요.
+
+## 개발 빌드 · 작업과 하위 작업의 추정치 편집
+
+`riido work update --help`에서 `--estimate`를 제공하는 CLI와 서버에서 사용할 수 있습니다. 먼저 팀의 추정 방식과 허용값을 확인하세요. 처음 저장할 때 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 한 번 동의하면 로그아웃하거나 권한을 철회할 때까지 이 동의를 재사용합니다. 티셔츠 방식은 XS, S, M, L, XL에 각각 1~5를 사용합니다. 0을 저장할 수 있고, 빈 값으로 되돌릴 때는 `--clear-estimate`를 사용하세요.
+
+```sh
+riido work options estimates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
+```
+
+값을 지정하거나 지우는 예제입니다. 원하는 한 줄만 선택하고 미리보기를 확인한 뒤 `--dry-run`을 빼고 저장하세요.
+
+```sh
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --estimate 3 --dry-run --profile staging
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-estimate --dry-run --profile staging
+```
+
+저장한 뒤 작업을 다시 조회하세요.
+
+```sh
+riido work get "$WORK_ID" --team-id "$TEAM_ID" --profile staging
+```
+
+## 개발 빌드 · 대기함 요청 접수와 처리
+
+개인 CLI의 `riido capabilities`에 `intake list`와 `intake get`이 표시되고 서버가 대기함 조회를 지원하면, 팀에서 접수한 요청을 볼 수 있습니다. 기본 목록에는 열린 요청이 표시됩니다. 승인·거절된 요청은 `--closed`로 조회하세요. 상세 조회에 `--body`를 붙이면 요청 본문도 읽을 수 있습니다.
+
+```sh
+riido intake list --team-id "$TEAM_ID" --profile staging
+riido intake list --team-id "$TEAM_ID" --closed --page 1 --limit 20 --profile staging
+riido intake get '목록의 요청 id' --team-id "$TEAM_ID" --body --profile staging
+```
+
+대기함을 관리할 때는 처음 한 번 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 동의하세요. 같은 로그인에서 이 동의를 다시 사용합니다. --dry-run은 변경할 대상과 입력을 보여 줍니다. 응답을 받지 못한 경우 같은 --idempotency-key와 입력으로 재시도하세요.
+
+```sh
+riido intake create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "새 요청" --idempotency-key intake-demo-1 --dry-run --profile staging
+riido intake update "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "수정한 요청" --dry-run --profile staging
+riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --to task --dry-run --profile staging
+```
+
+원하는 한 줄의 미리보기를 확인한 뒤 `--dry-run`을 빼고 저장하세요. 기존 요청을 편집하거나 승인할 때는 해당 요청 ID가 필요합니다.
+
+`approve`는 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
+
+## 개발 빌드 · 백로그와 스프린트 관리
+
+backlog sections로 현재 팀의 섹션 ID와 순서를 확인할 수 있습니다. 이미 승인한 워크스페이스 계획 관리 권한으로 항목을 생성·편집·취소·복구하고 섹션 이름과 순서를 바꿀 수 있습니다. 섹션 삭제 시 안에 있는 활성 항목까지 휴지통으로 옮기려면 --include-items를 지정하세요.
+
+```sh
+riido backlog sections --team-id "$TEAM_ID" --profile staging
+```
+
+목록의 섹션 ID를 넣고 먼저 미리보기를 확인하세요. 저장할 명령에서만 `--dry-run`을 빼세요.
+
+```sh
+riido backlog create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --section-id "$SECTION_ID" --title "다음 개선" --dry-run --profile staging
+riido backlog section-move "$SECTION_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --position 1 --dry-run --profile staging
+```
+
+팀의 현재 스프린트와 전체 일정을 확인하세요. 반복 일정이 실행 중인 팀에서 create는 다음 기간에 스프린트 한 건을 추가합니다. update로 제목·설명을 편집하고 add-work와 remove-work로 작업을 편입·제외합니다. delete는 예정된 스프린트 한 건을 취소합니다. 같은 워크스페이스에서 이미 동의한 계획 관리 권한을 재사용합니다.
+
+```sh
+riido sprint current --team-id "$TEAM_ID" --profile staging
+riido sprint list --team-id "$TEAM_ID" --page 1 --limit 20 --profile staging
+riido sprint get "$SPRINT_ID" --team-id "$TEAM_ID" --profile staging
+riido sprint add-work "$SPRINT_ID" --work-id "$WORK_ID" --team-id "$TEAM_ID" --workspace "$WORKSPACE_ID" --dry-run --profile staging
+```
+
+## 개발 빌드 · 휴지통에서 영구 삭제
+
+휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 첫 페이지부터 다시 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 취소하면 항목은 휴지통에 남습니다. --status로 완료 여부를 확인할 수 있고, --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
+
+```sh
+riido work delete-preview "$DELETED_ID" --workspace "$WORKSPACE_ID" --json --profile staging
+```
+
+앞에서 확인한 버전을 넣고 삭제할 때만 승인 창을 여세요.
+
+```sh
+riido work delete "$DELETED_ID" --workspace "$WORKSPACE_ID" --version "$PREVIEW_VERSION" --profile staging
+```
+
+처리 결과만 다시 확인하려면 다음 명령을 사용하세요.
+
+```sh
+riido work delete "$DELETED_ID" --workspace "$WORKSPACE_ID" --version "$PREVIEW_VERSION" --status --profile staging
+```
+
+## 개발 빌드 · 작업 첨부 파일 저장과 삭제
+
+개인 CLI에서 resource list로 첨부 파일 ID를 찾으세요. 링크 ID로는 첨부를 저장하거나 삭제할 수 없습니다. --output에는 저장할 파일 이름까지 입력합니다.
+
+```sh
+riido resource list --work "$WORK_ID" --team-id "$TEAM_ID" --json --profile staging
+```
+
+목록에 표시된 첨부 파일 ID를 넣어 원하는 경로에 다운로드하세요.
+
+```sh
+riido resource download --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --output ./brief.pdf --profile staging
+```
+
+같은 경로에 파일이 있으면 중단합니다. 기존 파일을 교체할 때만 --overwrite를 추가하세요. 전송이 중단되거나 크기가 다르면 새 파일로 교체하지 않습니다.
+
+첨부 삭제는 되돌릴 수 없습니다. 먼저 작업과 파일 정보를 확인하고, 결과에 표시된 버전을 사용해 브라우저에서 한 건씩 승인하세요. --json 또는 --no-input을 사용하면 승인 링크를 출력합니다. 링크를 여는 것만으로 삭제되지 않습니다.
+
+```sh
+riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --profile staging
+```
+
+대상 작업과 파일명·크기를 확인하세요. 삭제하려는 파일이 맞을 때만 다음 명령으로 승인을 요청하세요.
+
+```sh
+riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --version "$VERSION" --confirm --profile staging
+```
+
+같은 버전으로 삭제가 완료됐는지 다시 확인할 수 있습니다.
+
+```sh
+riido resource delete --work "$WORK_ID" --team-id "$TEAM_ID" --file-id "$FILE_ID" --version "$VERSION" --status --profile staging
+```
+
+## 개발 빌드 · 본문 편집과 버전 복원
+
+개인 CLI에서 작업(component), 백로그(backlog), 대기 항목(intake), 미팅(meeting)의 현재 본문을 먼저 확인하세요. get에는 항목 ID를 넣고, 이후 명령에는 결과의 document_id를 사용하세요. revision은 저장 직전 확인할 현재 본문의 수정 버전입니다.
+
+```sh
+riido document get "$RESOURCE_ID" --kind backlog --team-id "$TEAM_ID" --json --profile staging
+```
+
+응답의 `document_id`와 현재 `revision`을 각각 `DOCUMENT_ID`와 `REVISION`에 넣으세요.
+
+```sh
+riido document history "$DOCUMENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --limit 20 --json --profile staging
+```
+
+이력에서 확인할 버전의 ID를 `VERSION_ID`에 넣으세요.
+
+```sh
+riido document version "$DOCUMENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --version-id "$VERSION_ID" --json --profile staging
+```
+
+백로그와 검토 전 대기 항목은 --file로 1 MiB 이하의 UTF-8 Markdown 파일을 읽거나 --description으로 본문을 직접 입력할 수 있습니다. 본문 전체를 교체하므로 내용을 먼저 확인하세요. 비울 때는 --clear만 사용하세요.
+
+```sh
+riido document edit "$DOCUMENT_ID" --kind backlog --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --expected-revision "$REVISION" --file ./body.md --dry-run --profile staging
+```
+
+복원하려면 위에서 조회한 백로그의 버전 ID와 현재 문서의 수정 버전을 사용하세요. 편집 후에는 먼저 `document get`을 다시 실행해 `REVISION`을 갱신하세요. 복원 전후 본문은 이력에 남습니다.
+
+```sh
+riido document restore "$DOCUMENT_ID" --kind backlog --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --expected-revision "$REVISION" --version-id "$VERSION_ID" --dry-run --profile staging
+```
+
+미리보기는 로컬에서 입력값만 검사합니다. 저장하려면 --dry-run을 --confirm --idempotency-key <고유 키>로 바꾸세요. 문서 편집과 복원은 워크스페이스별로 따로 동의합니다. 같은 요청을 다시 보낼 때만 같은 키를 사용하세요. 충돌이 발생하면 get으로 바뀐 내용을 확인한 후 다시 편집하세요.
+
+## 개발 빌드 · 받은 알림과 구독 관리
+
+개인 CLI에서 받은 알림과 멘션을 페이지별로 확인합니다. --unread는 읽지 않은 알림만 표시합니다. 접근 가능한 관련 작업은 링크로 열 수 있습니다. 읽음 처리는 선택한 워크스페이스에서 내 알림 한 건에 적용됩니다.
+
+```sh
+riido inbox list --workspace "$WORKSPACE_ID" --unread --limit 20 --profile staging
+riido inbox mentions --workspace "$WORKSPACE_ID" --page 1 --json --profile staging
+```
+
+목록에서 읽음으로 바꿀 알림의 ID를 선택하세요.
+
+```sh
+riido inbox read "$NOTIFICATION_ID" --workspace "$WORKSPACE_ID" --profile staging
+```
+
+내가 볼 수 있는 작업·미팅·댓글의 알림 구독을 확인하거나 변경합니다. 댓글 답글은 원 댓글과 같은 구독을 사용합니다. 직접 멘션 알림은 구독을 해제해도 받을 수 있습니다.
+
+```sh
+riido inbox subscription "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
+```
+
+미팅을 구독하려면 아래 명령을 실행하세요.
+
+```sh
+riido inbox subscribe "$MEETING_ID" --kind meeting --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
+```
+
+댓글의 알림 구독을 해제하려면 해당 댓글 ID를 사용하세요.
+
+```sh
+riido inbox unsubscribe "$COMMENT_ID" --kind comment --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
+```
+
+## 개발 빌드 · 댓글에 이모지로 반응하기
+
+작업과 하위 작업의 댓글·답글에 이모지로 반응할 수 있습니다. 이 기기에서 해당 워크스페이스에 처음 반응할 때 브라우저에서 반응 권한을 승인하세요. 같은 댓글에 같은 이모지를 다시 보내도 한 번만 집계됩니다.
+
+```sh
+riido work comments "$WORK_ID" --team-id "$TEAM_ID" --json --profile staging
+```
+
+목록의 댓글 ID를 선택하세요. 반응을 추가하려면 확인한 명령에서 `--dry-run`을 빼세요.
+
+```sh
+riido comment react --work "$WORK_ID" --team-id "$TEAM_ID" --comment-id "$COMMENT_ID" --emoji '👍' --idempotency-key thumbs-up-1 --dry-run --profile staging
+```
+
+## 개발 빌드 · 미팅 검색과 반복 일정 설정
+
+연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다.
+
+```sh
+riido meeting list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json --profile staging
+```
+
+미팅 템플릿을 제목으로 찾으려면 아래 명령을 사용하세요. 검색어를 생략하면 팀 템플릿을 페이지별로 볼 수 있습니다. 반복 일정이 있으면 설정한 시간대와 다음 발생일을 함께 표시합니다.
+
+```sh
+riido meeting templates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query "주간" --limit 20 --json --profile staging
+```
+
+목록에서 템플릿 ID와 수정 시각(updatedAt)을 확인하고 시작일을 YYYY-MM-DD로 지정하세요. from-template은 템플릿의 시각을 UTC 기준으로 적용해 한 건만 만듭니다. repeat는 팀의 반복 일정을 새로 설정하거나 기존 반복 일정을 변경합니다. 주기는 daily, weekly, monthly 중에서 고르고 주간 반복에만 요일을 지정하세요.
+
+```sh
+riido meeting from-template "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --start "$START_DATE" --expected-updated-at "$UPDATED_AT" --dry-run --profile staging
+riido meeting repeat "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --start "$START_DATE" --expected-updated-at "$UPDATED_AT" --frequency weekly --days mon,wed --timezone Asia/Seoul --dry-run --profile staging
+```
+
+미리보기를 확인한 뒤 실행할 명령에서 `--dry-run`을 `--confirm --idempotency-key <고유 키>`로 바꾸세요. 워크스페이스별 미팅 생성·반복 설정 동의가 필요합니다. 같은 요청을 다시 보낼 때만 같은 키를 사용하세요. 템플릿이 변경된 경우 목록에서 다시 확인하세요.
+
+## 개발 빌드 · 미팅 링크·보드 관리와 휴지통 이동
+
+미팅에 저장된 링크는 링크 ID·제목·URL로 조회할 수 있습니다. JSON 출력에는 설명과 다음 페이지 번호도 포함됩니다.
+
+```sh
+riido meeting links "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --limit 20 --json --profile staging
+```
+
+개인 CLI에서 미팅 링크나 보드 항목을 바꿀 때는 먼저 아래 명령으로 변경 내용을 미리 확인하세요. 미리보기는 로그인이나 저장을 요청하지 않습니다. 보드 항목을 작업으로 전환하면 같은 팀에 후속 작업이 생기고 원래 미팅과 연결됩니다.
+
+```sh
+riido meeting link-add "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --url https://example.org/notes --name "회의 자료" --profile staging
+riido meeting link-edit "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --link-id "$LINK_ID" --name "최종 자료" --profile staging
+riido meeting link-delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --link-id "$LINK_ID" --profile staging
+riido meeting card-delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --card-id "$CARD_ID" --profile staging
+riido meeting card-convert "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --card-id "$CARD_ID" --title "후속 작업" --profile staging
+```
+
+실제로 실행할 명령 하나에 `--confirm --idempotency-key <고유 키>`를 붙이세요. 같은 요청을 재시도할 때만 같은 키를 씁니다. 처음 실행할 때 해당 워크스페이스의 미팅 링크·보드 관리 권한에 동의합니다. 미팅 자체를 휴지통으로 옮기는 권한은 별도입니다.
+
+일반 미팅을 휴지통으로 옮기려면 먼저 제목과 수정 시각을 확인하세요. 미리보기의 updatedAt 값을 사용해 실행하면 그사이 변경된 미팅은 보호됩니다. 재시도에는 같은 수정 시각과 키를 사용하세요.
+
+```sh
+riido meeting delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --json --profile staging
+```
+
+미팅이 맞다면 수정 시각을 넣어 휴지통으로 이동하세요.
+
+```sh
+riido meeting delete "$MEETING_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --confirm --expected-updated-at "$UPDATED_AT" --idempotency-key meeting-trash-1 --profile staging
+```
+
+## 개발 빌드 · 관리자용 조직 변경과 건별 승인
+
+개인 CLI에서 관리 중인 워크스페이스 ID를 직접 지정하세요. 새 워크스페이스를 만들 때도 현재 관리자 권한을 확인할 워크스페이스가 필요합니다. 소속 팀의 관리자는 그 팀의 이름 변경과 삭제를 요청할 수 있습니다.
+
+```sh
+riido workspace admin-access --workspace "$WORKSPACE_ID" --profile staging
+```
+
+변경하려는 팀과 새 이름을 확인한 뒤 승인 요청을 만드세요.
+
+```sh
+riido workspace admin-change team-rename --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --name "제품 기획" --profile staging
+```
+
+브라우저에서 같은 계정으로 5분 안에 변경을 승인하거나 거절합니다. --json 또는 --no-input을 사용하면 응답의 승인 링크를 직접 여세요. pending은 승인 대기, executing은 처리 중, applied는 완료, declined는 거절입니다. unknown이면 다시 요청하기 전에 웹 설정에서 실제 결과를 확인하세요.
+
+```sh
+riido workspace admin-status --request-id "$REQUEST_ID" --profile staging
+```
+
+workspace-create와 workspace-rename은 --name을 사용합니다. team-create는 --name과 --team-key로 비공개 팀을 만듭니다. workspace-delete 또는 team-delete를 요청하면 승인 화면에 영향을 받는 멤버 수가 표시됩니다. 팀 삭제에는 --team-id가 필요합니다.
+
+member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
+
+## 개발 빌드 · 호출 제한과 저장 결과 확인
+
+개인 CLI의 일반 조회에서 서버가 429 또는 503으로 5초 이내 대기 시간을 지정하면, 남은 실행 시간 안에서 한 번 더 조회합니다. 대기 중에는 Ctrl+C로 중단할 수 있습니다. 작업 목록은 마지막으로 받은 nextCursor를 --cursor에 넣고 팀과 필터를 유지하세요.
+
+아래 예제는 작업을 한 건 생성합니다. 이미 저장을 시도했다면 다음 조회 명령에 원래 사용한 키를 넣으세요.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "검토" --idempotency-key review-01 --profile staging
+```
+
+작업 생성·수정·시작·완료·보관·복구의 응답을 놓쳤다면 같은 계정과 요청 키로 저장 결과를 확인하세요. found가 true이면 workId로 작업을 조회하세요. false이면 아직 저장 처리 중일 수 있습니다. 재시도할 때는 처음과 같은 입력과 키를 사용하세요. 다른 작업에는 새 키를 지정하세요.
+
+```sh
+riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotency-key review-01 --json --profile staging
+```
+
+## 개발 빌드 · 여러 작업을 확인한 뒤 한 번에 변경하기
+
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다.
+
+```sh
+riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
+```
+
+첫 명령의 data.confirmation 값을 CONFIRMATION에 넣으세요. 대상이나 버전이 달라지면 실행 전에 중단됩니다. 일부만 성공하면 같은 대상·요청 키로 미리보기를 다시 실행해 새 확인 값을 사용하세요. 이미 저장한 항목(already_saved)은 건너뜁니다. 결과가 불확실한 항목(unconfirmed)은 항목별 idempotencyKey를 work receipt에 넣어 확인할 수 있습니다. 새 변경에는 새 요청 키를 사용하세요.
+
+```sh
+riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --confirm "$CONFIRMATION" --no-input --json --profile staging
+```
+
+영구 삭제는 work delete-preview로 휴지통 대상과 하위 항목을 확인하고 work delete로 건별 승인합니다. 휴지통 밖 하위 항목은 먼저 정리하세요.
+
+## 개발 빌드 · 내 에이전트 실행 시작과 중지
+
+실행 제어는 서버에 해당 기능이 배포되고 테스트 에이전트가 연결된 환경에서만 실행할 수 있습니다. 이 예제는 외부 세션에 요약을 보내는 기능과 별개입니다.
+
+개인 CLI에서 팀 작업을 지정하고 에이전트를 시작할 수 있습니다. 워크스페이스마다 첫 실행에 브라우저에서 동의합니다. 먼저 --dry-run으로 대상을 확인하세요. AGENT_OFFLINE 경고가 나오면 에이전트를 실행하는 기기에서 연결을 복구한 뒤 다시 확인하세요. 실행할 준비가 되면 같은 입력으로 --confirm을 사용하세요. 한 요청을 다시 시도할 때는 같은 키를 사용하고 새 요청에는 다른 키를 사용하세요.
+
+```sh
+riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --dry-run --profile staging
+```
+
+대상과 메시지를 확인한 뒤 실행을 시작하세요.
+
+```sh
+riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --confirm --json --profile staging
+```
+
+시작 결과의 thread_id, assignment_id, run_id로 본인의 실행을 지정합니다. 후속 메시지를 보낸 뒤에는 최신 결과의 ID를 사용하세요. 도구 승인과 다른 에이전트 호출은 웹에서 진행하세요.
+
+```sh
+riido agents send "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --thread-id "$THREAD_ID" --assignment-id "$ASSIGNMENT_ID" --run-id "$RUN_ID" --message "이번 주 작업으로 좁혀 줘" --idempotency-key follow-1 --confirm --profile staging
+```
+
+실행을 중지할 때는 현재 실행의 ID를 다시 확인하세요.
+
+```sh
+riido agents stop "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --thread-id "$THREAD_ID" --assignment-id "$ASSIGNMENT_ID" --run-id "$RUN_ID" --idempotency-key stop-1 --confirm --profile staging
+```
+
+## 개발 빌드 · 팀 대시보드와 작업 보고서
+
+팀 관리자 또는 해당 팀에 참여한 워크스페이스 관리자는 생성일 기준으로 팀 작업과 백로그·대기함 건수를 조회할 수 있습니다. --from과 --through는 웹과 같은 UTC 기준이며 양쪽 날짜를 포함합니다. 하루만 조회하려면 --from만 입력하세요.
+
+```sh
+riido workspace admin-access --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
+riido workspace dashboard --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --from 2026-12-01 --through 2026-12-07 --limit 20 --page 1 --json --profile staging
+```
+
+상태별 합계와 마감 임박·기한 초과 건수는 기간 전체 기준입니다. 마감 지표는 완료·취소 작업을 제외하며 상태별 합계와 겹칠 수 있습니다. 진행 전·진행 중·완료 작업은 한 페이지에 기본 20건, 최대 100건씩 표시합니다. nextPage가 있으면 같은 조건에서 --page에 해당 번호를 입력하세요.
+
+## 개발 빌드 · 요금제와 청구 내역 확인
+
+워크스페이스 관리자는 현재 요금제와 체험 여부, 다음 갱신일, 최근 결제 상태와 청구 예정 금액을 조회할 수 있습니다. 예정 금액은 현재 구독 기준입니다. 견적이 비어 있으면 청구 화면에서 직접 확인하세요.
+
+```sh
+riido workspace billing --workspace "$WORKSPACE_ID" --json --profile staging
+```
+
+요금제 변경과 구독 취소는 plans에서, 결제 내역은 billing에서 확인하세요. 변경 전 워크스페이스, 비용과 적용일을 검토하고 화면에서 최종 승인하세요. 승인 전에 창을 닫으면 변경이 적용되지 않습니다. 결과가 불분명하면 다시 조회한 뒤 같은 변경을 진행하세요. --json이나 --no-input을 붙이면 브라우저를 열지 않고 두 설정 주소를 제공합니다.
+
+```sh
+riido workspace billing --workspace "$WORKSPACE_ID" --open plans --profile staging
+```
+
+청구 내역을 열려면 다음 명령을 실행하세요. 무료 요금제에서는 요금제 선택 화면으로 이동합니다.
+
+```sh
+riido workspace billing --workspace "$WORKSPACE_ID" --open billing --profile staging
+```
+
+## 개발 빌드 · 외부 서비스 연결 관리
+
+워크스페이스 관리자는 github, figma, slack, google-calendar 중 하나를 선택해 연결 상태를 조회합니다. --open을 붙여 해당 설정 화면에서 연결하거나 연결을 해제하세요. 서비스 제공자 화면에서 요청한 권한과 계정을 확인하고, 승인하거나 취소한 뒤 같은 명령으로 상태를 다시 확인하세요.
+
+```sh
+riido workspace integration github --workspace "$WORKSPACE_ID" --json --profile staging
+```
+
+connected는 연결됨, disconnected는 연결 안 됨, update는 연동 업데이트 필요, error는 확인 실패입니다. --json과 --no-input을 사용하면 브라우저 대신 settingsUrl로 이동할 수 있습니다.
+
+```sh
+riido workspace integration github --workspace "$WORKSPACE_ID" --open --profile staging
+```
+
+## 개발 빌드 · 반복 인증과 오류를 요청 ID로 확인하기
+
+진단은 기본적으로 꺼져 있습니다. 필요한 터미널에서 RIIDO_CLI_DIAGNOSTICS_DIR을 개인 폴더의 절대 경로로 지정하고 문제를 재현하세요. 같은 폴더를 지정한 상태에서 개인 CLI로 최근 7일의 명령별 통계를 조회합니다. 에이전트 실행도 같은 환경 변수가 설정돼 있을 때만 기록됩니다.
+
+```sh
+export RIIDO_CLI_DIAGNOSTICS_DIR="$HOME/.riido-diagnostics"
+riido whoami --json --profile staging
+riido doctor --usage --json --profile staging
+```
+
+REQUEST_ID는 제보할 명령 결과의 request_id입니다. 명령 이름, CLI 버전, 운영체제, 사용자·에이전트 모드, 종료 코드, 소요 시간, 요청 ID와 인증 발생 여부를 기록합니다. staging 검증용 설치본은 stage- 뒤에 8자리 커밋 번호가 붙어 버전별로 구분됩니다. 기존에 dev로 기록된 요청은 그대로 남습니다. 인자·토큰·본문·계정과 작업 ID는 기록하지 않습니다. 진단 파일은 기기에만 저장합니다. 공유할 때는 해당 요청의 조회 결과를 사용하세요.
+
+```sh
+riido doctor --usage --request-id "$REQUEST_ID" --json --profile staging
+unset RIIDO_CLI_DIAGNOSTICS_DIR
+```
+
+auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 로그인 교체, refreshed는 토큰 갱신입니다. new_approval은 새 쓰기 동의, approval_reused는 기존 동의 재사용입니다. 각각 한 명령에서 여러 번 발생해도 한 번으로 셉니다. OS 확인 창의 노출 횟수와는 차이가 있습니다.
+
+지정 폴더 아래 riido-cli-usage-v1에 UTC 날짜별로 하루 약 4MiB까지 기록합니다. 다음 기록 때 최근 7일 이전 파일을 지웁니다. 환경 변수를 해제하면 기록이 멈추며 기존 파일은 해당 폴더에서 직접 지울 수 있습니다.
