@@ -71,6 +71,7 @@ func completionCatalog() []clicompletion.Command {
 		}
 		user("run "+action, flags+" --lease-id --idempotency-key", "--dry-run")
 	}
+	user(string(mainCommandWorkspace)+" dashboard", "--workspace", "--team-id", "--from", "--through", "--page", "--limit")
 	user(string(mainCommandWorkspace)+" billing", "--workspace", "--open")
 	user(string(mainCommandWorkspace)+" integration", "--workspace", "--open")
 	user(string(mainCommandWorkspace)+" admin-change", "--workspace --name --team-id --team-key --email --role --member-id")

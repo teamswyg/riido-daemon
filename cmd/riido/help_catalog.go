@@ -199,6 +199,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		name: "workspace", summary: "참여 중인 워크스페이스를 보고 기본값을 정합니다.", usage: "riido workspace <명령> [옵션]",
 		subs: []subHelp{
 			{"list", "참여 중인 워크스페이스를 봅니다.", "riido workspace list", []helpEntry{{"--limit <N>", "한 번에 볼 개수 (기본 50, 최대 100)"}, {"--cursor <C>", "다음 페이지"}}, "riido workspace list"},
+			{"dashboard", "관리자가 팀 현황과 작업 목록을 조회합니다.", dashboardUsage, []helpEntry{{"--from <날짜>", "조회 시작일 (UTC)"}, {"--through <날짜>", "마지막 날짜 포함 (UTC)"}, {"--page <번호>", "조회할 페이지"}, {"--limit <건수>", "페이지당 1~100건"}}, "riido workspace dashboard --workspace <ID> --team-id <ID> --from 2026-12-01"},
 			{"billing", "관리자가 구독과 청구 금액을 확인하고 변경 화면을 엽니다.", billingUsage, []helpEntry{{"--open <plans|billing>", "요금제 또는 청구 설정 열기"}}, "riido workspace billing --workspace <ID>"},
 			{"integration", "연결 상태를 확인하고 서비스의 연결·설정·해제 화면을 엽니다.", integrationUsage, []helpEntry{{"--open", "브라우저에서 해당 서비스 설정 열기"}}, "riido workspace integration github --workspace <ID> --open"},
 			{"admin-change", "조직 변경을 요청하고 브라우저에서 한 건씩 승인합니다.", orgChangeUsage, nil, "riido workspace admin-change team-rename --workspace <ID> --team-id <ID> --name QA"},

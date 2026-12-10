@@ -182,6 +182,17 @@ workspace-create와 workspace-rename은 --name을 사용합니다. team-create�
 
 member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
 
+## 팀 대시보드와 작업 보고서
+
+팀 관리자 또는 해당 팀에 참여한 워크스페이스 관리자는 생성일 기준으로 팀 작업과 백로그·대기함 건수를 조회할 수 있습니다. --from과 --through는 웹과 같은 UTC 기준이며 양쪽 날짜를 포함합니다. 하루만 조회하려면 --from만 입력하세요.
+
+```sh
+riido workspace admin-access --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido workspace dashboard --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --from 2026-12-01 --through 2026-12-07 --limit 20 --page 1 --json
+```
+
+상태별 합계와 마감 임박·기한 초과 건수는 기간 전체 기준입니다. 마감 지표는 완료·취소 작업을 제외하며 상태별 합계와 겹칠 수 있습니다. 진행 전·진행 중·완료 작업은 한 페이지에 기본 20건, 최대 100건씩 표시합니다. nextPage가 있으면 같은 조건에서 --page에 해당 번호를 입력하세요.
+
 ## 요금제와 청구 내역 확인
 
 워크스페이스 관리자는 현재 요금제와 체험 여부, 다음 갱신일, 최근 결제 상태와 청구 예정 금액을 조회할 수 있습니다. 예정 금액은 현재 구독 기준입니다. 견적이 비어 있으면 청구 화면에서 직접 확인하세요.
