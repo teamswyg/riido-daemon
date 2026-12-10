@@ -44,6 +44,7 @@ func printContextUsage(w io.Writer) {
 }
 
 func printWorkUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+workReceiptUsage)
 	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
 		fmt.Fprintln(w, "  "+workChangeUsage[action])
 	}

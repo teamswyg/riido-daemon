@@ -182,6 +182,17 @@ workspace-create와 workspace-rename은 --name을 사용합니다. team-create�
 
 member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
 
+## 호출 제한과 저장 결과 확인
+
+개인 CLI의 일반 조회에서 서버가 429 또는 503으로 5초 이내 대기 시간을 지정하면, 남은 실행 시간 안에서 한 번 더 조회합니다. 대기 중에는 Ctrl+C로 중단할 수 있습니다. 작업 목록은 마지막으로 받은 nextCursor를 --cursor에 넣고 팀과 필터를 유지하세요.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "검토" --idempotency-key review-01
+riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotency-key review-01 --json
+```
+
+작업 생성·수정·시작·완료·보관·복구의 응답을 놓쳤다면 같은 계정과 요청 키로 저장 결과를 확인하세요. found가 true이면 workId로 작업을 조회하세요. false이면 아직 저장 처리 중일 수 있습니다. 재시도할 때는 처음과 같은 입력과 키를 사용하세요. 다른 작업에는 새 키를 지정하세요.
+
 ## 팀 대시보드와 작업 보고서
 
 팀 관리자 또는 해당 팀에 참여한 워크스페이스 관리자는 생성일 기준으로 팀 작업과 백로그·대기함 건수를 조회할 수 있습니다. --from과 --through는 웹과 같은 UTC 기준이며 양쪽 날짜를 포함합니다. 하루만 조회하려면 --from만 입력하세요.
