@@ -114,6 +114,9 @@ func printMeetingUsage(w io.Writer) {
 		fmt.Fprintln(w, "  "+entry.usage)
 	}
 	fmt.Fprintln(w, "  "+meetingDeleteUsage)
+	for _, sub := range inboxHelp() {
+		fmt.Fprintln(w, "  "+sub.usage)
+	}
 	for _, sub := range documentHelp() {
 		fmt.Fprintln(w, "  "+sub.usage)
 	}

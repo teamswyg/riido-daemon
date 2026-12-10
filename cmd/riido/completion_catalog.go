@@ -120,6 +120,9 @@ func completionCatalog() []clicompletion.Command {
 	for _, cmd := range intakeWrites {
 		user("intake "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.flags, " "), "--dry-run")
 	}
+	user("inbox list", "--workspace --page --limit", "--unread")
+	user("inbox mentions", "--workspace --page --limit", "--unread")
+	user("inbox read", "--workspace")
 	user(string(mainCommandDocument)+" edit", "--team-id --kind --workspace --description --file --expected-revision --idempotency-key", "--clear --dry-run --confirm")
 	user(string(mainCommandDocument)+" restore", "--team-id --kind --workspace --version-id --expected-revision --idempotency-key", "--dry-run --confirm")
 	user(string(mainCommandDocument)+" get", "--team-id --kind")
