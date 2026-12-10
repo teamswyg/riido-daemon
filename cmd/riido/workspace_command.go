@@ -79,7 +79,7 @@ func runWorkspace(c contextIO, raw []string) error {
 		return c.fail(args.JSON, requestID, userAuthError(err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "workspaces": page})
-	return c.succeed(args.JSON, env, func(w io.Writer, _ any) { renderWorkspaces(w, page) })
+	return c.succeed(args.JSON, env, func(w io.Writer, _ any) { renderWorkspaces(w, args, page) })
 }
 
 func printWorkspaceUsage(w io.Writer) {
@@ -95,16 +95,20 @@ func printWorkspaceUsage(w io.Writer) {
 	fmt.Fprintln(w, "    User mode only; current active memberships, one page (default 50, max 100). Continue with nextCursor and the same limit. No default workspace change.")
 }
 
-func renderWorkspaces(w io.Writer, page *userapi.WorkspaceList) {
+func renderWorkspaces(w io.Writer, args contextcli.Args, page *userapi.WorkspaceList) {
+	var next string
+	if page.NextCursor != nil {
+		next = userFollowUp(args, fmt.Sprintf("workspace list --limit %d --cursor %q", page.Limit, *page.NextCursor))
+	}
 	if term := humanTerminal(w); term.Interactive {
-		renderWorkspacesTerminal(w, term, page)
+		renderWorkspacesTerminal(w, term, page, next, userFollowUp(args, "workspace use <ID>"))
 		return
 	}
 	fmt.Fprintf(w, "현재 참여 중인 워크스페이스: 이번 페이지 %d개\n", len(page.Items))
 	for _, item := range page.Items {
 		fmt.Fprintf(w, "  - %q (id=%q, demo=%t)\n", item.Name, item.ID, item.IsDemo)
 	}
-	if page.NextCursor != nil {
-		fmt.Fprintf(w, "다음 페이지: riido workspace list --limit %d --cursor %q\n", page.Limit, *page.NextCursor)
+	if next != "" {
+		fmt.Fprintln(w, "다음 페이지:", next)
 	}
 }

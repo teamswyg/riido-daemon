@@ -45,7 +45,7 @@ func (c contextIO) runWorkBatch(raw []string) error {
 	defer cancel()
 	result, err := s.WorkBatch(ctx, q, a.Value("--confirm"))
 	if err == nil {
-		return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { printWorkBatch(w, result) })
+		return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { printWorkBatch(w, a, result) })
 	}
 	if errors.Is(err, userapi.ErrConflict) {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeConflict, "일괄 변경 대상이나 버전이 미리보기와 다릅니다", "같은 요청 키로 --dry-run을 다시 실행하세요"))
@@ -68,7 +68,7 @@ func (c contextIO) runWorkBatch(raw []string) error {
 		}
 		return reportedExit{code: reason.ExitCode()}
 	}
-	printWorkBatch(c.stdout, result)
+	printWorkBatch(c.stdout, a, result)
 	return c.fail(false, id, reason)
 }
 
@@ -100,12 +100,13 @@ func parseWorkBatch(a contextcli.Args) (standalonecli.WorkBatchRequest, bool) {
 	return q, true
 }
 
-func printWorkBatch(w io.Writer, result standalonecli.WorkBatchResult) {
+func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.WorkBatchResult) {
 	fmt.Fprintf(w, "%s · 워크스페이스 %s · 팀 %s · 작업 %d개\n", result.Action, result.WorkspaceID, result.TeamID, result.Count)
 	for _, v := range result.Items {
 		fmt.Fprintf(w, "%s  %s  %s  %s\n", cliui.Safe(v.Key), cliui.Safe(v.ID), v.Status, cliui.Safe(v.Code))
 		if v.Status == "unconfirmed" {
-			fmt.Fprintf(w, "riido work receipt --workspace %s --team-id %s --idempotency-key %s\n", result.WorkspaceID, result.TeamID, v.RequestKey)
+			command := fmt.Sprintf("work receipt --workspace %s --team-id %s --idempotency-key %s", result.WorkspaceID, result.TeamID, v.RequestKey)
+			fmt.Fprintln(w, userFollowUp(args, command))
 		}
 	}
 	if result.DryRun {

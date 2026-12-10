@@ -79,7 +79,7 @@ func runOrganizationCommand(c contextIO, raw []string, status bool) error {
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "%s · %s · %s\n", result.WorkspaceID, result.Action, result.State)
 		if result.ApprovalURL != "" {
-			fmt.Fprintf(w, "같은 계정으로 5분 안에 승인하세요.\n%s\nriido workspace admin-status --request-id %s\n", result.ApprovalURL, result.RequestID)
+			fmt.Fprintf(w, "같은 계정으로 5분 안에 승인하세요.\n%s\n%s\n", result.ApprovalURL, userFollowUp(a, "workspace admin-status --request-id "+result.RequestID))
 		}
 		if result.CreatedWorkspaceID != "" {
 			fmt.Fprintf(w, "새 워크스페이스 %s\n", result.CreatedWorkspaceID)

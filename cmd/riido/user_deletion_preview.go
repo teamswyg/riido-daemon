@@ -73,7 +73,7 @@ func (c contextIO) showDeletionPreview(args contextcli.Args, requestID string) e
 		if p.OutsideTrash > 0 {
 			fmt.Fprintln(w, "휴지통 밖 하위 항목을 먼저 정리한 뒤 다시 확인하세요.")
 		} else {
-			fmt.Fprintf(w, "영구 삭제 승인  riido work delete %s --workspace %s --version %s\n", p.TargetID, args.Workspace, p.Version)
+			fmt.Fprintln(w, "영구 삭제 승인", deletionFollowUp(args, p.TargetID, p.Version, false))
 		}
 		n, _ := strconv.Atoi(page.Page)
 		limit, _ := strconv.Atoi(page.Limit)

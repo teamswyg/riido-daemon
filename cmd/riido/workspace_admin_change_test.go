@@ -53,17 +53,22 @@ func TestOrganizationApprovalUsesFixedBrowserAndSeparateDecision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func(command, want string) {
+	run := func(command, want string) string {
 		t.Helper()
 		h := newContextHarness(t, nil)
 		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
 		if e := runWorkspace(h.io, strings.Fields(command)); e != nil || !strings.Contains(h.stdout.String(), want) {
 			t.Fatal(e, h.stderr.String(), h.stdout.String())
 		}
+		return h.stdout.String()
 	}
 	const cmd = "admin-change team-rename --workspace ws --team-id team --name QA"
 	run(cmd+" --json", url)
-	run(cmd+" --no-input", "pending")
+	text := run(cmd+" --profile staging --auth-origin desktop --no-input", "pending")
+	got := replayFollowUp(t, strings.TrimSpace(text))
+	if got.Value("--request-id") != id {
+		t.Fatal("organization request changed")
+	}
 	if opens != 0 {
 		t.Fatal("non-interactive approval opened a browser")
 	}
