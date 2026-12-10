@@ -42,6 +42,6 @@ func (c contextIO) runAuthRepair(raw []string) error {
 		return c.fail(args.JSON, id, userRepairError(err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
-		fmt.Fprintln(w, "Riido CLI 기기 연결 복구를 서버에서 확인했습니다. 읽기 권한이 필요하면 riido auth login 을 실행하세요.")
+		fmt.Fprintln(w, "Riido CLI 기기 연결 복구를 서버에서 확인했습니다. 읽기 권한이 필요하면 "+loginFollowUp(args)+" 을 실행하세요.")
 	})
 }

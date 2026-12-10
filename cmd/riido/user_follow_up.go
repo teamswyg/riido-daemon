@@ -25,3 +25,24 @@ func followUpForChannel(channel string, a contextcli.Args, command string) strin
 	}
 	return line
 }
+
+// Login always requires an interactive terminal. It accepts a method flag,
+// not the --auth-origin selector used on reads. Keep machine hints stable.
+func loginFollowUp(a contextcli.Args) string {
+	if a.JSON || !cliconfig.ValidProfile(a.Profile) {
+		return "riido auth login"
+	}
+	method := "--browser"
+	if a.AuthOrigin == "desktop" {
+		method = "--desktop"
+	}
+	return userFollowUp(contextcli.Args{Options: contextcli.Options{Profile: a.Profile}}, "auth login "+method)
+}
+
+func browserLoginFollowUp(a contextcli.Args) string {
+	if a.JSON || !cliconfig.ValidProfile(a.Profile) {
+		return "riido auth login --browser"
+	}
+	a.AuthOrigin = "browser"
+	return loginFollowUp(a)
+}

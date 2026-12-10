@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
@@ -67,11 +69,17 @@ func renderLoginResult(w io.Writer, term cliui.Terminal, result standalonecli.Lo
 	for _, warning := range result.Warnings {
 		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), loginWarningText(warning))
 	}
+	args := contextcli.Args{Options: contextcli.Options{Profile: result.Profile, AuthOrigin: result.AuthOrigin}}
+	if slices.Contains(result.Warnings, "auth_origin_selection_not_saved") {
+		fmt.Fprintf(w, "\n%s 로그인할 때와 같은 서버 설정으로 계정을 확인하세요.\n  %s\n", term.Accent("→"), userFollowUp(args, "whoami"))
+		return
+	}
 	if result.NextAction != "" {
 		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), cliui.Safe(result.NextAction))
 		return
 	}
-	fmt.Fprintf(w, "\n%s 다음: riido workspace list 로 워크스페이스를 확인하세요\n", term.Accent("→"))
+	next := userFollowUp(args, "workspace list")
+	fmt.Fprintf(w, "\n%s 워크스페이스 확인\n  %s\n", term.Accent("→"), next)
 }
 
 // loginWarningText explains the warnings Service.Login can return; unknown
