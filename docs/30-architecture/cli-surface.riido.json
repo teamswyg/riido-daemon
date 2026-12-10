@@ -1252,7 +1252,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "Work-context argument parsing supports the standard -- option terminator. Put all options before it; every following argument is positional, including opaque IDs beginning with a hyphen. Example: riido meeting get --team-id TEAM --json -- -MEETING_ID. Positional count/ID validation and user/agent scope checks remain unchanged; unknown flags before the terminator still fail. Error-format detection also stops at the terminator, so a literal --json does not select JSON output. Secret-flag preflight remains global and rejects forbidden credential flags even after --; the terminator cannot bypass that protection."
+          "text": "Personal CLI commands that take a single positional argument accept a 21-character Riido ID beginning with one hyphen, preserving case and subsequent options. Double-hyphen prefixes remain options and agent parsing is unchanged. Work-context argument parsing supports the standard -- option terminator. Put all options before it; every following argument is positional, including opaque IDs beginning with a hyphen. Example: riido meeting get --team-id TEAM --json -- -MEETING_ID. Positional count/ID validation and user/agent scope checks remain unchanged; unknown flags before the terminator still fail. Error-format detection also stops at the terminator, so a literal --json does not select JSON output. Secret-flag preflight remains global and rejects forbidden credential flags even after --; the terminator cannot bypass that protection."
         },
         {
           "kind": "paragraph",

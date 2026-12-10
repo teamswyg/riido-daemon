@@ -40,28 +40,32 @@ func TestPersonalMeetingListWithoutWork(t *testing.T) {
 }
 
 func TestMeetingTrashPreviewReadsOnlySelectedMeeting(t *testing.T) {
-	calls := 0
-	service := commentService(t, func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		var req struct {
-			Query     string
-			Variables map[string]any
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(req.Query, "getCLIMeetingList") || strings.Contains(req.Query, "mutation") || req.Variables["meetingId"] != "qa-meeting" || req.Variables["limit"] != float64(1) {
-			t.Fatal(req)
-		}
-		fmt.Fprint(w, `{"data":{"getCLIMeetingList":{"items":[{"id":"qa-meeting","title":"QA Meeting","updatedAt":"2026-12-09T01:00:00.123456Z"}],"nextPage":null}}}`)
-	})
-	h := newContextHarness(t, nil)
-	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	args := []string{"delete", "qa-meeting", "--team-id", "qa-team", "--workspace", "qa-workspace", "--json"}
-	if err := runMeeting(h.io, args); err != nil || calls != 1 || !strings.Contains(h.stdout.String(), "2026-12-09T01:00:00.123456Z") {
-		t.Fatal(err, calls, h.stdout.String())
-	}
-	if err := runMeeting(h.io, append(args, "--confirm")); err == nil || calls != 1 {
-		t.Fatal("unconfirmed version reached API", err)
+	for _, meetingID := range []string{"qa-meeting", hyphenID} {
+		t.Run(meetingID, func(t *testing.T) {
+			calls := 0
+			service := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				var req struct {
+					Query     string
+					Variables map[string]any
+				}
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(req.Query, "getCLIMeetingList") || strings.Contains(req.Query, "mutation") || req.Variables["meetingId"] != meetingID || req.Variables["limit"] != float64(1) {
+					t.Fatal(req)
+				}
+				fmt.Fprintf(w, `{"data":{"getCLIMeetingList":{"items":[{"id":%q,"title":"QA Meeting","updatedAt":"2026-12-09T01:00:00.123456Z"}],"nextPage":null}}}`, meetingID)
+			})
+			h := newContextHarness(t, nil)
+			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
+			args := []string{"delete", meetingID, "--team-id", "qa-team", "--workspace", "qa-workspace", "--json"}
+			if err := runMeeting(h.io, args); err != nil || calls != 1 || !strings.Contains(h.stdout.String(), "2026-12-09T01:00:00.123456Z") {
+				t.Fatal(err, calls, h.stdout.String())
+			}
+			if err := runMeeting(h.io, append(args, "--confirm")); err == nil || calls != 1 {
+				t.Fatal("unconfirmed version reached API", err)
+			}
+		})
 	}
 }

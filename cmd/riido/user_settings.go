@@ -28,6 +28,7 @@ func (c contextIO) parseSettings(raw []string, spec contextcli.ArgSpec) (context
 func (c contextIO) parseSettingsWithTeamDefault(raw []string, spec contextcli.ArgSpec, defaultTeam bool) (contextcli.Args, *commandSettings, *contextcli.CLIError) {
 	userMode := c.environment().Mode != contextcli.ModeAgent
 	spec.AllowProfile = userMode
+	spec.AllowHyphenID = userMode && spec.MaxPositionals == 1
 	spec.AllowAuthOrigin = userMode
 	spec.AllowTeam = userMode && slices.Contains(spec.Values, "--team-id")
 	args, cliErr := contextcli.ParseArgs(raw, spec)
