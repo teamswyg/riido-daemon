@@ -46,26 +46,30 @@ func (r Reader) Work(ctx context.Context, id, teamID string) (Work, error) {
 }
 
 func (r Reader) read(ctx context.Context, query string, variables, data any) error {
+	res, err := r.readResponse(ctx, query, variables)
+	if err != nil {
+		return err
+	}
+	return decodeGraphResponse(res, data)
+}
+
+func (r Reader) readResponse(ctx context.Context, query string, variables any) (*http.Response, error) {
 	if r.Client == nil {
-		return ErrUnavailable
+		return nil, ErrUnavailable
 	}
 	body, err := json.Marshal(struct {
 		Query     string `json:"query"`
 		Variables any    `json:"variables,omitempty"`
 	}{query, variables})
 	if err != nil {
-		return ErrInvalidResponse
+		return nil, ErrInvalidResponse
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, bytes.NewReader(body))
 	if err != nil {
-		return ErrInvalidResponse
+		return nil, ErrInvalidResponse
 	}
 	req.Header.Set("Content-Type", "application/json")
-	res, err := r.Client.DoRead(ctx, req)
-	if err != nil {
-		return err
-	}
-	return decodeGraphResponse(res, data)
+	return r.Client.DoRead(ctx, req)
 }
 
 func decodeGraphResponse(res *http.Response, data any) error {
