@@ -8,11 +8,12 @@ import (
 )
 
 type AgentExecutionResult struct {
-	WorkspaceID string               `json:"workspace_id"`
-	TeamID      string               `json:"team_id"`
-	Action      string               `json:"action"`
-	DryRun      bool                 `json:"dry_run"`
-	Execution   userauth.AgentResult `json:"execution"`
+	PreviewOffline bool                 `json:"-"`
+	WorkspaceID    string               `json:"workspace_id"`
+	TeamID         string               `json:"team_id"`
+	Action         string               `json:"action"`
+	DryRun         bool                 `json:"dry_run"`
+	Execution      userauth.AgentResult `json:"execution"`
 }
 
 func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, dry bool) (AgentExecutionResult, error) {
@@ -43,9 +44,12 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 		in.TaskID = task
 		preview := userauth.AgentResult{TaskID: task, AgentID: in.AgentID, ThreadID: in.ThreadID, AssignmentID: in.AssignmentID, RunID: in.RunID}
 		if in.Action == "agent-start" {
-			if _, err := (userapi.AgentReader{Client: c}).Show(ctx, w, task, in.AgentID); err != nil {
+			detail, err := (userapi.AgentReader{Client: c}).Show(ctx, w, task, in.AgentID)
+			if err != nil {
 				return err
 			}
+			// A confirmed retry may return an existing receipt even after disconnect.
+			result.PreviewOffline = dry && !detail.Agent.Callable
 		} else {
 			view, err := (userapi.ThreadReader{Client: c}).Show(ctx, w, task, in.ThreadID)
 			if err != nil {
@@ -63,7 +67,8 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 				return err
 			}
 		}
-		result = AgentExecutionResult{WorkspaceID: w, TeamID: in.TeamID, Action: in.Action, DryRun: dry, Execution: preview}
+		result.WorkspaceID, result.TeamID = w, in.TeamID
+		result.Action, result.DryRun, result.Execution = in.Action, dry, preview
 		return nil
 	})
 	if err != nil || dry {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
@@ -51,7 +52,7 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 	if err != nil {
 		return fail(agentExecutionError(err))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
+	return c.succeed(args.JSON, agentExecutionEnvelope(id, result), func(w io.Writer, _ any) {
 		run := result.Execution
 		if dry {
 			fmt.Fprintln(w, "미리보기")
@@ -61,6 +62,17 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 			fmt.Fprintf(w, "thread %s  assignment %s  run %s  %s\n", run.ThreadID, run.AssignmentID, run.RunID, run.State)
 		}
 	})
+}
+
+func agentExecutionEnvelope(id string, result standalonecli.AgentExecutionResult) contextcli.Envelope {
+	env := contextcli.NewEnvelope(id, result)
+	if result.PreviewOffline {
+		env.Warnings = append(env.Warnings, contextcli.Warning{
+			Code:    "AGENT_OFFLINE",
+			Message: "에이전트가 오프라인입니다. 에이전트를 실행하는 기기에서 연결을 복구한 뒤 다시 확인하세요.",
+		})
+	}
+	return env
 }
 
 func agentExecutionError(err error) *contextcli.CLIError {

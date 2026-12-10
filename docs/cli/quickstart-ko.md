@@ -253,7 +253,7 @@ riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targ
 
 ## 내 에이전트 실행 시작과 중지
 
-개인 CLI에서 팀 작업을 지정하고 에이전트를 시작할 수 있습니다. 워크스페이스마다 첫 실행에 브라우저에서 동의합니다. --dry-run으로 대상을 확인한 뒤 같은 입력으로 --confirm을 사용하세요. 한 요청을 다시 시도할 때는 같은 키를 사용하고 새 요청에는 다른 키를 사용하세요.
+개인 CLI에서 팀 작업을 지정하고 에이전트를 시작할 수 있습니다. 워크스페이스마다 첫 실행에 브라우저에서 동의합니다. 먼저 --dry-run으로 대상을 확인하세요. AGENT_OFFLINE 경고가 나오면 에이전트를 실행하는 기기에서 연결을 복구한 뒤 다시 확인하세요. 실행할 준비가 되면 같은 입력으로 --confirm을 사용하세요. 한 요청을 다시 시도할 때는 같은 키를 사용하고 새 요청에는 다른 키를 사용하세요.
 
 ```sh
 riido agents start "$AGENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --work RD-22 --message "관련 작업을 정리해 줘" --idempotency-key plan-1 --dry-run
