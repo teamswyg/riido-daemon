@@ -18,7 +18,7 @@ const diagnosticsEnv = "RIIDO_CLI_DIAGNOSTICS_DIR"
 
 var (
 	usageIDPattern      = regexp.MustCompile(`^cli_[a-f0-9]{16}$`)
-	usageVersionPattern = regexp.MustCompile(`^(dev|v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[a-z]+[.0-9]*)?)$`)
+	usageVersionPattern = regexp.MustCompile(`^(dev|stage-[0-9a-f]{8}|v?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[a-z]+[.0-9]*)?)$`)
 	observedRequest     atomic.Pointer[string]
 )
 

@@ -33,6 +33,34 @@ func TestUsageStoresOnlyStaticCommandAndPublicOutcome(t *testing.T) {
 	}
 }
 
+func TestUsageSeparatesStagingBuildsWithoutRecordingArbitraryLabels(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(diagnosticsEnv, dir)
+	t.Setenv("RIIDO_RUN_TOKEN", "")
+	original := binaryVersion
+	t.Cleanup(func() { binaryVersion = original })
+	for _, label := range []string{"stage-f84be0d0", "stage-0123abcd", "v0.1.49", "dev", "stage-abc", "stage-0123abcd-private", "stage-ABCDEFGH", "private-branch"} {
+		binaryVersion = label
+		if err := runWithUsage([]string{"work", "create", "--title", "QA", "--workspace", "ws", "--team-id", "team", "--dry-run", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err := readUsage(dir, time.Now().UTC(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"stage-f84be0d0": 1, "stage-0123abcd": 1, "v0.1.49": 1, "dev": 5}
+	for _, group := range summarizeUsage(events) {
+		if group.Calls != want[group.Version] {
+			t.Fatalf("version %q: got %d calls, want %d", group.Version, group.Calls, want[group.Version])
+		}
+		delete(want, group.Version)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing diagnostic groups: %v", want)
+	}
+}
+
 func TestUsageRetentionAndModeGrouping(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
