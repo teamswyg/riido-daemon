@@ -22,5 +22,6 @@ func (r *sessionRunner) finish() {
 			log.Print(text)
 		}
 	}
+	r.sess.terminalResult = r.state.Result
 	r.sess.result <- r.finalResult()
 }

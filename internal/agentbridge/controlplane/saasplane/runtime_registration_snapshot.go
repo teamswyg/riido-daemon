@@ -37,6 +37,7 @@ func runtimeSnapshotFromRegistration(rt controlplane.RuntimeRegistration) (Runti
 		DiagnosticCode:            runtimeProviderDiagnosticCode(rt, provider),
 		DiagnosticSummary:         runtimeProviderDiagnosticSummary(rt, provider),
 		RequiresExperimentalOptIn: runtimeRequiresExperimentalOptIn(rt, provider),
+		LoginMethod:               runtimeLoginMethod(rt, provider),
 		Models:                    runtimeModels(rt.Models),
 	}, strings.TrimSpace(rt.DeviceName), true
 }

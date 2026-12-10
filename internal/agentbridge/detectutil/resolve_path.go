@@ -31,13 +31,7 @@ func standaloneBeforeDesktopApps(name string, candidates []string) []string {
 	}
 	var standalone, bundled []string
 	for _, candidate := range candidates {
-		resolved, err := filepath.EvalSymlinks(candidate)
-		if err != nil {
-			resolved = candidate
-		}
-		resolved = filepath.ToSlash(resolved)
-		isBundle := name == "codex" && (strings.Contains(resolved, "/ChatGPT.app/Contents/") || strings.Contains(resolved, "/Codex.app/Contents/")) ||
-			name == "claude" && strings.Contains(resolved, "/Library/Application Support/Claude/claude-code/")
+		isBundle := IsDesktopAppExecutable(name, candidate)
 		if isBundle {
 			bundled = append(bundled, candidate)
 		} else {

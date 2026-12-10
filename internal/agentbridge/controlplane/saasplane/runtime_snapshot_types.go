@@ -26,7 +26,10 @@ type RuntimeSnapshotRecord struct {
 	DiagnosticCode            hostintegration.ProviderDiagnosticCode `json:"diagnostic_code,omitempty"`
 	DiagnosticSummary         string                                 `json:"diagnostic_summary,omitempty"`
 	RequiresExperimentalOptIn bool                                   `json:"requires_experimental_opt_in,omitempty"`
-	Models                    []RuntimeModelRecord                   `json:"models,omitempty"`
+	// LoginMethod is "desktop-app" (sign in via the desktop app/web) or "cli"
+	// (run the provider CLI login). Empty when unknown.
+	LoginMethod string               `json:"login_method,omitempty"`
+	Models      []RuntimeModelRecord `json:"models,omitempty"`
 }
 
 type DeviceRuntimeSnapshotSyncRequest struct {

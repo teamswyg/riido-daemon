@@ -14,6 +14,7 @@ SaaS runtime snapshot reporting is a device-level full set, not a single-runtime
 - Raw provider stderr, executable paths, credentials, and environment values never enter runtime snapshot diagnostics.
 - CLI versions come from successful bounded version lines, with stdout/stderr separated. Failed probes carry finite diagnostics and may retain a prior version only when the executable fingerprint is unchanged. Retained versions retain their original successful observation timestamp. Heartbeat failures log finite classification, HTTP status, a bounded server request ID and last successful sync time, never raw response bodies.
 - Model discovery refreshes in background probes and retains the previous catalogue on failure. Model changes are re-registered; only an explicitly observed provider default is marked as default.
+- Runtime snapshots include optional `login_method=desktop-app|cli` for Claude/Codex. A bundled desktop executable reports desktop-app; a standalone executable reports cli. Deploy the accepting control-plane before publishing this daemon because older strict snapshot decoders reject the new field.
 - The control-plane device projection response shape is still owned by `riido-control-plane`.
 
 ## Acceptance and boundaries
