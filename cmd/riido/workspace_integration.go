@@ -29,13 +29,13 @@ func runWorkspaceIntegration(c contextIO, raw []string) error {
 	}
 	svc, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	result, err := svc.Integration(ctx, a.Workspace, a.Positionals[0], a.Bool("--open") && !a.NoInput && !a.JSON)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
 		labels := map[string]string{"connected": "연결됨", "disconnected": "연결 안 됨", "update": "업데이트 필요", "error": "상태 확인 실패"}

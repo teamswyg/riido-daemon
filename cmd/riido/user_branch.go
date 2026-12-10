@@ -33,14 +33,14 @@ func (c contextIO) runUserBranch(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	version, _ := userLocatorVersion(args)
 	name, err := session.Branch(ctx, userapi.WorkReferenceRequest{Reference: id, TeamID: team, WorkspaceID: args.Workspace, LocatorVersion: version})
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	if !validGitBranchName(name) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeDataIntegrity, "작업에 저장된 Git 브랜치명을 사용할 수 없습니다", "Riido에서 이 작업의 브랜치명을 확인하세요"))

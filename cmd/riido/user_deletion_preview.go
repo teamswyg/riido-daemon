@@ -49,13 +49,13 @@ func (c contextIO) showDeletionPreview(args contextcli.Args, requestID string) e
 	}
 	session, e := c.openUserSession(args)
 	if e != nil {
-		return c.fail(args.JSON, requestID, userAuthError(e))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, e))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	p, e := session.PermanentDeletionPreview(ctx, args.Workspace, args.Positionals[0], page, v)
 	if e != nil {
-		return c.fail(args.JSON, requestID, userAuthError(e))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, e))
 	}
 	view := struct {
 		WorkspaceID string `json:"workspaceId"`

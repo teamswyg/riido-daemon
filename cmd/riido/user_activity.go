@@ -42,7 +42,7 @@ func (c contextIO) runUserActivity(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -50,13 +50,13 @@ func (c contextIO) runUserActivity(raw []string) error {
 	if version, _ := userLocatorVersion(args); version == 2 {
 		page, err := session.ActivityV2(ctx, userV2Reference(args, work, team), pagination)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "activityLogs": page.ActivityLogs, "meta": page.Meta}), activityView(c.stdout, page))
 	}
 	page, err := session.Activity(ctx, work, team, pagination, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "activityLogs": page.ActivityLogs, "meta": page.Meta}), activityView(c.stdout, page))
 }

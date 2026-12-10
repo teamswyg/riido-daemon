@@ -90,13 +90,13 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	saved, err := s.ChangeMeeting(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	kind := "link_id"
 	if command == "card-delete" {

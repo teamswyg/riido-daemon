@@ -38,20 +38,20 @@ func (c contextIO) runResourceDelete(raw []string) error {
 	}
 	session, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	p, err := session.AttachmentPreview(ctx, work, team, a.Workspace, file, v)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	var address string
 	var opened bool
 	if !p.Completed && confirm {
 		address, opened, err = session.OpenAttachmentDeletion(ctx, p, !a.NoInput && !a.JSON)
 		if err != nil {
-			return c.fail(a.JSON, id, userAuthError(err))
+			return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 		}
 		if opened {
 			fmt.Fprintln(c.stderr, "브라우저에서 파일명과 작업을 확인하세요. 첨부 파일 영구 삭제 결과를 기다립니다.")
@@ -68,7 +68,7 @@ func (c contextIO) runResourceDelete(raw []string) error {
 						break wait
 					}
 					if err != nil {
-						return c.fail(a.JSON, id, userAuthError(err))
+						return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 					}
 					p = next
 				}

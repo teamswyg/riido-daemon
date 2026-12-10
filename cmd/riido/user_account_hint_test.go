@@ -110,7 +110,7 @@ func TestAccountHintsPreserveFallbackAndMachineContract(t *testing.T) {
 	}
 	args.JSON = true
 	for _, err := range []error{standalonecli.ErrDesktopUnavailable, userauth.ErrNotAuthenticated, userauth.ErrConfirmationCancelled, userauth.ErrStoreLocked, userauth.ErrLoggedOut} {
-		if userAuthErrorFor(args, err).NextAction != userAuthError(err).NextAction {
+		if userAuthErrorFor(args, err).NextAction != userAuthErrorFor(contextcli.Args{}, err).NextAction {
 			t.Fatalf("changed JSON hint for %v", err)
 		}
 	}

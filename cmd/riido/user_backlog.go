@@ -47,13 +47,13 @@ func runBacklog(c contextIO, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	sections, err := session.BacklogSections(ctx, team)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, sections), func(w io.Writer, _ any) {
 		for _, section := range sections {

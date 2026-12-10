@@ -47,7 +47,7 @@ func runJob(c contextIO, raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	timeout := args.Timeout
 	if action == "cancel" && !dry && !args.HasValue("--timeout") {
@@ -57,7 +57,7 @@ func runJob(c contextIO, raw []string) error {
 	defer cancel()
 	job, err := s.Job(ctx, args.Positionals[0], action, dry)
 	if err != nil {
-		return fail(jobCommandError(err))
+		return fail(jobCommandError(args, err))
 	}
 	data := any(job)
 	if dry {
@@ -84,7 +84,7 @@ func runJob(c contextIO, raw []string) error {
 	})
 }
 
-func jobCommandError(err error) *contextcli.CLIError {
+func jobCommandError(args contextcli.Args, err error) *contextcli.CLIError {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return contextcli.Fail(contextcli.CodeUnavailable, "지정한 시간이 지났습니다", "같은 job ID로 status 또는 wait를 다시 실행하세요")
 	}
@@ -97,12 +97,12 @@ func jobCommandError(err error) *contextcli.CLIError {
 		case "JOB_ALREADY_STARTED":
 			return contextcli.Fail(contextcli.CodeConflict, "반영이 시작됐거나 이미 끝나 취소할 수 없습니다", "job status로 현재 상태를 확인하세요")
 		case "JOB_NOT_FOUND":
-			return jobCommandError(userapi.ErrNotFound)
+			return jobCommandError(args, userapi.ErrNotFound)
 		case "SESSION_NOT_AUTHORIZED":
 			return contextcli.Fail(contextcli.CodePermissionDenied, "현재 계정에 이 대기열 작업을 처리할 권한이 없습니다", "로그인 계정과 작업 권한을 확인하세요")
 		case "JOB_UNAVAILABLE", "SESSION_NOT_CONFIRMED", "HTTP_ERROR", "INVALID_RESPONSE":
 			return contextcli.Fail(contextcli.CodeUnavailable, "대기열 작업 상태를 확인할 수 없습니다", "같은 job ID로 상태를 다시 확인하세요")
 		}
 	}
-	return userAuthError(err)
+	return userAuthErrorFor(args, err)
 }

@@ -75,7 +75,7 @@ func runComment(c contextIO, raw []string) error {
 	}
 	service, openErr := c.openUserSession(args)
 	if openErr != nil {
-		return fail(userAuthError(openErr))
+		return fail(userAuthErrorFor(args, openErr))
 	}
 	timeout := args.Timeout
 	if !dryRun && !args.HasValue("--timeout") {
@@ -96,7 +96,7 @@ func runComment(c contextIO, raw []string) error {
 				return fail(contextcli.Fail(contextcli.CodeUnavailable, "댓글 변경 결과를 확인할 수 없습니다", "동일한 --idempotency-key와 본문으로 재시도하세요"))
 			}
 		}
-		return fail(userAuthError(writeErr))
+		return fail(userAuthErrorFor(args, writeErr))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, result), func(w io.Writer, _ any) {
 		if result.Emoji != "" {

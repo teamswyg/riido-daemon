@@ -43,14 +43,14 @@ func (c contextIO) runUserSearch(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	firstMatches := !args.JSON && !args.HasValue("--limit") && humanTerminal(c.stdout).Interactive
 	result, err := followWorkSearch(ctx, session.Search, q, firstMatches)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "search": result})
 	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {

@@ -33,13 +33,13 @@ func (c contextIO) runUserMeetingList(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	list, err := session.Meetings(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "meetingList": list})
 	if list.ContextStatus == "partial" || slices.ContainsFunc(list.Meetings, func(row userapi.MeetingListRow) bool { return row.Status == "partial" }) {
@@ -77,13 +77,13 @@ func (c contextIO) readTeamMeetingList(id string, args contextcli.Args) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	page, err := session.TeamMeetings(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workspace_id": q.WorkspaceID, "team_id": q.TeamID, "page": q.Page, "meetings": page.Items, "next_page": page.NextPage}), func(w io.Writer, _ any) {
 		if len(page.Items) == 0 {

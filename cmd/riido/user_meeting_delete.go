@@ -42,21 +42,21 @@ func (c contextIO) runMeetingDelete(raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if !confirm {
 		p, err := s.TeamMeetings(ctx, userapi.TeamMeetingRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), MeetingID: &m, Page: 1, Limit: 1})
 		if err != nil {
-			return c.fail(args.JSON, id, userAuthError(err))
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
 		if len(p.Items) != 1 || p.Items[0].ID != m {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "지정한 팀에서 해당 미팅을 찾지 못했습니다", meetingDeleteUsage))
 		}
 		item := p.Items[0]
 		if _, err = time.Parse(time.RFC3339Nano, item.UpdatedAt); err != nil {
-			return c.fail(args.JSON, id, userAuthError(userapi.ErrInvalidResponse))
+			return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"meeting": item, "completed": false}), func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "휴지통으로 옮길 미팅 · %s (%s)\n확인한 미팅을 옮기려면 --confirm --expected-updated-at %s --idempotency-key <KEY>를 사용하세요.\n", oneLine(item.Title), oneLine(m), item.UpdatedAt)
@@ -64,7 +64,7 @@ func (c contextIO) runMeetingDelete(raw []string) error {
 	}
 	saved, err := s.TrashMeeting(ctx, userauth.MeetingTrash{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), MeetingID: m, ExpectedUpdatedAt: expected, Key: key})
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"meeting_id": saved, "completed": true}), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "미팅 %s을 휴지통으로 옮겼습니다.\n", oneLine(saved))

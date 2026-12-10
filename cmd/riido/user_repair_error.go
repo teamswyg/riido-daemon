@@ -8,7 +8,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func userRepairError(err error) *contextcli.CLIError {
+func userRepairError(args contextcli.Args, err error) *contextcli.CLIError {
 	var remote *userauth.InstallationRepairError
 	if errors.As(err, &remote) {
 		switch remote.Code {
@@ -19,7 +19,7 @@ func userRepairError(err error) *contextcli.CLIError {
 		case "REPAIR_CONSENT_REJECTED":
 			return contextcli.Fail(contextcli.CodeConflict, "연결 복구 승인이 거절됐습니다", "기존 요청은 유지됩니다. 다시 승인하려면 riido auth repair --restart 를 실행하세요")
 		case "REPAIR_RECOVERY_EXPIRED":
-			return contextcli.Fail(contextcli.CodeConflict, "기존 복구 요청의 유효기간이 끝났습니다", "이미 연결을 완료했다면 riido auth login 으로 로그인하세요. 연결 복구가 계속 필요하면 riido auth repair --restart 로 새 승인을 요청하세요")
+			return contextcli.Fail(contextcli.CodeConflict, "기존 복구 요청의 유효기간이 끝났습니다", "이미 연결을 완료했다면 "+loginFollowUp(args)+" 으로 로그인하세요. 연결 복구가 계속 필요하면 riido auth repair --restart 로 새 승인을 요청하세요")
 		case "REPAIR_IN_PROGRESS":
 			return contextcli.Fail(contextcli.CodeConflict, "기존 복구 요청이 진행 중입니다", "다른 터미널에서 복구 중이면 먼저 마치거나 종료한 뒤, --restart 없이 riido auth repair 를 실행하세요")
 		case "REPAIR_BINDING_MISMATCH", "REPAIR_REQUEST_CHANGED":
@@ -37,5 +37,5 @@ func userRepairError(err error) *contextcli.CLIError {
 	if errors.Is(err, securecredential.ErrNotFound) {
 		return contextcli.Fail(contextcli.CodeConflict, "복구에 필요한 기존 설치 키를 찾을 수 없습니다", "원래 OS 계정과 인증 보호 도우미를 확인하세요. 새 키로 자동 대체하지 않습니다")
 	}
-	return userAuthError(err)
+	return userAuthErrorFor(args, err)
 }

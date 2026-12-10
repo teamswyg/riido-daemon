@@ -33,13 +33,13 @@ func runWorkspaceBilling(c contextIO, raw []string) error {
 	}
 	svc, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	result, err := svc.Billing(ctx, a.Workspace, page, !a.NoInput && !a.JSON)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { printBilling(w, result) })
 }

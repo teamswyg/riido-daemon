@@ -46,13 +46,13 @@ func (c contextIO) runWorkReceipt(raw []string) error {
 	}
 	svc, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	receipt, err := svc.WorkReceipt(ctx, a.Workspace, team, key)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, receipt), func(w io.Writer, _ any) {
 		if !receipt.Found {

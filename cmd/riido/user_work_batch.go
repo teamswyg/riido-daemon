@@ -36,7 +36,7 @@ func (c contextIO) runWorkBatch(raw []string) error {
 	}
 	s, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	if !a.HasValue("--timeout") {
 		a.Timeout = 5 * time.Minute
@@ -51,9 +51,9 @@ func (c contextIO) runWorkBatch(raw []string) error {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeConflict, "일괄 변경 대상이나 버전이 미리보기와 다릅니다", "같은 요청 키로 --dry-run을 다시 실행하세요"))
 	}
 	if len(result.Items) == 0 {
-		return c.fail(a.JSON, id, userCPReadError(err))
+		return c.fail(a.JSON, id, userCPReadError(a, err))
 	}
-	reason := userAuthError(err)
+	reason := userAuthErrorFor(a, err)
 	if errors.Is(err, standalonecli.ErrWriteRefreshRequired) {
 		reason = contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 인증이 중단되어 일괄 변경을 멈췄습니다", "같은 대상과 요청 키로 --dry-run을 다시 실행하고 새 확인 값을 사용하세요. 이미 저장한 항목은 건너뜁니다")
 	}

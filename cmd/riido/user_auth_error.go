@@ -14,10 +14,6 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func userAuthError(err error) *contextcli.CLIError {
-	return userAuthErrorFor(contextcli.Args{}, err)
-}
-
 func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	switch {
 	case errors.Is(err, standalonecli.ErrWriteRefreshRequired):
@@ -92,7 +88,7 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 			return contextcli.Fail(contextcli.CodeNotFound, "현재 계정에서 이 작업에 사용할 스레드를 찾을 수 없습니다", "작업과 스레드 ID를 확인하고, 접근 가능한 에이전트에 본인이 요청한 완료된 실행을 선택하세요")
 		}
 		if authErr.Code == "STORAGE_ERROR" {
-			return userAuthError(securecredential.ErrUnavailable)
+			return userAuthErrorFor(args, securecredential.ErrUnavailable)
 		}
 		if authErr.Code == "INVALID_CONFIG" {
 			return contextcli.Fail(contextcli.CodeUsage, "CLI API 주소 설정이 올바르지 않습니다", "RIIDO_CLI_API_URL에는 HTTPS API origin을 지정하세요")

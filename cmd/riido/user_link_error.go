@@ -9,7 +9,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func userLinkError(err error) *contextcli.CLIError {
+func userLinkError(args contextcli.Args, err error) *contextcli.CLIError {
 	var remote *userauth.DeviceLinkError
 	var local *contextcli.CLIInstallationLinkError
 	code := ""
@@ -48,5 +48,5 @@ func userLinkError(err error) *contextcli.CLIError {
 	if errors.Is(err, securecredential.ErrNotFound) {
 		return contextcli.Fail(contextcli.CodeConflict, "기존 설치 키를 찾을 수 없습니다", "기존 요청은 유지됩니다. 원래 OS 계정과 인증 보호 도우미를 확인하세요")
 	}
-	return userAuthError(err)
+	return userAuthErrorFor(args, err)
 }

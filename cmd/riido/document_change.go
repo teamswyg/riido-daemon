@@ -102,18 +102,18 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	}
 	svc, err := c.openUserSession(a)
 	if err != nil {
-		return c.fail(a.JSON, id, userAuthError(err))
+		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
 	defer cancel()
 	if _, err = svc.ChangeDocument(ctx, q); err != nil {
-		return c.fail(a.JSON, id, documentChangeError(err))
+		return c.fail(a.JSON, id, documentChangeError(a, err))
 	}
 	result["completed"] = true
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "문서 %s의 본문을 저장했습니다.\n", q.DocumentID) })
 }
 
-func documentChangeError(err error) *contextcli.CLIError {
+func documentChangeError(args contextcli.Args, err error) *contextcli.CLIError {
 	var apiErr *userauth.Error
 	if errors.As(err, &apiErr) {
 		switch apiErr.Code {
@@ -127,5 +127,5 @@ func documentChangeError(err error) *contextcli.CLIError {
 			return contextcli.Fail(contextcli.CodeUnavailable, "문서 저장 결과를 확인할 수 없습니다.", "동일한 입력과 --idempotency-key로 재시도하세요.")
 		}
 	}
-	return userAuthError(err)
+	return userAuthErrorFor(args, err)
 }

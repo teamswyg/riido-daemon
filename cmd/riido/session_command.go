@@ -58,7 +58,7 @@ func runExternalSession(c contextIO, raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	timeout := args.Timeout
 	if !dry && !args.HasValue("--timeout") {
@@ -69,7 +69,7 @@ func runExternalSession(c contextIO, raw []string) error {
 	out, err := s.ChangeExternalSession(ctx, args.Workspace, work, team, args.Value("--thread-id"), action, key, lease, summary, dry, wait)
 	if err != nil {
 		if out.Job != nil {
-			pollErr := jobCommandError(err)
+			pollErr := jobCommandError(args, err)
 			pollErr.NextAction = "이미 접수된 작업을 다시 확인하세요: riido job status " + out.Job.ID
 			return fail(pollErr)
 		}
@@ -89,7 +89,7 @@ func runExternalSession(c contextIO, raw []string) error {
 				return fail(contextcli.Fail(contextcli.CodeUnavailable, "세션 변경 결과를 확인할 수 없습니다", "같은 요청으로 --idempotency-key "+key+"를 지정해 재시도하세요"))
 			}
 		}
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	var data any = out
 	if out.Job != nil {
