@@ -65,6 +65,10 @@ func (r Reader) read(ctx context.Context, query string, variables, data any) err
 	if err != nil {
 		return err
 	}
+	return decodeGraphResponse(res, data)
+}
+
+func decodeGraphResponse(res *http.Response, data any) error {
 	if res == nil || res.Body == nil {
 		return ErrInvalidResponse
 	}

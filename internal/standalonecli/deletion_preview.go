@@ -24,6 +24,18 @@ func (s *Service) OpenAttachmentDeletion(ctx context.Context, p userapi.Attachme
 }
 
 func (s *Service) openDeletionURL(ctx context.Context, params url.Values, interactive bool) (address string, opened bool, err error) {
+	origin, err := s.confirmationOrigin()
+	if err != nil {
+		return "", false, err
+	}
+	address = origin + "/oauth/cli/permanent-deletion?" + params.Encode()
+	if interactive && s.openBrowser != nil {
+		return address, true, s.openBrowser(ctx, address)
+	}
+	return address, false, nil
+}
+
+func (s *Service) confirmationOrigin() (string, error) {
 	var origin string
 	switch s.origin {
 	case "https://monolith.api.riido.io":
@@ -31,12 +43,8 @@ func (s *Service) openDeletionURL(ctx context.Context, params url.Values, intera
 	case "https://monolith.riido.io":
 		origin = "https://app.riido.io"
 	default:
-		return "", false, userapi.ErrInvalidRequest
+		return "", userapi.ErrInvalidRequest
 	}
 
-	address = origin + "/oauth/cli/permanent-deletion?" + params.Encode()
-	if interactive && s.openBrowser != nil {
-		return address, true, s.openBrowser(ctx, address)
-	}
-	return address, false, nil
+	return origin, nil
 }

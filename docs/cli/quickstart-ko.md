@@ -166,6 +166,22 @@ riido document restore "$DOCUMENT_ID" --kind meeting --workspace "$WORKSPACE_ID"
 
 미리보기는 로컬에서 입력값만 검사합니다. 저장하려면 --dry-run을 --confirm --idempotency-key <고유 키>로 바꾸세요. 문서 편집과 복원은 워크스페이스별로 따로 동의합니다. 같은 요청을 다시 보낼 때만 같은 키를 사용하세요. 충돌이 발생하면 get으로 바뀐 내용을 확인한 후 다시 편집하세요.
 
+## 관리자용 조직 변경과 건별 승인
+
+개인 CLI에서 관리 중인 워크스페이스 ID를 직접 지정하세요. 새 워크스페이스를 만들 때도 현재 관리자 권한을 확인할 워크스페이스가 필요합니다. 소속 팀의 관리자는 그 팀의 이름 변경과 삭제를 요청할 수 있습니다.
+
+```sh
+riido workspace admin-access --workspace "$WORKSPACE_ID"
+riido workspace admin-change team-rename --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --name "제품 기획"
+riido workspace admin-status --request-id "$REQUEST_ID"
+```
+
+브라우저에서 같은 계정으로 5분 안에 변경을 승인하거나 거절합니다. --json 또는 --no-input을 사용하면 응답의 승인 링크를 직접 여세요. pending은 승인 대기, executing은 처리 중, applied는 완료, declined는 거절입니다. unknown이면 다시 요청하기 전에 웹 설정에서 실제 결과를 확인하세요.
+
+workspace-create와 workspace-rename은 --name을 사용합니다. team-create는 --name과 --team-key로 비공개 팀을 만듭니다. workspace-delete 또는 team-delete를 요청하면 승인 화면에 영향을 받는 멤버 수가 표시됩니다. 팀 삭제에는 --team-id가 필요합니다.
+
+member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
+
 ## 4. 미팅과 연결 자료 읽기
 
 ```sh
