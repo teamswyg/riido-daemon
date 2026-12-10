@@ -96,7 +96,16 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 		fmt.Fprintln(w, "영구 삭제가 승인되지 않았습니다.")
 		if address != "" {
 			fmt.Fprintln(w, address)
-			fmt.Fprintf(w, "완료 확인  riido work delete %s --workspace %s --version %s --status\n", id, args.Workspace, version)
+			fmt.Fprintln(w, "완료 확인", deletionFollowUp(args, id, version, true))
 		}
 	})
+}
+
+// Keep every option before the delimiter so IDs can start with a hyphen.
+func deletionFollowUp(args contextcli.Args, id, version string, status bool) string {
+	command := "work delete --workspace " + args.Workspace + " --version " + version
+	if status {
+		command += " --status"
+	}
+	return userFollowUp(args, command) + " -- " + id
 }

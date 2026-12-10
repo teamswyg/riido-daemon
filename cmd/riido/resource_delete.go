@@ -84,14 +84,15 @@ func (c contextIO) runResourceDelete(raw []string) error {
 			return
 		}
 		fmt.Fprintf(w, "작업 %q · 첨부 %q · %d바이트\n", p.Title, p.Name, p.Size)
+		command := fmt.Sprintf("resource delete --work %s --team-id %s --file-id %s --version %s", p.Work, p.Team, p.ID, p.Version)
 		if !status && !confirm {
 			fmt.Fprintln(w, "선택한 첨부 파일이 영구 삭제됩니다. 복구할 수 없습니다.")
-			fmt.Fprintf(w, "riido resource delete --work %s --team-id %s --file-id %s --version %s --confirm\n", p.Work, p.Team, p.ID, p.Version)
+			fmt.Fprintln(w, userFollowUp(a, command+" --confirm"))
 			return
 		}
 		if address != "" {
 			fmt.Fprintln(w, address)
 		}
-		fmt.Fprintf(w, "삭제 미완료 · riido resource delete --work %s --team-id %s --file-id %s --version %s --status\n", p.Work, p.Team, p.ID, p.Version)
+		fmt.Fprintln(w, "삭제 미완료 ·", userFollowUp(a, command+" --status"))
 	})
 }
