@@ -13,7 +13,7 @@ func main() {
 		return
 	}
 	cliconfig.UseInstalledChannel(currentInstallChannel())
-	if err := run(os.Args[1:]); err != nil {
+	if err := runWithUsage(os.Args[1:]); err != nil {
 		var reported reportedExit
 		if errors.As(err, &reported) {
 			os.Exit(reported.ExitCode())

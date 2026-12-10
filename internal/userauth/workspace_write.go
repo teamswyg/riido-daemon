@@ -33,7 +33,8 @@ func (m *Manager) WorkspaceWriteAccess(ctx context.Context, scope string, author
 			return Credential{}, err
 		}
 	}
-	if !present || err != nil {
+	reuse := present && err == nil
+	if !reuse {
 		grant, err = authorize()
 		if err != nil {
 			return Credential{}, err
@@ -49,6 +50,13 @@ func (m *Manager) WorkspaceWriteAccess(ctx context.Context, scope string, author
 	}
 	if grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" {
 		return Credential{}, failure("INVALID_RESPONSE")
+	}
+	if usage := activeUsage.Load(); usage != nil {
+		if reuse {
+			usage.ApprovalReused.Store(true)
+		} else {
+			usage.NewApproval.Store(true)
+		}
 	}
 	return grant.AccessGrant().credential(), nil
 }
