@@ -19,6 +19,9 @@ func runWorkspace(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	if raw[0] == "admin-access" {
+		return runWorkspaceAdminAccess(c, raw[1:])
+	}
 	if raw[0] == "use" {
 		return runWorkspaceUse(c, raw[1:])
 	}
@@ -68,6 +71,7 @@ func runWorkspace(c contextIO, raw []string) error {
 }
 
 func printWorkspaceUsage(w io.Writer) {
+	fmt.Fprintln(w, adminAccessUsage)
 	fmt.Fprintln(w, "  riido workspace use <WORKSPACE-ID> [--profile PROFILE] [--json]")
 	fmt.Fprintln(w, "    Verify current membership, then save a profile default. API permissions are checked again on every read.")
 	fmt.Fprintln(w, "  riido workspace list [--limit N] [--cursor CURSOR] [--json]")
