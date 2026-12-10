@@ -182,6 +182,18 @@ workspace-create와 workspace-rename은 --name을 사용합니다. team-create�
 
 member-invite에는 --email, member-role에는 --member-id를 지정합니다. --role은 admin, manager, member 중에서 선택하세요. 무료 플랜에서는 admin만 지원합니다. 본인의 역할은 변경할 수 없습니다.
 
+## 요금제와 청구 내역 확인
+
+워크스페이스 관리자는 현재 요금제와 체험 여부, 다음 갱신일, 최근 결제 상태와 청구 예정 금액을 조회할 수 있습니다. 예정 금액은 현재 구독 기준입니다. 견적이 비어 있으면 청구 화면에서 직접 확인하세요.
+
+```sh
+riido workspace billing --workspace "$WORKSPACE_ID" --json
+riido workspace billing --workspace "$WORKSPACE_ID" --open plans
+riido workspace billing --workspace "$WORKSPACE_ID" --open billing
+```
+
+요금제 변경과 구독 취소는 plans에서, 결제 내역은 billing에서 확인하세요. 변경 전 워크스페이스, 비용과 적용일을 검토하고 화면에서 최종 승인하세요. 승인 전에 창을 닫으면 변경이 적용되지 않습니다. 결과가 불분명하면 다시 조회한 뒤 같은 변경을 진행하세요. --json이나 --no-input을 붙이면 브라우저를 열지 않고 두 설정 주소를 제공합니다.
+
 ## 외부 서비스 연결 관리
 
 워크스페이스 관리자는 github, figma, slack, google-calendar 중 하나를 선택해 연결 상태를 조회합니다. --open을 붙여 해당 설정 화면에서 연결하거나 연결을 해제하세요. 서비스 제공자 화면에서 요청한 권한과 계정을 확인하고, 승인하거나 취소한 뒤 같은 명령으로 상태를 다시 확인하세요.

@@ -236,6 +236,23 @@
     },
     {
       "kind": "heading",
+      "text": "요금제와 청구 내역 확인"
+    },
+    {
+      "kind": "paragraph",
+      "text": "워크스페이스 관리자는 현재 요금제와 체험 여부, 다음 갱신일, 최근 결제 상태와 청구 예정 금액을 조회할 수 있습니다. 예정 금액은 현재 구독 기준입니다. 견적이 비어 있으면 청구 화면에서 직접 확인하세요."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido workspace billing --workspace \"$WORKSPACE_ID\" --json\nriido workspace billing --workspace \"$WORKSPACE_ID\" --open plans\nriido workspace billing --workspace \"$WORKSPACE_ID\" --open billing"
+    },
+    {
+      "kind": "paragraph",
+      "text": "요금제 변경과 구독 취소는 plans에서, 결제 내역은 billing에서 확인하세요. 변경 전 워크스페이스, 비용과 적용일을 검토하고 화면에서 최종 승인하세요. 승인 전에 창을 닫으면 변경이 적용되지 않습니다. 결과가 불분명하면 다시 조회한 뒤 같은 변경을 진행하세요. --json이나 --no-input을 붙이면 브라우저를 열지 않고 두 설정 주소를 제공합니다."
+    },
+    {
+      "kind": "heading",
       "text": "외부 서비스 연결 관리"
     },
     {
