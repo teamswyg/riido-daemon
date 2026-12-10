@@ -28,19 +28,27 @@ func (c contextIO) runAuthLogin(raw []string) error {
 		}
 	}
 	if chosen > 1 {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "로그인 방법은 하나만 고르세요", "riido auth login --browser"))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "로그인 방법은 하나만 고르세요", browserLoginFollowUp(args)))
 	}
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodePermissionDenied, "에이전트 실행에서는 사용자 로그인을 할 수 없습니다", "에이전트는 실행 capability로만 조회합니다"))
 	}
 	if args.Bool("--with-token") {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "이 로그인 방법은 아직 지원하지 않습니다", "riido auth login --browser"))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "이 로그인 방법은 아직 지원하지 않습니다", browserLoginFollowUp(args)))
 	}
 	if args.HasValue("--auth-origin") {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "로그인은 로그인 방법으로 선택하세요", "riido auth login --browser"))
+		next := loginFollowUp(args)
+		if args.JSON {
+			next = "riido auth login --browser"
+		}
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "로그인은 로그인 방법으로 선택하세요", next))
+	}
+	args.AuthOrigin, args.AuthOriginSource = userauth.AuthOriginBrowser, "login_method"
+	if args.Bool("--desktop") {
+		args.AuthOrigin = userauth.AuthOriginDesktop
 	}
 	if args.NoInput {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeAuthRequired, "로그인에는 브라우저 또는 Desktop과 OS 사용자 확인이 필요합니다", "대화형 터미널에서 riido auth login 을 실행하세요"))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeAuthRequired, "로그인에는 브라우저 또는 Desktop과 OS 사용자 확인이 필요합니다", "대화형 터미널에서 "+loginFollowUp(args)+" 을 실행하세요"))
 	}
 	if cliErr := checkUserOptions(args); cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
@@ -48,20 +56,16 @@ func (c contextIO) runAuthLogin(raw []string) error {
 	if !args.HasValue("--timeout") {
 		args.Timeout = 5 * time.Minute
 	}
-	args.AuthOrigin, args.AuthOriginSource = userauth.AuthOriginBrowser, "login_method"
-	if args.Bool("--desktop") {
-		args.AuthOrigin = userauth.AuthOriginDesktop
-	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	c.loginNotice(args.JSON, "이 기기 확인 창(Touch ID 또는 암호)이 뜨면 승인해 주세요")
 	result, err := session.Login(ctx)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	result.Profile = args.Profile
 	if err := settings.store.ActivateAuthOrigin(ctx, settings.resolved, args.AuthOrigin); err != nil {
