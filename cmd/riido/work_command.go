@@ -10,6 +10,7 @@ import (
 type workCommand string
 
 const (
+	workCommandReceipt   workCommand = "receipt"
 	workCommandCreate    workCommand = "create"
 	workCommandUpdate    workCommand = "update"
 	workCommandStart     workCommand = "start"
@@ -47,6 +48,8 @@ func runWork(c contextIO, args []string) error {
 	switch sub {
 	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
+	case workCommandReceipt:
+		return c.runWorkReceipt(args[1:])
 	case workCommandDelete:
 		return c.runDeletionConfirmation(args[1:])
 	case workCommandPreview:

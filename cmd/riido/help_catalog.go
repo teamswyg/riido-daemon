@@ -74,6 +74,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		notes: []string{keyNote},
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
+			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
 			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"delete", "미리 본 휴지통 항목의 영구 삭제를 브라우저에서 승인합니다.", deletionConfirmationUsage, nil, ""},

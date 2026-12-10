@@ -71,8 +71,8 @@ func completionCatalog() []clicompletion.Command {
 		}
 		user("run "+action, flags+" --lease-id --idempotency-key", "--dry-run")
 	}
-	user(string(mainCommandWorkspace)+" dashboard", "--workspace", "--team-id", "--from", "--through", "--page", "--limit")
-	user(string(mainCommandWorkspace)+" billing", "--workspace", "--open")
+	user(string(mainCommandWorkspace)+" dashboard", "--workspace --team-id --from --through --page --limit")
+	user(string(mainCommandWorkspace)+" billing", "--workspace --open")
 	user(string(mainCommandWorkspace)+" integration", "--workspace", "--open")
 	user(string(mainCommandWorkspace)+" admin-change", "--workspace --name --team-id --team-key --email --role --member-id")
 	user(string(mainCommandWorkspace)+" admin-status", "--request-id")
@@ -85,6 +85,7 @@ func completionCatalog() []clicompletion.Command {
 	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates"} {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
 	}
+	user("work receipt", "--workspace --team-id --idempotency-key")
 	user("work create", "--workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run")
 	user("work update", "--estimate --workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate --dry-run")
 	user("work delete", "--workspace --version", "--status")
@@ -166,7 +167,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}
 	for i := range result {
-		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine" && !slices.Contains([]string{"work delete", "work delete-preview", "work create", "work update", "work start", "work done", "work archive", "work restore"}, result[i].Path)) || result[i].Path == "context get" {
+		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine" && !slices.Contains([]string{"work receipt", "work delete", "work delete-preview", "work create", "work update", "work start", "work done", "work archive", "work restore"}, result[i].Path)) || result[i].Path == "context get" {
 			result[i].Values["--locator-version"] = []string{"1", "2"}
 		}
 	}
