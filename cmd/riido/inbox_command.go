@@ -14,6 +14,9 @@ func inboxHelp() []subHelp {
 	return []subHelp{
 		{name: "list", summary: "받은 알림과 관련 작업 링크를 조회합니다.", usage: "riido inbox list --workspace <ID> [--unread] [--page N] [--limit 1..100] [--json]"},
 		{name: "mentions", summary: "나를 멘션한 알림을 조회합니다.", usage: "riido inbox mentions --workspace <ID> [--unread] [--page N] [--limit 1..100] [--json]"},
+		{name: "subscription", summary: "내 알림 구독 상태를 확인합니다.", usage: "riido inbox subscription <ID> --workspace <ID> --team-id <ID> [--kind work|meeting|comment] [--json]"},
+		{name: "subscribe", summary: "대상의 알림을 구독합니다.", usage: "riido inbox subscribe <ID> --workspace <ID> --team-id <ID> [--kind work|meeting|comment] [--json]"},
+		{name: "unsubscribe", summary: "대상의 알림 구독을 해제합니다.", usage: "riido inbox unsubscribe <ID> --workspace <ID> --team-id <ID> [--kind work|meeting|comment] [--json]"},
 		{name: "read", summary: "내 알림 하나를 읽음으로 표시합니다.", usage: "riido inbox read <NOTIFICATION-ID> --workspace <ID> [--json]"},
 	}
 }
@@ -33,6 +36,9 @@ func runInbox(c contextIO, raw []string) error {
 	var spec contextcli.ArgSpec
 	spec.UseWorkspace = true
 	switch cmd {
+	case "subscription", "subscribe", "unsubscribe":
+		spec.MaxPositionals = 1
+		spec.Values = []string{"--kind", "--team-id"}
 	case "read":
 		spec.MaxPositionals = 1
 	case "list", "mentions":
@@ -56,6 +62,9 @@ func runInbox(c contextIO, raw []string) error {
 	}
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "받은함은 개인 CLI에서만 지원합니다.", "riido inbox --help"))
+	}
+	if cmd == "subscription" || cmd == "subscribe" || cmd == "unsubscribe" {
+		return runInboxSubscription(c, cmd, args, id)
 	}
 	q := userapi.InboxRequest{Workspace: args.Workspace, Page: 1, Limit: 20, Mentions: cmd == "mentions", Unread: args.Bool("--unread")}
 	if args.HasValue("--page") {
