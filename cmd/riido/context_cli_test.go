@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -168,6 +169,37 @@ func TestCapabilitiesListsEveryWorkContextCommand(t *testing.T) {
 	for _, name := range []string{"work get", "work search", "context get", "context changes", "agents list", "agents show", "auth login", "whoami", "doctor"} {
 		if !strings.Contains(out, `"name": "`+name+`"`) {
 			t.Fatalf("capabilities missing %q:\n%s", name, out)
+		}
+	}
+}
+
+func TestPersonalHelpMatchesCapabilitiesAndCompletion(t *testing.T) {
+	commands := map[string]contextcli.CommandCapability{}
+	for _, command := range contextcli.Capabilities("test").Commands {
+		if _, found := commands[command.Name]; found {
+			t.Fatalf("duplicate capability %q", command.Name)
+		}
+		commands[command.Name] = command
+	}
+	completion := map[string]int{}
+	for _, entry := range completionCatalog() {
+		completion[entry.Path]++
+	}
+	for _, group := range []string{"auth", "agents", "document", "inbox", "meeting", "resource", "workspace", "work"} {
+		for _, sub := range commandHelpCatalog[group].subs {
+			path := group + " " + sub.name
+			command, found := commands[path]
+			if !found || command.Status != contextcli.CommandAvailable || !slices.Contains(command.Modes, contextcli.ModeUser) {
+				t.Errorf("missing personal capability %q", path)
+			}
+			if path != "work options" && completion[path] != 1 {
+				t.Errorf("expected one completion for %q, got %d", path, completion[path])
+			}
+		}
+	}
+	for _, path := range []string{"agents start", "agents send", "agents stop", "workspace admin-change", "inbox read", "work batch", "document edit", "resource delete", "meeting repeat"} {
+		if !slices.Equal(commands[path].Modes, []contextcli.Mode{contextcli.ModeUser}) {
+			t.Errorf("%q must be user-only", path)
 		}
 	}
 }

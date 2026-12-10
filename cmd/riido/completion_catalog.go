@@ -145,6 +145,17 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandDocument)+" get", "--team-id --kind")
 	user(string(mainCommandDocument)+" history", "--team-id --workspace --page --limit")
 	user(string(mainCommandDocument)+" version", "--team-id --workspace --version-id")
+	user("meeting links", "--workspace --team-id --page --limit")
+	user("meeting templates", "--workspace --team-id --query --page --limit")
+	const meetingWriteFlags = "--workspace --team-id --idempotency-key"
+	const scheduleFlags = meetingWriteFlags + " --start --expected-updated-at"
+	user("meeting from-template", scheduleFlags, "--dry-run", "--confirm")
+	user("meeting repeat", scheduleFlags+" --frequency --timezone --days", "--dry-run", "--confirm")
+	user("meeting link-add", meetingWriteFlags+" --url --name --description", "--dry-run", "--confirm")
+	user("meeting link-edit", meetingWriteFlags+" --link-id --url --name --description", "--dry-run", "--confirm")
+	user("meeting link-delete", meetingWriteFlags+" --link-id", "--dry-run", "--confirm")
+	user("meeting card-delete", meetingWriteFlags+" --card-id", "--dry-run", "--confirm")
+	user("meeting card-convert", meetingWriteFlags+" --card-id --title", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" body", body+" --board-cursor --board-limit")
 	user(string(mainCommandMeeting)+" get", "--team-id --team --cursor --limit")
 	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace --query --from --until --page --limit")
@@ -167,7 +178,8 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandAuth)+" login", "", "--browser")
 	delete(result[len(result)-1].Values, "--auth-origin")
 	user(string(mainCommandAuth)+" repair", "", "--restart")
-	for _, sub := range []string{"link", "status", "logout"} {
+	user("auth link", "", "--restart")
+	for _, sub := range []string{"status", "logout"} {
 		user(string(mainCommandAuth)+" "+sub, "")
 	}
 	user(string(mainCommandWhoami), "")

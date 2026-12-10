@@ -141,7 +141,7 @@ func TestStageAndInstallReplacesPackage(t *testing.T) {
 	if staged.Version != version || !staged.HasHelper || !strings.HasPrefix(verified, root) {
 		t.Fatalf("staged %+v verified %s", staged, verified)
 	}
-	if err = Install(staged, root); err != nil {
+	if err = Install(staged, root, "v0.0.105-staging.riid5971"); err != nil {
 		t.Fatal(err)
 	}
 	staged.Cleanup()
@@ -207,7 +207,7 @@ func TestPackageWithoutHelperRemovesOldHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer staged.Cleanup()
-	if err = Install(staged, root); err != nil {
+	if err = Install(staged, root, "v0.0.102"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = os.Stat(filepath.Join(root, "RiidoCLIAuthHelper.app")); !os.IsNotExist(err) {
@@ -258,5 +258,66 @@ func TestChannelFeedsAreTheActiveCDNPrefixes(t *testing.T) {
 		if got, err := u.channelURL(channel, "SHA256SUMS"); err != nil || got != want {
 			t.Fatalf("%s: %s %v", channel, got, err)
 		}
+	}
+}
+
+func TestInstallFailureRestoresEntirePackage(t *testing.T) {
+	for _, hasHelper := range []bool{true, false} {
+		name := "without-helper"
+		if hasHelper {
+			name = "with-helper"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := installRoot(t, "v0.1.42")
+			previous := filepath.Join(root, "RiidoCLIAuthHelper.app", "Contents", "previous")
+			if err := os.WriteFile(previous, []byte("old helper"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			server, _ := cdn(t, ChannelLatest, tarball(t, packageEntries("v0.1.49", hasHelper)), "")
+			u := updater(server, func(context.Context, string, []string) error { return nil })
+			staged, err := u.Stage(t.Context(), ChannelLatest, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Force the last rename to fail after the helper and VERSION changed.
+			if err := os.Remove(filepath.Join(staged.Dir, "package", "riido")); err != nil {
+				t.Fatal(err)
+			}
+			if err := Install(staged, root, "v0.1.42"); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("install error = %v", err)
+			}
+			staged.Cleanup()
+			for file, want := range map[string]string{
+				"riido": "old-binary", "VERSION": "v0.1.42\n",
+				"CLI_AUTH_HELPER.json":                     "old-manifest",
+				"RiidoCLIAuthHelper.app/Contents/previous": "old helper",
+			} {
+				got, err := os.ReadFile(filepath.Join(root, file))
+				if err != nil || string(got) != want {
+					t.Errorf("restoring %s: got %q, err %v", file, got, err)
+				}
+			}
+			if _, err := os.Lstat(filepath.Join(root, ".riido-install.lock")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("install lock remained: %v", err)
+			}
+		})
+	}
+}
+
+func TestInstallRejectsConcurrentOrSupersededPackage(t *testing.T) {
+	root := installRoot(t, "v0.1.49")
+	staged := &Staged{Dir: t.TempDir(), Version: "v0.1.48"}
+	if err := Install(staged, root, "v0.1.42"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("superseded update: %v", err)
+	}
+	lock := filepath.Join(root, ".riido-install.lock")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Install(staged, root, "v0.1.49"); !errors.Is(err, ErrInstallLocked) {
+		t.Fatalf("concurrent update: %v", err)
+	}
+	if _, err := os.Stat(lock); err != nil {
+		t.Fatal("another install's backup was removed")
 	}
 }
