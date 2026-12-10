@@ -30,6 +30,10 @@
       ]
     },
     {
+      "kind": "paragraph",
+      "text": "A failed ACP session that reports authentication required retains unavailable/login-required for the same capability fingerprint for ten minutes. Installing or reapplying this observation fences other running sessions on that provider and fingerprint as provider_blocked. A successful session, changed executable fingerprint or TTL expiry clears the observation; it never triggers automatic login or execution replay."
+    },
+    {
       "kind": "heading",
       "text": "Execution budget guidance"
     },

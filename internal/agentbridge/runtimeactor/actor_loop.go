@@ -59,6 +59,7 @@ func (a *Actor) run(caps []Capability, detectedAt map[string]time.Time) {
 
 		case taskID := <-completeCh:
 			recordSessionAuthFailure(sessionAuth, caps, inFlight[taskID], a.cfg.Now())
+			applySessionAuthFailures(sessionAuth, caps, inFlight, a.cfg.Now())
 			delete(inFlight, taskID)
 
 		case msg := <-a.statusCh:
@@ -70,7 +71,7 @@ func (a *Actor) run(caps []Capability, detectedAt map[string]time.Time) {
 
 		case result := <-refresh.results:
 			pending := refresh.finish(a, result, caps, detectedAt, inFlight)
-			reapplySessionAuthFailures(sessionAuth, caps, a.cfg.Now())
+			applySessionAuthFailures(sessionAuth, caps, inFlight, a.cfg.Now())
 			for _, msg := range pending {
 				h, err := a.handleSubmit(adapters, caps, detectedAt, inFlight, completeCh, msg)
 				msg.reply <- submitReply{handle: h, err: err}

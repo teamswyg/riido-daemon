@@ -1,6 +1,7 @@
 package runtimeactor
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -58,5 +59,14 @@ func reapplySessionAuthFailures(blocks map[string]sessionAuthBlock, caps []Capab
 		caps[idx].HealthStatus = hostintegration.ProviderHealthUnavailable
 		caps[idx].DiagnosticCode = hostintegration.ProviderDiagnosticLoginRequired
 		caps[idx].Reason = block.reason
+	}
+}
+
+// applySessionAuthFailures fences sessions using the overlaid observation, so
+// an inconclusive Detect cannot hide a session-confirmed authentication failure.
+func applySessionAuthFailures(blocks map[string]sessionAuthBlock, caps []Capability, inFlight map[string]*runningTask, now time.Time) {
+	reapplySessionAuthFailures(blocks, caps, now)
+	for _, capability := range caps {
+		blockUnauthenticatedTasks(context.Background(), inFlight, capability)
 	}
 }
