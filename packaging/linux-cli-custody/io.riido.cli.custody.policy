@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.notification-manage">
+    <description>Authorize managing your Riido notifications</description>
+    <message>Authenticate to mark your notifications as read and manage your subscriptions in the selected workspace (notification:manage).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 내 알림을 읽음으로 표시하고 내 알림 구독을 변경하도록 본인 인증을 해 주세요 (notification:manage).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.document-manage">
     <description>Authorize editing and restoring Riido documents</description>
     <message>Authenticate to edit backlog and intake descriptions and restore document versions in the selected workspace (document:manage).</message>

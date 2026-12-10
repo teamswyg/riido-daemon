@@ -99,6 +99,8 @@ func run(args []string) error {
 		return runBacklog(defaultContextIO(), args[1:])
 	case mainCommandIntake:
 		return runIntake(defaultContextIO(), args[1:])
+	case mainCommandInbox:
+		return runInbox(defaultContextIO(), args[1:])
 	case mainCommandDocument:
 		return runDocument(defaultContextIO(), args[1:])
 	case mainCommandMeeting:

@@ -48,6 +48,7 @@ var friendlyHelpGroups = []helpGroup{
 		{"backlog", "팀 백로그 섹션의 이름·ID·순서 (sections)"},
 		{"intake", "팀 대기함의 열린 요청·처리한 요청과 상세 (list, get)"},
 		{"meeting", "미팅 (list, get, comments, body)"},
+		{"inbox", "내 알림·멘션 조회와 읽음 처리 (list, mentions, read)"},
 		{"document", "현재 본문과 저장된 버전 조회 (get, history, version)"},
 		{"agents", "Agent 목록·상세 (list, show)"},
 		{"thread", "Agent 대화 (list, show)"},

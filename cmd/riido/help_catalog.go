@@ -124,6 +124,7 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"get", "요청의 제목, 상태, 기한과 추정치를 봅니다.", intakeGetUsage, []helpEntry{{"--body", "요청 본문도 표시"}}, "riido intake get <INTAKE-ID> --team-id <TEAM-ID> --body"},
 		}, intakeWriteHelp()...), flags: []helpEntry{teamFlag, jsonFlag},
 	},
+	"inbox": {name: "inbox", summary: "내 알림과 멘션을 조회하고 읽음으로 표시합니다.", usage: "riido inbox <명령> [옵션]", subs: inboxHelp(), flags: []helpEntry{jsonFlag}},
 	"document": {
 		name: "document", summary: "본문을 조회·편집하고 저장된 버전으로 복원합니다.", usage: "riido document <명령> [옵션]", subs: documentHelp(), flags: []helpEntry{teamFlag, jsonFlag},
 	},

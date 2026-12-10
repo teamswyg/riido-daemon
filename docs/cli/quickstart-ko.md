@@ -142,6 +142,14 @@ riido document version "$DOCUMENT_ID" --workspace "$WORKSPACE_ID" --team-id "$TE
 riido document edit "$DOCUMENT_ID" --kind backlog --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --expected-revision "$REVISION" --file ./body.md --dry-run
 ```
 
+개인 CLI에서 받은 알림과 멘션을 페이지별로 확인합니다. --unread는 읽지 않은 알림만 표시합니다. 접근 가능한 관련 작업은 링크로 열 수 있습니다. 읽음 처리는 선택한 워크스페이스에서 내 알림 한 건에 적용됩니다.
+
+```sh
+riido inbox list --workspace "$WORKSPACE_ID" --unread --limit 20
+riido inbox mentions --workspace "$WORKSPACE_ID" --page 1 --json
+riido inbox read "$NOTIFICATION_ID" --workspace "$WORKSPACE_ID"
+```
+
 이력에서 원하는 버전의 ID를 골라 내용을 확인한 뒤 복원합니다. 복원 전후 본문은 이력에 남습니다.
 
 ```sh
