@@ -11,6 +11,7 @@ import (
 
 const (
 	CommentWriteScope       = "comment:write"
+	AgentExecuteScope       = "agent:execute"
 	SessionWriteScope       = "session:write"
 	WorkWriteScope          = "work:write"
 	WorkManageScope         = "work:manage"
@@ -25,7 +26,7 @@ const (
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope || value == WorkManageScope || value == ReactionWriteScope || value == MeetingOrganizeScope || value == MeetingScheduleScope || value == NotificationManageScope || value == DocumentManageScope || value == MeetingTrashScope || value == PlanningManageScope || value == CommentManageScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == AgentExecuteScope || value == WorkWriteScope || value == WorkManageScope || value == ReactionWriteScope || value == MeetingOrganizeScope || value == MeetingScheduleScope || value == NotificationManageScope || value == DocumentManageScope || value == MeetingTrashScope || value == PlanningManageScope || value == CommentManageScope
 }
 
 type CommentWrite struct {

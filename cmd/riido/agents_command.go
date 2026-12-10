@@ -24,6 +24,8 @@ func runAgents(c contextIO, args []string) error {
 		return nil
 	}
 	switch agentsCommand(args[0]) {
+	case "start", "send", "stop":
+		return c.runAgentExecution(args[0], args[1:])
 	case agentsCommandList:
 		if c.environment().Mode == contextcli.ModeUser {
 			return c.runUserAgents(agentsCommandList, args[1:])

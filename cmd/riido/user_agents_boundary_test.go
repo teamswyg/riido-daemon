@@ -10,6 +10,10 @@ import (
 
 func TestUserAgentsRejectInvalidArgumentsBeforeCredentials(t *testing.T) {
 	for _, args := range [][]string{
+		{"start", "agent", "--workspace", "w", "--team-id", "team", "--work", "task", "--message", "request", "--idempotency-key", "key"},
+		{"start", "agent", "--workspace", "w", "--team-id", "team", "--work", "task", "--message", "request", "--idempotency-key", "key", "--confirm", "--dry-run"},
+		{"send", "agent", "--workspace", "w", "--team-id", "team", "--work", "task", "--thread-id", "thread", "--message", "request", "--idempotency-key", "key", "--confirm"},
+		{"stop", "agent", "--workspace", "w", "--team-id", "team", "--work", "task", "--thread-id", "thread", "--run-id", "run", "--idempotency-key", "key", "--confirm"},
 		{"list"},
 		{"show", "a"},
 		{"list", "extra", "--work", "t", "--workspace", "w"},
@@ -37,6 +41,9 @@ func TestUserAgentsRejectInvalidArgumentsBeforeCredentials(t *testing.T) {
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
 		t.Error("agent opened user session")
 		return nil, nil
+	}
+	if err := runAgents(h.io, []string{"start", "agent", "--workspace", "w", "--team-id", "team", "--work", "task", "--message", "request", "--idempotency-key", "key", "--confirm", "--json"}); err == nil {
+		t.Fatal("agent executed a personal command")
 	}
 	if err := runAgents(h.io, []string{"list", "--work", "task-one", "--workspace", "workspace-one", "--json"}); err == nil {
 		t.Fatal("agent mode accepted user-only work selector")
