@@ -253,6 +253,27 @@
     },
     {
       "kind": "heading",
+      "text": "여러 작업을 확인한 뒤 한 번에 변경하기"
+    },
+    {
+      "kind": "paragraph",
+      "text": "work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido work batch archive --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json\nriido work batch archive --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --targets RD-22,RD-23 --idempotency-key archive-01 --confirm \"$CONFIRMATION\" --no-input --json"
+    },
+    {
+      "kind": "paragraph",
+      "text": "첫 명령의 data.confirmation 값을 CONFIRMATION에 넣으세요. 대상이나 버전이 달라지면 실행 전에 중단됩니다. 일부만 성공하면 같은 대상·요청 키로 미리보기를 다시 실행해 새 확인 값을 사용하세요. 이미 저장한 항목(already_saved)은 건너뜁니다. 결과가 불확실한 항목(unconfirmed)은 항목별 idempotencyKey를 work receipt에 넣어 확인할 수 있습니다. 새 변경에는 새 요청 키를 사용하세요."
+    },
+    {
+      "kind": "paragraph",
+      "text": "영구 삭제는 work delete-preview로 휴지통 대상과 하위 항목을 확인하고 work delete로 건별 승인합니다. 휴지통 밖 하위 항목은 먼저 정리하세요."
+    },
+    {
+      "kind": "heading",
       "text": "내 에이전트 실행 시작과 중지"
     },
     {

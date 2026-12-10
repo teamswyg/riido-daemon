@@ -26,6 +26,10 @@ func (c contextIO) runDeletionPreview(raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "영구 삭제 대상 확인은 개인 CLI에서 사용할 수 있습니다", deletionPreviewUsage))
 	}
+	return c.showDeletionPreview(args, requestID)
+}
+
+func (c contextIO) showDeletionPreview(args contextcli.Args, requestID string) error {
 	fail := func(message string) error {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, message, deletionPreviewUsage))
 	}
@@ -53,7 +57,11 @@ func (c contextIO) runDeletionPreview(raw []string) error {
 	if e != nil {
 		return c.fail(args.JSON, requestID, userAuthError(e))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
+	view := struct {
+		WorkspaceID string `json:"workspaceId"`
+		*userapi.DeletionPreview
+	}{args.Workspace, p}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, view), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "영구 삭제 대상 %d개 · 휴지통 밖 항목 %d개\n", p.Total, p.OutsideTrash)
 		for _, item := range p.Items {
 			status := "휴지통"

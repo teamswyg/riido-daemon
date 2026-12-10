@@ -48,6 +48,8 @@ func runWork(c contextIO, args []string) error {
 	switch sub {
 	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
+	case "batch":
+		return c.runWorkBatch(args[1:])
 	case workCommandReceipt:
 		return c.runWorkReceipt(args[1:])
 	case workCommandDelete:

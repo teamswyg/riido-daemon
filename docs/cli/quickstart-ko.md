@@ -193,6 +193,19 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 작업 생성·수정·시작·완료·보관·복구의 응답을 놓쳤다면 같은 계정과 요청 키로 저장 결과를 확인하세요. found가 true이면 workId로 작업을 조회하세요. false이면 아직 저장 처리 중일 수 있습니다. 재시도할 때는 처음과 같은 입력과 키를 사용하세요. 다른 작업에는 새 키를 지정하세요.
 
+## 여러 작업을 확인한 뒤 한 번에 변경하기
+
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다.
+
+```sh
+riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json
+riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --confirm "$CONFIRMATION" --no-input --json
+```
+
+첫 명령의 data.confirmation 값을 CONFIRMATION에 넣으세요. 대상이나 버전이 달라지면 실행 전에 중단됩니다. 일부만 성공하면 같은 대상·요청 키로 미리보기를 다시 실행해 새 확인 값을 사용하세요. 이미 저장한 항목(already_saved)은 건너뜁니다. 결과가 불확실한 항목(unconfirmed)은 항목별 idempotencyKey를 work receipt에 넣어 확인할 수 있습니다. 새 변경에는 새 요청 키를 사용하세요.
+
+영구 삭제는 work delete-preview로 휴지통 대상과 하위 항목을 확인하고 work delete로 건별 승인합니다. 휴지통 밖 하위 항목은 먼저 정리하세요.
+
 ## 내 에이전트 실행 시작과 중지
 
 개인 CLI에서 팀 작업을 지정하고 에이전트를 시작할 수 있습니다. 워크스페이스마다 첫 실행에 브라우저에서 동의합니다. --dry-run으로 대상을 확인한 뒤 같은 입력으로 --confirm을 사용하세요. 한 요청을 다시 시도할 때는 같은 키를 사용하고 새 요청에는 다른 키를 사용하세요.

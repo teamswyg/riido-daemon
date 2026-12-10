@@ -11,11 +11,11 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const deletionConfirmationUsage = "riido work delete <휴지통-항목-ID> --workspace <ID> --version <미리보기-버전> [--status] [--json]"
+const deletionConfirmationUsage = "riido work delete <휴지통-항목-ID> --workspace <ID> (--dry-run | --version <미리보기-버전> [--status]) [--json]"
 
 func (c contextIO) runDeletionConfirmation(raw []string) error {
 	rid := contextcli.NewRequestID()
-	args, err := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--version"}, Bools: []string{"--status"}})
+	args, err := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--version"}, Bools: []string{"--status", "--dry-run"}})
 	if err != nil {
 		return c.fail(wantsJSON(raw), rid, err)
 	}
@@ -23,11 +23,21 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 		fmt.Fprintln(c.stderr, deletionConfirmationUsage)
 		return nil
 	}
+	if args.Bool("--dry-run") {
+		if args.Bool("--status") || args.HasValue("--version") {
+			return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUsage, "삭제 미리보기는 --dry-run만 지정하세요", deletionConfirmationUsage))
+		}
+		if c.environment().Mode == contextcli.ModeAgent {
+			return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUnsupported, "영구 삭제는 개인 CLI에서 승인해야 합니다", deletionConfirmationUsage))
+		}
+		return c.showDeletionPreview(args, rid)
+	}
 	version := args.Value("--version")
 	digest, decodeErr := hex.DecodeString(version)
 	if len(args.Positionals) != 1 || !workChangeID.MatchString(args.Positionals[0]) || !workChangeID.MatchString(args.Workspace) || decodeErr != nil || len(digest) != 32 || hex.EncodeToString(digest) != version {
 		return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUsage, "delete-preview에서 확인한 대상과 버전이 필요합니다", deletionConfirmationUsage))
 	}
+
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUnsupported, "영구 삭제는 개인 CLI에서 승인해야 합니다", deletionConfirmationUsage))
 	}
