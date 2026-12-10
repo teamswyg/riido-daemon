@@ -34,8 +34,10 @@ func userAuthError(err error) *contextcli.CLIError {
 		return contextcli.Fail(contextcli.CodeNotFound, "현재 권한으로 볼 수 있는 서버 보관분에 해당 대화가 없습니다", "작업·대화 ID를 확인하세요. 과거에 대화가 없었다는 의미는 아닙니다")
 	case errors.Is(err, userauth.ErrNotAuthenticated), errors.Is(err, userauth.ErrReauthRequired), errors.Is(err, userapi.ErrAuthentication):
 		return contextcli.Fail(contextcli.CodeAuthRequired, "Riido CLI 로그인이 필요하거나 만료되었습니다", "riido auth login")
+	case errors.Is(err, userauth.ErrConfirmationCancelled):
+		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인을 취소했습니다", "계속하려면 같은 명령을 다시 실행하세요")
 	case errors.Is(err, userauth.ErrStoreLocked):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "OS 사용자 확인(Touch ID 또는 암호)이 취소됐거나 끝나지 않았습니다", "확인 창에서 승인한 뒤 다시 실행하세요. --no-input 을 썼다면 빼고 대화형 터미널에서 실행하세요")
+		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인이 필요합니다", "개인 터미널에서 --no-input 없이 같은 명령을 실행하고 기기에서 본인을 확인하세요")
 	case errors.Is(err, securecredential.ErrUnavailable):
 		switch runtime.GOOS {
 		case "linux":
