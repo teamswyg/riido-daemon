@@ -33,8 +33,10 @@ case "$1" in
  is-active) cat active; grep -qx active active ;;
  enable) echo enabled > enabled ;;
  disable) echo disabled > enabled ;;
- start) echo active > active ;;
- stop) echo inactive > active ;;
+ start) if [ "$FAIL" = start ]; then echo failed > active; else echo active > active; fi ;;
+ stop) if ! grep -qx failed active; then echo inactive > active; fi ;;
+ is-failed) grep -qx failed active ;;
+ reset-failed) grep -qx failed active; echo inactive > active ;;
  daemon-reload) ;;
  *) exit 2 ;;
 esac

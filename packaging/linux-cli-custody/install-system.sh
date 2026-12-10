@@ -56,9 +56,18 @@ finish() {
     [ "$status" -ne 0 ] || status=1
     if [ "$starting" = yes ]; then
       systemctl stop "$socket" || failed=yes
+      # A socket whose ExecStartPre failed can stay failed after stop. Only
+      # reset the failure we introduced on a previously inactive socket.
+      if systemctl is-failed --quiet "$socket"; then
+        systemctl reset-failed "$socket" || failed=yes
+      fi
+      restored=$(systemctl is-active "$socket" || :)
+      [ "$restored" = inactive ] || failed=yes
     fi
     if [ "$enabling" = yes ]; then
       systemctl disable "$socket" || failed=yes
+      restored=$(systemctl is-enabled "$socket" 2>/dev/null || :)
+      [ "$restored" = disabled ] || failed=yes
     fi
     for target in $replacing; do
       dir=$target.riido-install

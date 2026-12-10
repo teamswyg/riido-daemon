@@ -66,8 +66,11 @@ fi
 [[ -f /run/riido-cli-install-test-started ]]
 sha256sum -c "$work/installed.sums"
 stat -c '%n %i %u %g %a' "${installed[@]}" | diff -u "$work/installed.meta" -
-[[ "$(systemctl is-active "$socket" || :)" = inactive ]]
-[[ "$(systemctl is-enabled "$socket" || :)" = disabled ]]
+active="$(systemctl is-active "$socket" || :)"
+enabled="$(systemctl is-enabled "$socket" || :)"
+echo "Socket after failed installation: $active, $enabled"
+[[ "$active" = inactive ]]
+[[ "$enabled" = disabled ]]
 [[ ! -e /var/lib/riido-cli-install.rollback ]]
 sh scripts/install-riido-daemon.sh
 systemctl is-active "$socket"
