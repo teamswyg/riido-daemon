@@ -14,13 +14,16 @@ const backlogSectionsUsage = "riido backlog sections --team-id <ID> [--json]"
 func runBacklog(c contextIO, raw []string) error {
 	id := contextcli.NewRequestID()
 	if len(raw) > 0 && isHelpArg(raw[0]) {
-		fmt.Fprintln(c.stderr, backlogSectionsUsage)
+		fmt.Fprintln(c.stderr, backlogSectionsUsage+"\n"+backlogListUsage)
 		for _, cmd := range backlogWrites {
 			fmt.Fprintln(c.stderr, cmd.usage())
 		}
 		return nil
 	}
 	if len(raw) > 0 {
+		if raw[0] == "list" {
+			return runBacklogList(c, raw[1:])
+		}
 		for _, cmd := range backlogWrites {
 			if cmd.name == raw[0] {
 				return cmd.run(c, raw[1:])

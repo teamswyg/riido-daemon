@@ -129,6 +129,7 @@ func completionCatalog() []clicompletion.Command {
 	user("sprint list", "--team-id --page --limit")
 	user("sprint get", "--team-id")
 	user("backlog sections", "--team-id")
+	user("backlog list", "--team-id --section-id --page --limit")
 	for _, cmd := range backlogWrites {
 		flags := []string{"--dry-run"}
 		if cmd.name == "section-delete" {

@@ -162,6 +162,8 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "run brief put", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
 		{Name: "run step start", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
 		{Name: "run step done", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
+		{Name: "backlog list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 섹션의 백로그를 조회합니다."},
+		{Name: "backlog convert", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "백로그를 작업으로 전환합니다."},
 		{Name: "backlog create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "백로그를 만듭니다."},
 		{Name: "backlog update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "제목이나 섹션을 변경합니다."},
 		{Name: "backlog cancel", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "항목을 취소합니다."},
