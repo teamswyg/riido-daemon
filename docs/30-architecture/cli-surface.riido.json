@@ -430,6 +430,19 @@
       ]
     },
     {
+      "name": "setup",
+      "root_help": "public",
+      "owner": "cmd/riido",
+      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Provider login remains with its owner.",
+      "subcommands": [],
+      "usage_tokens": [
+        "riido setup"
+      ],
+      "source_checks": [
+        "main-command-setup"
+      ]
+    },
+    {
       "name": "doctor",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
@@ -641,6 +654,11 @@
       "name": "main-command-update",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandUpdate              mainCommand = \"update\""
+    },
+    {
+      "name": "main-command-setup",
+      "file": "cmd/riido/main.go",
+      "contains": "case mainCommandSetup:"
     },
     {
       "name": "main-command-doctor",

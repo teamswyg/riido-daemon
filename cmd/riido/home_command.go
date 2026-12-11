@@ -72,6 +72,7 @@ var friendlyHelpGroups = []helpGroup{
 		{"workspace", "워크스페이스 (list, use)"},
 	}},
 	{"설정", []helpEntry{
+		{"setup", "AI 도구 선택·설치 안내"},
 		{"config", "기본 워크스페이스·팀·프로필 (list, get, set)"},
 		{"update", "CLI를 최신 버전으로 업데이트"},
 		{"completion", "셸 자동완성 스크립트 (bash, zsh, fish, powershell)"},

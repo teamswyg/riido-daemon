@@ -200,6 +200,12 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWhoami), "")
 	user(string(mainCommandAuth)+" "+string(authCommandTransfer), "", "--repair", "--restart")
 	user(string(mainCommandCapabilities), "")
+	result = append(result, clicompletion.Command{Path: "setup", Flags: []string{"--help", "-h", "--check"}, Positionals: func(previous []string) []string {
+		if len(previous) != 0 {
+			return nil
+		}
+		return setupProviderNames()
+	}})
 	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}

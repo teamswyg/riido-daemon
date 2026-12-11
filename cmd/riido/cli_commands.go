@@ -32,6 +32,7 @@ const (
 	mainCommandDocument            mainCommand = "document"
 	mainCommandAuth                mainCommand = "auth"
 	mainCommandWhoami              mainCommand = "whoami"
+	mainCommandSetup               mainCommand = "setup"
 	mainCommandDoctor              mainCommand = "doctor"
 	mainCommandCapabilities        mainCommand = "capabilities"
 	mainCommandUpdate              mainCommand = "update"
