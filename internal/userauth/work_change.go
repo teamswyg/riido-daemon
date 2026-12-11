@@ -45,7 +45,10 @@ func (change WorkChange) Scope() string {
 	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
 		return PlanningManageScope
 	}
-	if change.Action == "UPDATE" && (change.HasDates() || change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
+	if change.Action == "UPDATE" && change.HasDates() {
+		return WorkDatesScope
+	}
+	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
 		return WorkManageScope
 	}
 	switch change.Action {

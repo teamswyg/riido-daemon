@@ -372,7 +372,7 @@
     },
     {
       "kind": "paragraph",
-      "text": "작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요."
+      "text": "작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 기존 작업의 날짜를 처음 변경할 때 해당 워크스페이스에서 날짜를 바꿀 권한에 동의하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요."
     },
     {
       "kind": "code",

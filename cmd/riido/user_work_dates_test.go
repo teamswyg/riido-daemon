@@ -32,6 +32,7 @@ func TestWorkCalendarDatesMatchWeb(t *testing.T) {
 		{"unknown zone", []string{"update", "T-1", "--start-date", "2026-12-10", "--timezone", "Bad/Name"}, nil},
 		{"date and clear", []string{"update", "T-1", "--start-date", "2026-12-10", "--clear-start-date"}, nil},
 		{"reverse range", []string{"update", "T-1", "--start-date", "2026-12-10", "--end-date", "2026-12-09"}, nil},
+		{"date and title use separate consent", []string{"update", "T-1", "--title", "date", "--start-date", "2026-12-10"}, nil},
 		{"duplicate date", []string{"update", "T-1", "--start-date", "2026-12-10", "--start-date", "2026-12-11"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
