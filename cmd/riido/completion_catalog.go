@@ -93,8 +93,8 @@ func completionCatalog() []clicompletion.Command {
 		return nil
 	}
 	user("work receipt", "--workspace --team-id --idempotency-key")
-	user("work create", "--workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run")
-	user("work update", "--estimate --workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--dry-run")
+	user("work create", "--workspace --team-id --title --description --description-file --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run")
+	user("work update", "--estimate --workspace --team-id --title --description --description-file --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--dry-run")
 	user("work delete", "--workspace --version", "--status", "--dry-run")
 	user("work delete-preview", "--workspace --page --limit --version")
 	for _, sub := range []workCommand{workCommandArchive, workCommandRestore} {

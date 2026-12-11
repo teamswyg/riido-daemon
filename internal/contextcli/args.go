@@ -24,6 +24,7 @@ var (
 
 // ArgSpec declares the command-specific flags and positional arity.
 type ArgSpec struct {
+	UniqueValues    []string // Reject repeated occurrences of these value flags.
 	Values          []string
 	Bools           []string
 	MaxPositionals  int
@@ -99,6 +100,9 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 			}
 			parsed.setBool(name)
 		case slices.Contains(commonValueFlags, name) || slices.Contains(spec.Values, name):
+			if parsed.HasValue(name) && slices.Contains(spec.UniqueValues, name) {
+				return Args{}, Failf(CodeUsage, "%s 옵션은 한 번만 지정하세요", name)
+			}
 			value := inline
 			if !hasInline {
 				i++
