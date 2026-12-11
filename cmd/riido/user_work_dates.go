@@ -38,26 +38,9 @@ func parseWorkDates(args contextcli.Args, changes *userauth.WorkFields) error {
 		if field.clear {
 			return fmt.Errorf("%s 지정과 해제를 함께 요청할 수 없습니다", field.flag)
 		}
-		value := args.Value(field.flag)
-		midnight, err := time.ParseInLocation(time.DateOnly, value, location)
-		if err != nil || midnight.Year() < 1 {
-			return fmt.Errorf("%s에 YYYY-MM-DD 형식의 유효한 날짜를 입력하세요", field.flag)
-		}
-		// At a midnight transition the web picker selects the first occurrence,
-		// moving forward by the gap when local midnight does not exist.
-		_, before := midnight.Add(-24 * time.Hour).Zone()
-		_, after := midnight.Add(24 * time.Hour).Zone()
-		shift := time.Duration(after-before) * time.Second
-		if shift > 0 && midnight.Format(time.DateOnly) != value {
-			midnight = midnight.Add(shift)
-		} else if shift < 0 {
-			earlier := midnight.Add(shift)
-			if earlier.Format(time.DateTime) == midnight.Format(time.DateTime) {
-				midnight = earlier
-			}
-		}
-		if midnight.Format(time.DateOnly) != value || midnight.UTC().Year() < 1 || midnight.UTC().Year() > 9999 {
-			return fmt.Errorf("%s에 이 시간대에 존재하는 날짜를 입력하세요", field.flag)
+		midnight, err := workDayStart(args.Value(field.flag), location)
+		if err != nil {
+			return fmt.Errorf("%s: %w", field.flag, err)
 		}
 		instant := midnight.UTC().Format("2006-01-02T15:04:05.000Z")
 		*field.target = &instant
@@ -66,4 +49,28 @@ func parseWorkDates(args contextcli.Args, changes *userauth.WorkFields) error {
 		return errors.New("마감일은 시작일과 같거나 뒤여야 합니다")
 	}
 	return nil
+}
+
+func workDayStart(value string, location *time.Location) (time.Time, error) {
+	midnight, err := time.ParseInLocation(time.DateOnly, value, location)
+	if err != nil || midnight.Year() < 1 {
+		return time.Time{}, errors.New("YYYY-MM-DD 형식의 유효한 날짜를 입력하세요")
+	}
+	// At a midnight transition the web picker selects the first occurrence,
+	// moving forward by the gap when local midnight does not exist.
+	_, before := midnight.Add(-24 * time.Hour).Zone()
+	_, after := midnight.Add(24 * time.Hour).Zone()
+	shift := time.Duration(after-before) * time.Second
+	if shift > 0 && midnight.Format(time.DateOnly) != value {
+		midnight = midnight.Add(shift)
+	} else if shift < 0 {
+		earlier := midnight.Add(shift)
+		if earlier.Format(time.DateTime) == midnight.Format(time.DateTime) {
+			midnight = earlier
+		}
+	}
+	if midnight.Format(time.DateOnly) != value || midnight.UTC().Year() < 1 || midnight.UTC().Year() > 9999 {
+		return time.Time{}, errors.New("이 시간대에 존재하는 날짜를 입력하세요")
+	}
+	return midnight, nil
 }
