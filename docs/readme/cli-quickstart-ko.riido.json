@@ -120,6 +120,19 @@
       "code": "riido work options teams --workspace \"$WORKSPACE_ID\"\nriido work options statuses --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work list --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work mine --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\"\nriido work branch \"$WORK_ID\" --team-id \"$TEAM_ID\""
     },
     {
+      "kind": "paragraph",
+      "text": "공개 후보에서는 이번 주에 마감하는 내 작업을 프로젝트별로 볼 수 있습니다. --due-from과 --due-through는 양 끝 날짜를 포함합니다. 시작일은 --start-from과 --start-through로 거를 수 있습니다. --timezone을 생략하면 기기의 시간대를 사용합니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido work mine --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --project-id \"$PROJECT_ID\" --due-from 2026-12-07 --due-through 2026-12-13 --timezone Asia/Seoul --sort due-asc"
+    },
+    {
+      "kind": "paragraph",
+      "text": "기본 순서는 작업 ID 순입니다. --sort에 due-asc, due-desc, start-asc, start-desc를 지정하면 해당 날짜로 정렬합니다. 날짜가 없는 작업은 마지막에 표시하고 날짜가 같으면 ID 순으로 표시합니다. 다음 페이지는 같은 조건으로 --cursor를 전달하세요."
+    },
+    {
       "kind": "heading",
       "text": "4. 미팅과 연결 자료 읽기"
     },
