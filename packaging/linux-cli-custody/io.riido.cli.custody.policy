@@ -153,6 +153,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.meeting-edit">
+    <description>Authorize editing Riido meetings</description>
+    <message>Authenticate to create meetings, edit meeting notes and agenda items, and link or unlink existing tasks in the same team (meeting:edit).</message>
+    <message xml:lang="ko">미팅을 만들고 본문과 안건을 편집하며 같은 팀의 기존 작업을 연결하거나 연결을 해제하도록 본인 인증을 해 주세요 (meeting:edit).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.meeting-organize">
     <description>Authorize editing Riido meeting links and board items</description>
     <message>Authenticate to edit and remove meeting links, delete cards or convert them to tasks in the selected workspace (meeting:organize).</message>

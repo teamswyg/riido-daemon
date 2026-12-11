@@ -28,14 +28,25 @@ func (q DocumentChange) Valid() bool {
 		return false
 	}
 	if q.Description != nil {
-		return (q.Kind == "backlog" || q.Kind == "intake") && q.VersionID == "" && len(*q.Description) <= 1<<20 && utf8.ValidString(*q.Description) && !strings.ContainsRune(*q.Description, 0)
+		return (q.Kind == "backlog" || q.Kind == "intake" || q.Kind == "meeting") && q.VersionID == "" && len(*q.Description) <= 1<<20 && utf8.ValidString(*q.Description) && !strings.ContainsRune(*q.Description, 0)
 	}
 	return (q.Kind == "component" || q.Kind == "backlog" || q.Kind == "intake" || q.Kind == "meeting") && threadReadID(q.VersionID)
+}
+
+func (q DocumentChange) Scope() string {
+	if q.Kind == "meeting" && q.Description != nil {
+		return MeetingEditScope
+	}
+	return DocumentManageScope
 }
 
 func (c *Client) ChangeDocument(ctx context.Context, grant Credential, q DocumentChange) (string, error) {
 	if !q.Valid() || q.Key == "" || q.ExpectedUserID == "" || q.ParentGrantID == "" {
 		return "", failure("UNSAFE_REQUEST")
+	}
+	if q.Scope() == MeetingEditScope {
+		const op = "mutation CLIEditMeetingBody($input:CLIDocumentChangeInput!){applyCLIMeetingEdit(body:$input)}"
+		return c.submitPlanningOrWorkChange(ctx, grant, MeetingEditScope, op, "applyCLIMeetingEdit", q, &q.DocumentID)
 	}
 	const op = "mutation CLIChangeDocument($input:CLIDocumentChangeInput!){applyCLIDocumentChange(input:$input)}"
 	return c.submitPlanningOrWorkChange(ctx, grant, DocumentManageScope, op, "applyCLIDocumentChange", q, &q.DocumentID)

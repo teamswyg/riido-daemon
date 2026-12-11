@@ -152,12 +152,16 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandDocument)+" get", "--team-id --kind")
 	user(string(mainCommandDocument)+" history", "--team-id --workspace --page --limit")
 	user(string(mainCommandDocument)+" version", "--team-id --workspace --version-id")
+	user("meeting cards", "--workspace --team-id --page --limit")
 	user("meeting links", "--workspace --team-id --page --limit")
 	user("meeting templates", "--workspace --team-id --query --page --limit")
 	const meetingWriteFlags = "--workspace --team-id --idempotency-key"
 	const scheduleFlags = meetingWriteFlags + " --start --expected-updated-at"
 	user("meeting from-template", scheduleFlags, "--dry-run", "--confirm")
 	user("meeting repeat", scheduleFlags+" --frequency --timezone --days", "--dry-run", "--confirm")
+	for _, entry := range meetingEditCommands {
+		user("meeting "+entry.name, meetingWriteFlags+" "+entry.flags, "--dry-run", "--confirm")
+	}
 	user("meeting link-add", meetingWriteFlags+" --url --name --description", "--dry-run", "--confirm")
 	user("meeting link-edit", meetingWriteFlags+" --link-id --url --name --description", "--dry-run", "--confirm")
 	user("meeting link-delete", meetingWriteFlags+" --link-id", "--dry-run", "--confirm")

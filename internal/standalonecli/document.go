@@ -20,7 +20,7 @@ func (s *Service) ChangeDocument(ctx context.Context, q userauth.DocumentChange)
 		return "", err
 	}
 	var id string
-	err := s.withWriteApproval(ctx, userauth.DocumentManageScope, q.WorkspaceID, q.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
+	err := s.withWriteApproval(ctx, q.Scope(), q.WorkspaceID, q.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
 		var err error
 		id, err = c.ChangeDocument(ctx, g, q)
 		return err

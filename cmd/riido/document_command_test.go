@@ -97,6 +97,7 @@ func TestDocumentChangesStayLocalUntilConfirmed(t *testing.T) {
 	for _, tc := range []struct{ cmd, kind, flags, want string }{
 		{"edit", "backlog", "--file " + file, "bytes"},
 		{"edit", "intake", "--description 초안", "bytes"},
+		{"edit", "meeting", "--description 안건", "bytes"},
 		{"edit", "intake", "--clear", "clear"},
 		{"edit", "intake", "--file " + file + " --clear", ""},
 		{"edit", "component", "--description 금지", ""},

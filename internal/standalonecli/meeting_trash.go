@@ -58,3 +58,16 @@ func (s *Service) ScheduleMeeting(ctx context.Context, q userauth.MeetingSchedul
 	})
 	return id, err
 }
+
+func (s *Service) EditMeeting(ctx context.Context, q userauth.MeetingEdit) (string, error) {
+	if err := s.workspaceWriteActor(ctx, &q.ExpectedUserID, &q.ParentGrantID); err != nil {
+		return "", err
+	}
+	var id string
+	err := s.withWriteApproval(ctx, userauth.MeetingEditScope, q.WorkspaceID, q.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
+		var err error
+		id, err = c.EditMeeting(ctx, g, q)
+		return err
+	})
+	return id, err
+}
