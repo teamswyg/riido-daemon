@@ -38,6 +38,7 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	read := userauth.Credential{TokenType: "Bearer", SessionID: "read-fixture", AccessToken: "fixture." + claims + ".fixture", RefreshToken: "read-fixture", ExpiresAt: time.Now().Add(time.Hour)}
 	write := userauth.Credential{TokenType: "Bearer", SessionID: "write-fixture", AccessToken: "write-fixture", RefreshToken: "refresh-fixture", Scope: userauth.WorkWriteScope, ExpiresAt: read.ExpiresAt}
 	store := &taskChangeStore{testStore: &testStore{present: true, credential: read}, write: &testStore{present: true, credential: write}}
+	var relation userauth.WorkRelationChange
 	var saves []userauth.WorkChange
 	const bodyVersion = "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0"
 	var bodyReads int
@@ -50,8 +51,9 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 		var req struct {
 			Query     string
 			Variables struct {
-				Input     userauth.WorkChange
+				Input     json.RawMessage
 				Reference string
+				TeamID    string
 			}
 		}
 		if r.URL.Path != "/graphql" || json.NewDecoder(r.Body).Decode(&req) != nil {
@@ -65,6 +67,10 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 			}
 			fmt.Fprint(w, `{"data":{"getMyAccountInfo":{"id":"user-one"}}}`)
 		case strings.Contains(req.Query, "resolveCLIWorkReference"):
+			if req.Variables.Reference == "RD-24" && req.Variables.TeamID == "team-two" {
+				fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-two","id":"task-two","key":"RD-24","keyNumber":"24","componentType":"task","updatedAt":%q}}}`, version)
+				return
+			}
 			if req.Variables.Reference == "RD-23" {
 				fmt.Fprint(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-one","id":"parent-one","key":"RD-23","keyNumber":"23","componentType":"subtask"}}}`)
 				return
@@ -73,11 +79,20 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 				t.Error("revision lookup")
 			}
 			fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-one","id":"task-one","key":"RD-22","keyNumber":"22","componentType":"task","updatedAt":%q}}}`, version)
+		case strings.Contains(req.Query, "applyCLIWorkRelation"):
+			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken || json.Unmarshal(req.Variables.Input, &relation) != nil {
+				t.Fatal("invalid relation request")
+			}
+			fmt.Fprint(w, `{"data":{"applyCLIWorkRelation":"task-one"}}`)
 		case strings.Contains(req.Query, "applyCLIWorkChange"):
 			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken {
 				t.Error("write credential")
 			}
-			saves = append(saves, req.Variables.Input)
+			var save userauth.WorkChange
+			if json.Unmarshal(req.Variables.Input, &save) != nil {
+				t.Fatal("invalid work change")
+			}
+			saves = append(saves, save)
 			fmt.Fprint(w, `{"data":{"applyCLIWorkChange":"task-one"}}`)
 		default:
 			t.Error("unexpected query")
@@ -120,5 +135,14 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	}
 	if len(saves) != 4 || saves[3].ParentTaskID == nil || *saves[3].ParentTaskID != "parent-one" || saves[3].ComponentID != "task-one" || saves[3].ExpectedUpdatedAt != version {
 		t.Fatal("missing canonical parent or target revision")
+	}
+	store.scope = userauth.WorkRelationsScope
+	store.write.credential.Scope = store.scope
+	input := userauth.WorkRelationChange{WorkspaceID: "workspace-one", TeamID: "team-one", TargetTeamID: "team-two", Action: "ADD", Category: "blocking", Key: "create-relation"}
+	if _, err := service.ChangeWorkRelation(t.Context(), input, target, userapi.WorkReferenceRequest{Reference: "RD-24"}); err != nil {
+		t.Fatal(err)
+	}
+	if relation.SourceID != "task-one" || relation.TargetID != "task-two" || relation.SourceUpdatedAt != version || relation.TargetUpdatedAt != version || relation.ExpectedUserID != "user-one" || relation.ParentGrantID != "parent-login" || relation.TargetTeamID != "team-two" {
+		t.Fatal("incorrect relation endpoints, revisions or consent")
 	}
 }

@@ -7,6 +7,9 @@ import (
 )
 
 func (c contextIO) runUserRelations(raw []string) error {
+	if len(raw) > 0 && (raw[0] == "add" || raw[0] == "remove") {
+		return c.runWorkRelationChange(raw[0], raw[1:])
+	}
 	requestID := contextcli.NewRequestID()
 	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--locator-version", "--page"}}, true)
 	if cliErr != nil {

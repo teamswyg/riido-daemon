@@ -243,6 +243,8 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 			action += ".reaction-write"
 		case "planning:manage":
 			action += ".planning-manage"
+		case "work:relations":
+			action += ".work-relations"
 		case "work:hierarchy":
 			action += ".work-hierarchy"
 		case "work:dates":

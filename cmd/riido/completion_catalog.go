@@ -95,6 +95,9 @@ func completionCatalog() []clicompletion.Command {
 		}
 		return nil
 	}
+	for _, action := range []string{"add", "remove"} {
+		user("work relations "+action, "--type --workspace --team-id --target-team-id --idempotency-key", "--dry-run")
+	}
 	user("work receipt", "--workspace --team-id --idempotency-key")
 	user("work create", "--workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run", "--prompt")
 	user("work update", "--estimate --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--clear-start-date", "--clear-end-date", "--dry-run", "--prompt")

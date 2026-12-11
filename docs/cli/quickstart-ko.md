@@ -256,6 +256,15 @@ riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회�
 cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json
 ```
 
+## 작업 간 관계 연결과 해제
+
+첫 번째 작업에서 본 관계를 --type으로 지정하세요. related-to는 관련 작업, blocking은 첫 작업이 둘째 작업의 선행 작업, blocked-by는 첫 작업이 후행 작업이라는 뜻입니다. has-duplicate는 둘째 작업을, duplicated-of는 첫 작업을 중복으로 처리합니다. 웹과 동일하게 중복 작업은 취소되거나 보관될 수 있고, 대기 중인 요청은 거절될 수 있습니다. 관계를 해제해도 이전 상태가 자동 복구되지는 않습니다. 다른 팀의 작업은 --target-team-id로 팀을 지정하세요. 각 작업의 키, ID 또는 웹 주소를 사용할 수 있습니다.
+
+```sh
+riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+```
+
 ## 하위 작업 만들기와 상위 작업 변경
 
 --parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
