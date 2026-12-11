@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"syscall"
 
 	"github.com/teamswyg/riido-daemon/pkg/util/netutil"
 )
@@ -43,12 +44,19 @@ func (c Client) roundTrip(ctx context.Context, method Method) ([]byte, error) {
 	if _, err := conn.Write(body); err != nil {
 		return nil, fmt.Errorf("write mwsd request: %w", err)
 	}
+	var closeErr error
 	if unix, ok := conn.(*net.UnixConn); ok {
-		if err := unix.CloseWrite(); err != nil {
-			return nil, fmt.Errorf("close mwsd request stream: %w", err)
-		}
+		closeErr = unix.CloseWrite()
 	}
+	return readResponseStream(conn, closeErr)
+}
 
+func readResponseStream(conn io.Reader, closeErr error) ([]byte, error) {
+	// A peer can send its entire reply and close before the client half-closes.
+	// Preserve the buffered reply and let decodeResponse validate it.
+	if closeErr != nil && !errors.Is(closeErr, syscall.ENOTCONN) {
+		return nil, fmt.Errorf("close mwsd request stream: %w", closeErr)
+	}
 	responseBody, err := io.ReadAll(conn)
 	if err != nil {
 		return nil, fmt.Errorf("read mwsd response: %w", err)

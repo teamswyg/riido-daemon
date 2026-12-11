@@ -30,7 +30,7 @@
 | `riido capabilities` | public | cmd/riido, internal/contextcli | local CLI, envelope, and IPC schema versions with per-command user and agent modes. Personal commands describe installed client support. The server checks deployment, current permissions and consent for each operation. |
 | `riido serve` | public | internal/riidoapi | local IPC server over Unix socket or Windows named pipe |
 | `riido api ...` | public | internal/riidoapi | local IPC client for guarded task and status APIs |
-| `riido mwsd ...` | internal | internal/mwsdbridge, internal/project, internal/taskdb | reads MWSD snapshots and promotes local workspace/task projections |
+| `riido mwsd ...` | internal | internal/mwsdbridge, internal/project, internal/taskdb | reads MWSD snapshots and promotes local workspace/task projections. When the service replies and closes first, the client still decodes the complete response. An empty or incomplete response fails. |
 | `riido task ...` | public | internal/taskdb, internal/validation | local guarded task mutation, evidence, and validation over JSON task DB |
 | `riido bridge ...` | internal | provider adapter packages | provider list/detect smoke surface without executing provider tasks |
 | `riido version` | public | cmd/riido release artifact identity | binary release tag evidence without daemon IPC |
