@@ -44,5 +44,8 @@ func (s *Service) beginLogin(ctx context.Context, key userauth.InstallationKey) 
 		}
 		return nil, openErr
 	}
+	if s.authOrigin == userauth.AuthOriginDesktop && s.approvalUsage != nil {
+		s.approvalUsage.Desktop.Add(1)
+	}
 	return flow, nil
 }
