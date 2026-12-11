@@ -24,6 +24,11 @@ func runMeeting(c contextIO, args []string) error {
 		}
 		return nil
 	}
+	for _, command := range meetingEditCommands {
+		if command.name == args[0] {
+			return c.runMeetingEdit(command, args[1:])
+		}
+	}
 	switch meetingCommand(args[0]) {
 	case "link-add", "link-edit", "link-delete", "card-delete", "card-convert":
 		return c.runMeetingChange(args[0], args[1:])
@@ -31,8 +36,8 @@ func runMeeting(c contextIO, args []string) error {
 		return c.runMeetingSchedule(args[0], args[1:])
 	case "templates":
 		return c.runMeetingTemplates(args[1:])
-	case "links":
-		return c.runMeetingLinks(args[1:])
+	case "links", "cards":
+		return c.runMeetingPage(args[0], args[1:])
 	case "delete":
 		return c.runMeetingDelete(args[1:])
 	case meetingCommandList:

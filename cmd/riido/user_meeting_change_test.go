@@ -13,6 +13,15 @@ func TestMeetingChangeOfflinePreviewAndValidation(t *testing.T) {
 	for _, tc := range []struct {
 		command, options, action string
 	}{
+		{"create", "--title 회의 --start 2027-02-10T15:00:00+09:00 --end 2027-02-10T16:00:00+09:00", "CREATE"},
+		{"create", "--title 회의 --start 2027-02-10T15:00:00+09:00 --end 2027-02-10T14:00:00+09:00", ""},
+		{"edit", "--title 회의 --expected-updated-at 2027-01-02T12:00:00Z", "RENAME"},
+		{"card-add", "--body 안건 --group-id group-id", "ADD_CARD"},
+		{"card-edit", "--card-id card-id --body 안건 --expected-revision " + strings.Repeat("a", 64), "EDIT_CARD"},
+		{"card-edit", "--card-id card-id --body 안건", ""},
+		{"work-link", "--work-id task-id", "LINK_WORK"},
+		{"work-unlink", "--work-id task-id", "UNLINK_WORK"},
+		{"work-link", "--work-id task-id --confirm", ""},
 		{"link-add", "--url https://example.org/doc", "ADD_LINK"},
 		{"link-edit", "--link-id link-a --name revised --dry-run", "EDIT_LINK"},
 		{"link-delete", "--link-id link-a", "DELETE_LINK"},
@@ -33,7 +42,12 @@ func TestMeetingChangeOfflinePreviewAndValidation(t *testing.T) {
 				t.Fatal("preview or invalid input opened a session")
 				return nil, nil
 			}
-			args := append([]string{tc.command, "meeting-a", "--workspace", "workspace-a", "--team-id", "team-a", "--json"}, strings.Fields(tc.options)...)
+			args := []string{tc.command}
+			if tc.command != "create" {
+				args = append(args, "meeting-a")
+			}
+			args = append(args, "--workspace", "workspace-a", "--team-id", "team-a", "--json")
+			args = append(args, strings.Fields(tc.options)...)
 			err := runMeeting(h.io, args)
 			if len(h.daemon.requests) != 0 {
 				t.Fatal("contacted the daemon")
@@ -45,7 +59,11 @@ func TestMeetingChangeOfflinePreviewAndValidation(t *testing.T) {
 				return
 			}
 			out := h.stdout.String()
-			if err != nil || !json.Valid([]byte(out)) || !strings.Contains(out, tc.action) || !strings.Contains(out, "meeting-a") || !strings.Contains(strings.ReplaceAll(out, " ", ""), "\"completed\":false") {
+			expectedTarget := "meeting-a"
+			if tc.command == "create" {
+				expectedTarget = "2027-02-10T15:00:00+09:00"
+			}
+			if err != nil || !json.Valid([]byte(out)) || !strings.Contains(out, tc.action) || !strings.Contains(out, expectedTarget) || !strings.Contains(strings.ReplaceAll(out, " ", ""), "\"completed\":false") {
 				t.Fatalf("preview error %v, output %s, stderr %s", err, out, h.stderr.String())
 			}
 		})

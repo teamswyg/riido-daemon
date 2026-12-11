@@ -12,20 +12,26 @@ import (
 
 const meetingLinksUsage = "riido meeting links <MEETING-ID> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]"
 
-func (c contextIO) runMeetingLinks(raw []string) error {
+const meetingCardsUsage = "riido meeting cards <MEETING-ID> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]"
+
+func (c contextIO) runMeetingPage(command string, raw []string) error {
+	usage := meetingLinksUsage
+	if command == "cards" {
+		usage = meetingCardsUsage
+	}
 	id := contextcli.NewRequestID()
 	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--team-id", "--page"}, AllowLimit: true})
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}
 	if args.Help {
-		fmt.Fprintln(c.stderr, meetingLinksUsage)
+		fmt.Fprintln(c.stderr, usage)
 		return nil
 	}
 	if c.environment().Mode == contextcli.ModeAgent {
-		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "미팅 링크 조회는 개인 CLI에서 지원합니다", meetingLinksUsage))
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "미팅 목록 조회는 개인 CLI에서 지원합니다", usage))
 	}
-	q := userapi.MeetingLinksRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Page: 1, Limit: 20}
+	q := userapi.MeetingPageRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Page: 1, Limit: 20}
 	if len(args.Positionals) == 1 {
 		q.MeetingID = args.Positionals[0]
 	}
@@ -36,7 +42,7 @@ func (c contextIO) runMeetingLinks(raw []string) error {
 		q.Limit, _ = strconv.Atoi(args.Value("--limit"))
 	}
 	if !q.Valid() {
-		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "미팅·팀·워크스페이스와 페이지 범위를 확인하세요", meetingLinksUsage))
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "미팅·팀·워크스페이스와 페이지 범위를 확인하세요", usage))
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
@@ -44,6 +50,26 @@ func (c contextIO) runMeetingLinks(raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
+	if command == "cards" {
+		page, err := s.MeetingCards(ctx, q)
+		if err != nil {
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+		}
+		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workspace_id": q.WorkspaceID, "team_id": q.TeamID, "meeting_id": q.MeetingID, "page": q.Page, "cards": page.Items, "next_page": page.NextPage}), func(w io.Writer, _ any) {
+			if len(page.Items) == 0 {
+				fmt.Fprintln(w, "이 페이지에 미팅 안건이 없습니다.")
+			}
+			for _, card := range page.Items {
+				fmt.Fprintf(w, "%s  %s\n  그룹 %s · 수정 버전 %s\n", oneLine(card.ID), oneLine(card.Preview), oneLine(card.GroupID), card.Revision)
+				if card.Converted {
+					fmt.Fprintln(w, "  작업으로 전환됨")
+				}
+			}
+			if page.NextPage != nil {
+				fmt.Fprintf(w, "다음 페이지: --page %d\n", *page.NextPage)
+			}
+		})
+	}
 	page, err := s.MeetingLinks(ctx, q)
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))

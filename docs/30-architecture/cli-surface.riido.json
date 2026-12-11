@@ -336,20 +336,34 @@
       "name": "meeting",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
-      "boundary": "personal CLI searches meetings within an authorized team by title and dates with pagination; the agent lists connected meetings through the run-authorized daemon broker; user get/body/comments use fixed typed APIs for details, editor, structured board and comment/reply pages. To edit meeting notes, read the document ID and revision with document get --kind meeting, then use document edit --kind meeting with separate workspace meeting:edit consent",
+      "boundary": "personal CLI searches meetings within an authorized team by title and dates with pagination; the agent lists connected meetings through the run-authorized daemon broker; user get/body/comments use fixed typed APIs for details, editor, structured board and comment/reply pages. To edit meeting notes, read the document ID and revision with document get --kind meeting, then use document edit --kind meeting with separate workspace meeting:edit consent Use meeting cards to list agenda items and copy the current revision for card-edit. Creating and renaming meetings, adding and editing agenda items, and linking existing same-team work use meeting:edit. Writes require confirmation and an idempotency key.",
       "subcommands": [
         "list",
         "get",
         "body",
         "comments",
-        "delete"
+        "delete",
+        "create",
+        "edit",
+        "cards",
+        "card-add",
+        "card-edit",
+        "work-link",
+        "work-unlink"
       ],
       "usage_tokens": [
         "riido meeting list",
         "riido meeting get",
         "riido meeting body",
         "riido meeting comments",
-        "riido meeting delete"
+        "riido meeting delete",
+        "riido meeting create",
+        "riido meeting edit",
+        "riido meeting cards",
+        "riido meeting card-add",
+        "riido meeting card-edit",
+        "riido meeting work-link",
+        "riido meeting work-unlink"
       ],
       "source_checks": [
         "main-command-meeting",
