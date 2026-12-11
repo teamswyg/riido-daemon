@@ -41,6 +41,7 @@ func TestCompletionBypassesBlockedProgressReport(t *testing.T) {
 		child.EmitStdout([]byte("event"))
 	}
 	child.EmitStdout([]byte("done"))
+	queued := time.Now()
 	select {
 	case res := <-reporter.results:
 		if res.Status != agentbridge.ResultCompleted || res.Output != "done" {
@@ -48,7 +49,7 @@ func TestCompletionBypassesBlockedProgressReport(t *testing.T) {
 		}
 		t.Logf("provider completion to terminal report <= %s", time.Since(sent))
 	case <-time.After(time.Second):
-		t.Fatal("completion blocked behind progress; expected completed result within 1s without releasing reporter")
+		t.Fatalf("no completed result within 1s while progress reporting was blocked (enqueue: %s, wait: %s, buffered stdout chunks: %d)", queued.Sub(sent), time.Since(queued), len(child.Stdout()))
 	}
 }
 

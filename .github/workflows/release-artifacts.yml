@@ -43,6 +43,17 @@ jobs:
         if: runner.os != 'Windows'
         run: scripts/verify-go-dependencies.sh
 
+      - name: Build CLI for executable checks
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          go build -o "$RUNNER_TEMP/riido-test" ./cmd/riido
+          echo "RIIDO_TEST_CLI_BINARY=$RUNNER_TEMP/riido-test" >> "$GITHUB_ENV"
+
+      - name: Check supervisor timing before parallel package tests
+        if: matrix.target == 'darwin/amd64/tar'
+        run: go test ./internal/agentbridge/supervisor
+
       - name: Test
         if: runner.os != 'Windows'
         run: go test ./...
