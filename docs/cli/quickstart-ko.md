@@ -265,6 +265,15 @@ riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID"
 riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
 ```
 
+## 이름으로 작업 참여자와 라벨 바꾸기
+
+공개 후보의 work update에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 라벨은 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
+
+```sh
+riido work update "$WORK_ID" --add-member "김유래" --remove-label "검토 필요" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+```
+
 ## 하위 작업 만들기와 상위 작업 변경
 
 --parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.

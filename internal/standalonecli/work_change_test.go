@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -52,6 +53,8 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 			Query     string
 			Variables struct {
 				Input     json.RawMessage
+				Kind      string
+				Page      int
 				Reference string
 				TeamID    string
 			}
@@ -79,6 +82,26 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 				t.Error("revision lookup")
 			}
 			fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-one","id":"task-one","key":"RD-22","keyNumber":"22","componentType":"task","updatedAt":%q}}}`, version)
+		case strings.Contains(req.Query, "getCLIWorkOptions"):
+			if r.Header.Get("Authorization") != "Bearer "+read.AccessToken || req.Variables.TeamID != "team-one" {
+				t.Error("unscoped option lookup")
+			}
+			items := []userapi.WorkOption{{ID: "label-second", Name: "버그"}}
+			var next *int
+			if req.Variables.Kind == "members" {
+				if req.Variables.Page == 1 {
+					items = make([]userapi.WorkOption, 100)
+					for i := range items {
+						items[i] = userapi.WorkOption{ID: fmt.Sprintf("member-%d", i), Name: fmt.Sprintf("Person %d", i)}
+					}
+					items[0].Name = "김유래"
+					second := 2
+					next = &second
+				} else {
+					items = []userapi.WorkOption{{ID: "member-later", Name: "김유래"}, {ID: "member-unique", Name: "다른 팀원"}}
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"getCLIWorkOptions": map[string]any{"workspaceId": "workspace-one", "teamId": "team-one", "kind": req.Variables.Kind, "page": req.Variables.Page, "nextPage": next, "items": items}}})
 		case strings.Contains(req.Query, "applyCLIWorkRelation"):
 			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken || json.Unmarshal(req.Variables.Input, &relation) != nil {
 				t.Fatal("invalid relation request")
@@ -135,6 +158,27 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	}
 	if len(saves) != 4 || saves[3].ParentTaskID == nil || *saves[3].ParentTaskID != "parent-one" || saves[3].ComponentID != "task-one" || saves[3].ExpectedUpdatedAt != version {
 		t.Fatal("missing canonical parent or target revision")
+	}
+	store.scope = userauth.WorkManageScope
+	store.write.credential.Scope = store.scope
+	editSelection := func(member, label string) error {
+		_, err := service.ChangeWork(t.Context(), "UPDATE", "workspace-one", "team-one", "select", target, userapi.WorkReferenceRequest{}, userauth.WorkFields{AddMember: &member, RemoveLabel: &label})
+		return err
+	}
+	for _, member := range []string{"김유래", "unknown", "id:unavailable"} {
+		var choice *WorkOptionError
+		if err := editSelection(member, "버그"); !errors.As(err, &choice) || choice.Kind != "members" || len(saves) != 4 {
+			t.Fatalf("selection error %v; saves %d", err, len(saves))
+		}
+	}
+	for _, input := range []struct{ name, id string }{{"id:member-later", "member-later"}, {"다른 팀원", "member-unique"}} {
+		if err := editSelection(input.name, "버그"); err != nil {
+			t.Fatal(err)
+		}
+		saved := saves[len(saves)-1]
+		if saved.Scope() != userauth.WorkManageScope || saved.ExpectedUpdatedAt != version || saved.AddMember == nil || *saved.AddMember != input.id || saved.RemoveLabel == nil || *saved.RemoveLabel != "label-second" || saved.MemberIDs != nil || saved.LabelIDs != nil {
+			t.Fatal("unexpected resolved selection")
+		}
 	}
 	store.scope = userauth.WorkRelationsScope
 	store.write.credential.Scope = store.scope

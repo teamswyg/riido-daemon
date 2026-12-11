@@ -18,6 +18,7 @@ func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
 	}{
 		{[]string{"create", "--title", "첫 작업", "--member-ids", "member1,member2", "--status-id", "status1"}, "create"},
 		{[]string{"update", "RD-22", "--description", "새 설명", "--label-ids", ""}, "update"},
+		{[]string{"update", "RD-22", "--add-member", "김유래", "--remove-label", "버그", "--no-input"}, "update"},
 		{[]string{"start", "RD-22"}, "start"},
 		{[]string{"done", "RD-22"}, "done"},
 	} {
@@ -43,7 +44,10 @@ func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
 		if !out.Data.DryRun || out.Data.Action != test.action || out.Data.WorkspaceID != "workspace1" || out.Data.TeamID != "team1" {
 			t.Fatalf("invalid preview %s", h.stdout.String())
 		}
-		if test.action == "update" && (out.Data.Reference != "RD-22" || out.Data.Changes["description"] != "새 설명" || out.Data.Changes["labelIds"] == nil) {
+		if slices.Contains(test.args, "--add-member") && (out.Data.Reference != "RD-22" || out.Data.Changes["addMember"] != "김유래" || out.Data.Changes["removeLabel"] != "버그") {
+			t.Fatal("named selection missing from preview")
+		}
+		if slices.Contains(test.args, "--description") && (out.Data.Reference != "RD-22" || out.Data.Changes["description"] != "새 설명" || out.Data.Changes["labelIds"] == nil) {
 			t.Fatalf("lost explicit change %s", h.stdout.String())
 		}
 	}
@@ -65,6 +69,12 @@ func TestWorkEditCommandsReachTheUserSession(t *testing.T) {
 
 func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 	for _, args := range [][]string{
+		{"update", "RD-22", "--add-label", "QA", "--label-ids", "label"},
+		{"update", "RD-22", "--add-member", "김유래", "--remove-member", "김유래"},
+		{"update", "RD-22", "--add-label", "QA", "--add-label", "다른 항목"},
+		{"update", "RD-22", "--add-label", "id:"},
+		{"update", "RD-22", "--add-label", "QA", "--clear-end-date"},
+		{"create", "--title", "QA", "--add-member", "김유래"},
 		{"update", "RD-22", "--estimate", "-1"},
 		{"update", "RD-22", "--estimate", "2.4"},
 		{"update", "RD-22", "--estimate", "2147483648"},

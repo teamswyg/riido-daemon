@@ -20,8 +20,16 @@ type WorkFields struct {
 	Title          *string   `json:"title,omitempty"`
 	Description    *string   `json:"description,omitempty"`
 	StatusID       *string   `json:"statusId,omitempty"`
+	AddMember      *string   `json:"addMember,omitempty"`
+	RemoveMember   *string   `json:"removeMember,omitempty"`
+	AddLabel       *string   `json:"addLabel,omitempty"`
+	RemoveLabel    *string   `json:"removeLabel,omitempty"`
 	MemberIDs      *[]string `json:"memberIds,omitempty"`
 	LabelIDs       *[]string `json:"labelIds,omitempty"`
+}
+
+func (fields WorkFields) HasAssignments() bool {
+	return fields.MemberIDs != nil || fields.LabelIDs != nil || fields.AddMember != nil || fields.RemoveMember != nil || fields.AddLabel != nil || fields.RemoveLabel != nil
 }
 
 func (fields WorkFields) HasDates() bool {
@@ -52,7 +60,7 @@ func (change WorkChange) Scope() string {
 	if change.Action == "UPDATE" && change.HasDates() {
 		return WorkDatesScope
 	}
-	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
+	if change.Action == "UPDATE" && (change.Description != nil || change.HasAssignments() || change.PriorityID != nil) {
 		return WorkManageScope
 	}
 	switch change.Action {
