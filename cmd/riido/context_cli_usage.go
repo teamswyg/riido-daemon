@@ -34,7 +34,7 @@ func printWorkUsage(w io.Writer) {
 	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
 		fmt.Fprintln(w, "  "+workChangeUsage[action])
 	}
-	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")
 	fmt.Fprintln(w, "  riido work list|mine --workspace <ID> --team-id <ID> [--status-id ID] [--member-id ID] [--label-id ID] [--limit 1..100] [--cursor C] [--json]")
 	fmt.Fprintln(w, "  riido work branch <RIID-1234|ID|URL> [--team-id <TEAM-ID>] [--json]")
 	fmt.Fprintln(w, "  사용자 모드: riido work get <Riido 작업·프로젝트·목표 URL>. URL의 워크스페이스를 사용하며 해당 환경의 로그인이 필요합니다. 작업 URL은 --work에도 사용할 수 있습니다.")
