@@ -30,6 +30,9 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 				}
 			}
 		}
+		if err := resolveWorkSelections(ctx, reader, workspace, team, &change.WorkFields); err != nil {
+			return err
+		}
 		if parentRef.Reference != "" {
 			item, err := resolveWorkChangeTarget(ctx, reader, parentRef, workspace, team, false)
 			if err != nil {
