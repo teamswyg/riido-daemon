@@ -83,7 +83,7 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 // A nil expectedID is reserved for operations that return a newly assigned ID.
 // A mismatched response cannot confirm a write, even if it contains a valid ID.
 func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any, expectedID *string) (string, error) {
-	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != scope || grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
+	if !c.validChangeGrant(grant, scope) {
 		return "", failure("UNSAFE_REQUEST")
 	}
 	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]any{"input": input}})
@@ -91,6 +91,14 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 		return "", err
 	}
 	raw, status, err := c.postSessionWrite(ctx, c.config.Resource+"/graphql", grant.AccessToken, body)
+	return changeResult(raw, status, err, field, expectedID)
+}
+
+func (c *Client) validChangeGrant(grant Credential, scope string) bool {
+	return len(c.config.Scopes) == 1 && c.config.Scopes[0] == scope && grant.Scope == scope && grant.TokenType == "Bearer" && grant.AccessToken != "" && grant.RefreshToken == ""
+}
+
+func changeResult(raw []byte, status int, err error, field string, expectedID *string) (string, error) {
 	if err != nil {
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}

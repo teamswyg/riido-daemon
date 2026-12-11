@@ -20,6 +20,7 @@ type backlogCommand struct {
 }
 
 var backlogWrites = []backlogCommand{
+	{"convert", "백로그를 같은 ID의 작업으로 전환합니다.", "<ID>", nil},
 	{"create", "백로그 항목을 추가합니다.", "--section-id <ID> --title <제목>", []string{"--section-id", "--title"}},
 	{"update", "제목을 수정하거나 다른 섹션으로 옮깁니다.", "<ID> [--title <제목>] [--section-id <ID>]", []string{"--title", "--section-id"}},
 	{"cancel", "백로그 항목을 취소합니다.", "<ID> [--reason <사유>]", []string{"--reason"}},
@@ -37,6 +38,7 @@ func (cmd backlogCommand) usage() string {
 
 func backlogHelp() []subHelp {
 	entries := []subHelp{{"sections", "팀의 활성 섹션과 ID를 순서대로 봅니다.", backlogSectionsUsage, nil, "riido backlog sections --team-id <TEAM-ID>"}}
+	entries = append(entries, subHelp{name: "list", summary: "선택한 섹션의 진행 전 백로그를 순서대로 봅니다.", usage: backlogListUsage})
 	for _, cmd := range backlogWrites {
 		entries = append(entries, subHelp{name: cmd.name, summary: cmd.summary, usage: cmd.usage()})
 	}
@@ -50,7 +52,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 		bools = append(bools, "--include-items")
 	}
 	fields := append([]string{"--team-id", "--idempotency-key"}, cmd.fields...)
-	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools})
+	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, AllowHyphenID: cmd.name == "convert", Values: fields, Bools: bools})
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}

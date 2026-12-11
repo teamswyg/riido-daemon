@@ -129,6 +129,7 @@ func completionCatalog() []clicompletion.Command {
 	user("sprint list", "--team-id --page --limit")
 	user("sprint get", "--team-id")
 	user("backlog sections", "--team-id")
+	user("backlog list", "--team-id --section-id --page --limit")
 	for _, cmd := range backlogWrites {
 		flags := []string{"--dry-run"}
 		if cmd.name == "section-delete" {
@@ -168,6 +169,10 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
 	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
+	materialFlags := "--work --team-id --workspace --idempotency-key"
+	user(string(mainCommandResource)+" add-link", materialFlags+" --url --title", "--dry-run")
+	user(string(mainCommandResource)+" remove-link", materialFlags+" --link-id", "--dry-run")
+	user(string(mainCommandResource)+" upload", materialFlags+" --file", "--dry-run")
 	user(string(mainCommandResource)+" delete", "--work --team-id --team --workspace --file-id --version", "--confirm", "--status")
 	user(string(mainCommandResource)+" download", "--work --team-id --team --workspace --file-id --output", "--overwrite")
 	for _, root := range []mainCommand{mainCommandResource, mainCommandRepo} {

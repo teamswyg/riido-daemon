@@ -270,9 +270,11 @@
       "name": "backlog",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
-      "boundary": "A personal read session lists active backlog sections in their team order after membership is checked. The workspace planning grant authorizes item and section changes. Removing a populated section requires explicit inclusion of its items.",
+      "boundary": "A personal read session lists active backlog sections in their team order after membership is checked. The personal read session also pages through a selected section in web order. Converting an open backlog to a task uses the workspace planning grant and keeps the original work ID, content, members, labels and links. Retrying the same request returns that work ID. The workspace planning grant authorizes item and section changes. Removing a populated section requires explicit inclusion of its items.",
       "subcommands": [
         "sections",
+        "list",
+        "convert",
         "create",
         "update",
         "cancel",
@@ -285,6 +287,8 @@
       ],
       "usage_tokens": [
         "riido backlog sections",
+        "riido backlog list",
+        "riido backlog convert",
         "riido backlog create",
         "riido backlog update",
         "riido backlog cancel",
@@ -1100,6 +1104,10 @@
         },
         {
           "kind": "paragraph",
+          "text": "Personal CLI release candidate: use `riido resource add-link --url <URL> [--title <NAME>]`, `resource remove-link --link-id <ID>`, or `resource upload --file <PATH>`, each with `--work <KEY|ID> --workspace <ID> --team-id <ID>`. Use `--dry-run` to inspect the selection and `--idempotency-key <KEY>` to retry after a lost response. The selected workspace requires browser consent for `work:materials`. Files use the same upload and storage limits as the web app. Links use the supplied title or URL as the display name. Use `resource list` to read back the saved item."
+        },
+        {
+          "kind": "paragraph",
           "text": "Standalone user `riido work tree <ID> --team-id <TEAM-ID>` uses the existing getComponentReadScope GraphQL query with a fixed summary-only selection. It emits the authorized root, project/milestone/parentTask ancestor roles (at most one each), and the server-selected direct children (maximum 10), with maxDepth=1, childrenLimit and contextStatus. Ancestor roles describe the root; they do not assert edges between ancestors. Mention/related-only resources are excluded. A resource may have several ancestor roles; child order follows the server scope, not a client sort. Missing authorized ancestors or an empty selected child list do not prove that no hidden or additional records exist; no hidden count, all-descendants total, pagination or completeness claim is emitted. Partial scope status is retained with CONTEXT_INCOMPLETE. After optional display-key resolution, this command sends one live user OAuth GraphQL read without fetching bodies, meeting boards or additional levels, and does not use the daemon. User mode accepts opaque work IDs with team ID, or component display keys with workspace and/or team scope. Cursor/page/budget/limit overrides are unsupported. Malformed scope identity, duplicate rows, missing summaries or ambiguous hierarchy roles fail without partial output. Agent mode retains its existing execution-scoped daemon/snapshot broker. Actual OS-signed login and production API acceptance remain separate from synthetic credential HTTP tests."
         },
         {
@@ -1385,7 +1393,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "auth login and auth login --browser always open the browser slot, independent of a saved Desktop selection; auth login --desktop explicitly selects the Desktop slot. Login rejects --auth-origin (choose the login method instead), --with-token and noninteractive login. After successful authentication, activate the chosen origin with a profile compare-and-swap. A failed or concurrent preference write preserves the new credential and the other origin, returning authenticated=true, auth_origin_selection_not_saved and the captured api_origin via RIIDO_CLI_API_URL plus the selected --auth-origin recovery hint. Failed/canceled login does not change preferences. No automatic fallback occurs. Older CLI versions reject config with the new authOrigin field."
+          "text": "Canceling login closes the local callback listener before the CLI returns, including when the HTTP server has not started accepting connections. auth login and auth login --browser always open the browser slot, independent of a saved Desktop selection; auth login --desktop explicitly selects the Desktop slot. Login rejects --auth-origin (choose the login method instead), --with-token and noninteractive login. After successful authentication, activate the chosen origin with a profile compare-and-swap. A failed or concurrent preference write preserves the new credential and the other origin, returning authenticated=true, auth_origin_selection_not_saved and the captured api_origin via RIIDO_CLI_API_URL plus the selected --auth-origin recovery hint. Failed/canceled login does not change preferences. No automatic fallback occurs. Older CLI versions reject config with the new authOrigin field."
         },
         {
           "kind": "paragraph",

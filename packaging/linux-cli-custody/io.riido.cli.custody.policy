@@ -73,6 +73,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.work-materials">
+    <description>Allow Riido CLI to change task links and attach files (work:materials)</description>
+    <message>Authenticate to add or remove reference links and attach files to tasks in this workspace.</message>
+    <message xml:lang="ko">이 워크스페이스의 작업에 참고 링크를 추가하거나 제거하고 파일을 첨부하도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.work-relations">
     <description>Allow Riido CLI to add and remove task relations (work:relations)</description>
     <message>Authenticate to link or unlink tasks and apply duplicate status changes in this workspace.</message>

@@ -7,7 +7,15 @@ import (
 
 func (*Authorization) String() string   { return "[redacted OAuth authorization]" }
 func (*Authorization) GoString() string { return "[redacted OAuth authorization]" }
-func (a *Authorization) Close()         { a.closeOnce.Do(func() { a.cancel(); _ = a.server.Close() }) }
+
+func (a *Authorization) Close() {
+	a.closeOnce.Do(func() {
+		a.cancel()
+		_ = a.server.Close()
+		// Serve may still be waiting to register the listener with the server.
+		_ = a.listener.Close()
+	})
+}
 
 func (a *Authorization) Wait(ctx context.Context) (Credential, error) {
 	a.mu.Lock()

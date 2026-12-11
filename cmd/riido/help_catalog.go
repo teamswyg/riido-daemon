@@ -190,7 +190,7 @@ var commandHelpCatalog = map[string]commandHelp{
 	},
 	"resource": {
 		name: "resource", summary: "작업의 자료를 조회하고 첨부 파일을 저장합니다.", usage: "riido resource <명령> [옵션]",
-		subs:     []subHelp{{"delete", "첨부 파일 한 개를 확인하고 브라우저에서 삭제를 승인합니다.", resourceDeleteUsage, nil, resourceDeleteUsage}, {"download", "선택한 첨부 한 개를 파일로 저장합니다.", resourceDownloadUsage, nil, resourceDownloadUsage}, {"list", "연결된 자료 목록을 봅니다.", "riido resource list --work <RIID-1234|ID>", nil, "riido resource list --work RIID-1234"}},
+		subs:     []subHelp{{"add-link", "작업에 참고 링크를 추가합니다.", resourceAddLinkUsage, nil, "riido resource add-link --help"}, {"remove-link", "작업에서 참고 링크를 제거합니다.", resourceRemoveLinkUsage, nil, "riido resource remove-link --help"}, {"upload", "로컬 파일을 작업에 첨부합니다.", resourceUploadUsage, nil, "riido resource upload --help"}, {"delete", "첨부 파일 한 개를 확인하고 브라우저에서 삭제를 승인합니다.", resourceDeleteUsage, nil, resourceDeleteUsage}, {"download", "선택한 첨부 한 개를 파일로 저장합니다.", resourceDownloadUsage, nil, resourceDownloadUsage}, {"list", "연결된 자료 목록을 봅니다.", "riido resource list --work <RIID-1234|ID>", nil, "riido resource list --work RIID-1234"}},
 		flags:    []helpEntry{workFlag, workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido resource list --work RIID-1234"},
 	},

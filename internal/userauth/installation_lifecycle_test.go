@@ -203,3 +203,22 @@ func TestInstallationPolicyErrorsRemainDistinctFromReauthentication(t *testing.T
 		})
 	}
 }
+
+// No socket is needed to exercise cancellation before http.Server.Serve takes ownership.
+type unservedCallbackListener struct {
+	net.Listener
+	closes int
+}
+
+func (l *unservedCallbackListener) Close() error { l.closes++; return nil }
+
+func TestAuthorizationCloseBeforeServeClosesOwnedListener(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	listener := &unservedCallbackListener{}
+	flow := Authorization{server: &http.Server{}, listener: listener, cancel: cancel}
+	flow.Close()
+	flow.Close()
+	if ctx.Err() != context.Canceled || listener.closes != 1 {
+		t.Fatalf("cancel=%v listener closes=%d, want canceled and one close", ctx.Err(), listener.closes)
+	}
+}

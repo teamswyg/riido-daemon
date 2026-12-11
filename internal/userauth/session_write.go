@@ -136,7 +136,12 @@ func (c *Client) postSessionWriteLimited(ctx context.Context, endpoint, token st
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
+	return c.doSessionWrite(req, limit, c.http.Timeout)
+}
+
+func (c *Client) doSessionWrite(req *http.Request, limit int64, timeout time.Duration) ([]byte, int, error) {
 	client := *c.http
+	client.Timeout = timeout
 	client.Jar = nil
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := client.Do(req)

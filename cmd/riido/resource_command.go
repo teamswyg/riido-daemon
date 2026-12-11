@@ -20,6 +20,14 @@ func runResource(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	switch raw[0] {
+	case "add-link":
+		return c.runResourceChange("ADD_LINK", raw[1:])
+	case "remove-link":
+		return c.runResourceChange("REMOVE_LINK", raw[1:])
+	case "upload":
+		return c.runResourceChange("UPLOAD", raw[1:])
+	}
 	if raw[0] == "delete" {
 		return c.runResourceDelete(raw[1:])
 	}
@@ -72,6 +80,9 @@ func runResource(c contextIO, raw []string) error {
 }
 
 func printResourceUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+resourceAddLinkUsage)
+	fmt.Fprintln(w, "  "+resourceRemoveLinkUsage)
+	fmt.Fprintln(w, "  "+resourceUploadUsage)
 	fmt.Fprintln(w, "  "+resourceDownloadUsage)
 	fmt.Fprintln(w, "  "+resourceDeleteUsage)
 	fmt.Fprintln(w, "  riido resource list --work <ID> --team-id <TEAM-ID> [--json]   (user stored links, attachments and Figma; no external content fetch)")
