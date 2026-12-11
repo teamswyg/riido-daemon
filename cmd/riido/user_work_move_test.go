@@ -61,3 +61,11 @@ func TestMoveWorkPreview(t *testing.T) {
 		})
 	}
 }
+
+func TestMoveWorkPreviewWithHyphenID(t *testing.T) {
+	h := newContextHarness(t, nil)
+	id := "-12345678901234567890"
+	if err := runWork(h.io, []string{"move", id, "--workspace", "w1", "--team-id", "t1", "--clear-milestone"}); err != nil || !strings.Contains(h.stdout.String(), id) {
+		t.Fatal(err, h.stdout.String(), h.stderr.String())
+	}
+}

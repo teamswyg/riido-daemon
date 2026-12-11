@@ -61,6 +61,12 @@ func TestProjectEditPreview(t *testing.T) {
 		{"milestone", "--clear-start-date", false},
 		{"milestone", "--project-id unrelated", false},
 		{"project", "--title a --title b", false},
+		{"project", "--description 새본문 --expected-body-revision " + strings.Repeat("a", 64), true},
+		{"milestone", "--description 새본문 --expected-body-revision " + strings.Repeat("f", 64), true},
+		{"project", "--description 새본문", false},
+		{"project", "--expected-body-revision " + strings.Repeat("a", 64), false},
+		{"project", "--description 새본문 --expected-body-revision invalid", false},
+		{"milestone", "--description 새본문 --description-file missing", false},
 		{"project", "--title changed --confirm", false},
 		{"project", "", false},
 	} {

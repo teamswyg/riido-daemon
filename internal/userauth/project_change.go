@@ -2,6 +2,7 @@ package userauth
 
 import (
 	"context"
+	"encoding/hex"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,21 +28,23 @@ func (m ProjectMove) Valid() bool {
 }
 
 type ProjectChange struct {
-	Move              *ProjectMove `json:"move,omitempty"`
-	WorkspaceID       string       `json:"workspaceId"`
-	ExpectedUserID    string       `json:"expectedUserId,omitempty"`
-	ParentGrantID     string       `json:"parentGrantId,omitempty"`
-	Key               string       `json:"idempotencyKey,omitempty"`
-	Action            string       `json:"action"`
-	Kind              string       `json:"kind"`
-	Title             *string      `json:"title,omitempty"`
-	ProjectID         *string      `json:"projectId,omitempty"`
-	ComponentID       *string      `json:"componentId,omitempty"`
-	ExpectedUpdatedAt string       `json:"expectedUpdatedAt,omitempty"`
-	StartDate         *string      `json:"startDate,omitempty"`
-	EndDate           *string      `json:"endDate,omitempty"`
-	ClearStartDate    bool         `json:"clearStartDate,omitempty"`
-	ClearEndDate      bool         `json:"clearEndDate,omitempty"`
+	Description          *string      `json:"description,omitempty"`
+	ExpectedBodyRevision string       `json:"expectedBodyRevision,omitempty"`
+	Move                 *ProjectMove `json:"move,omitempty"`
+	WorkspaceID          string       `json:"workspaceId"`
+	ExpectedUserID       string       `json:"expectedUserId,omitempty"`
+	ParentGrantID        string       `json:"parentGrantId,omitempty"`
+	Key                  string       `json:"idempotencyKey,omitempty"`
+	Action               string       `json:"action"`
+	Kind                 string       `json:"kind"`
+	Title                *string      `json:"title,omitempty"`
+	ProjectID            *string      `json:"projectId,omitempty"`
+	ComponentID          *string      `json:"componentId,omitempty"`
+	ExpectedUpdatedAt    string       `json:"expectedUpdatedAt,omitempty"`
+	StartDate            *string      `json:"startDate,omitempty"`
+	EndDate              *string      `json:"endDate,omitempty"`
+	ClearStartDate       bool         `json:"clearStartDate,omitempty"`
+	ClearEndDate         bool         `json:"clearEndDate,omitempty"`
 }
 
 func (q ProjectChange) Valid() bool {
@@ -49,6 +52,16 @@ func (q ProjectChange) Valid() bool {
 		return false
 	}
 	if q.Title != nil && (strings.TrimSpace(*q.Title) == "" || !utf8.ValidString(*q.Title) || strings.ContainsRune(*q.Title, 0) || len(*q.Title) > 4096) {
+		return false
+	}
+	if q.Description != nil {
+		if q.Action != "UPDATE" || len(*q.Description) > 1<<20 || !utf8.ValidString(*q.Description) || strings.ContainsRune(*q.Description, 0) || len(q.ExpectedBodyRevision) != 64 || strings.ToLower(q.ExpectedBodyRevision) != q.ExpectedBodyRevision {
+			return false
+		}
+		if _, err := hex.DecodeString(q.ExpectedBodyRevision); err != nil {
+			return false
+		}
+	} else if q.ExpectedBodyRevision != "" {
 		return false
 	}
 	hasDates := q.StartDate != nil || q.EndDate != nil || q.ClearStartDate || q.ClearEndDate
@@ -72,7 +85,7 @@ func (q ProjectChange) Valid() bool {
 		if q.Action != "UPDATE" {
 			return q.Title == nil && !hasDates
 		}
-		if (q.Title == nil && !hasDates) || q.Kind == "milestone" && (q.StartDate != nil || q.ClearStartDate) || q.StartDate != nil && q.ClearStartDate || q.EndDate != nil && q.ClearEndDate {
+		if (q.Title == nil && q.Description == nil && !hasDates) || q.Kind == "milestone" && (q.StartDate != nil || q.ClearStartDate) || q.StartDate != nil && q.ClearStartDate || q.EndDate != nil && q.ClearEndDate {
 			return false
 		}
 		const instant = "2006-01-02T15:04:05.000Z"

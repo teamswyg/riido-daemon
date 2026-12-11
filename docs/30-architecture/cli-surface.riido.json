@@ -435,7 +435,7 @@
       "name": "project",
       "root_help": "public",
       "owner": "cmd/riido, internal/userauth",
-      "boundary": "Create or edit a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
+      "boundary": "Create or edit a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
       "subcommands": [
         "create",
         "edit",
@@ -456,7 +456,7 @@
       "name": "milestone",
       "root_help": "public",
       "owner": "cmd/riido, internal/userauth",
-      "boundary": "New milestones require a parent project ID. Create or edit a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
+      "boundary": "New milestones require a parent project ID. Create or edit a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
       "subcommands": [
         "create",
         "edit",

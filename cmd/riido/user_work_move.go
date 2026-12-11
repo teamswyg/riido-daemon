@@ -16,7 +16,7 @@ const workMoveUsage = "riido work move <KEY|ID|URL> --workspace <ID> --team-id <
 func (c contextIO) runWorkMove(raw []string) error {
 	id := contextcli.NewRequestID()
 	vals := []string{"--team-id", "--project-id", "--milestone-id", "--idempotency-key"}
-	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: vals, UniqueValues: vals, Bools: []string{"--clear-project", "--clear-milestone", "--dry-run", "--confirm"}})
+	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, AllowHyphenID: true, Values: vals, UniqueValues: vals, Bools: []string{"--clear-project", "--clear-milestone", "--dry-run", "--confirm"}})
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}

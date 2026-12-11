@@ -22,7 +22,7 @@ func projectEditUsage(kind string) string {
 	if kind == "project" {
 		start = " [--start-date YYYY-MM-DD|--clear-start-date]"
 	}
-	return "riido " + kind + " edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
+	return "riido " + kind + " edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
 }
 
 func projectArchiveUsage(kind, sub string) string {
@@ -45,7 +45,7 @@ func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
 		}
 	case "edit":
 		usage = projectEditUsage(kind)
-		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone")
+		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--description", "--description-file", "--expected-body-revision")
 		spec.Bools = append(spec.Bools, "--clear-end-date")
 		if kind == "project" {
 			spec.Values = append(spec.Values, "--start-date")
@@ -79,6 +79,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	}
 	if args.Help {
 		fmt.Fprintln(c.stdout, usage)
+		if sub == "edit" {
+			fmt.Fprintln(c.stdout, "본문과 수정 버전 확인 · riido document get <ID> --kind component --team-id <같은 워크스페이스의 팀 ID>")
+		}
 		if sub != "create" {
 			fmt.Fprintf(c.stdout, "수정 시각 확인 · riido work options %ss --workspace <ID> --with-updated-at\n", kind)
 		}
@@ -103,6 +106,21 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		q.ExpectedUpdatedAt = args.Value("--expected-updated-at")
 	}
 	if sub == "edit" {
+		if args.HasValue("--description") && args.HasValue("--description-file") {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "본문 입력 방법을 하나만 선택하세요.", usage))
+		}
+		if args.HasValue("--description") {
+			text := args.Value("--description")
+			q.Description = &text
+		}
+		if args.HasValue("--description-file") {
+			text, err := readWorkDescription(args.Value("--description-file"), c.stdin)
+			if err != nil {
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
+			}
+			q.Description = &text
+		}
+		q.ExpectedBodyRevision = args.Value("--expected-body-revision")
 		var dates userauth.WorkFields
 		if err := parseWorkDates(args, &dates); err != nil {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
@@ -142,6 +160,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 				fmt.Fprintln(w, impact)
 			}
 			fmt.Fprintf(w, "워크스페이스 %s\n", q.WorkspaceID)
+			if q.Description != nil {
+				fmt.Fprintf(w, "바꿀 본문 (%d바이트)\n%s\n", len(*q.Description), *q.Description)
+			}
 			if q.Title != nil {
 				fmt.Fprintf(w, "제목 %q\n", *q.Title)
 			}

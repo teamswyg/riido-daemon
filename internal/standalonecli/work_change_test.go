@@ -107,7 +107,11 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken || json.Unmarshal(req.Variables.Input, &moved) != nil {
 				t.Error("unexpected move request")
 			}
-			fmt.Fprint(w, `{"data":{"applyCLIProjectChange":"task-one"}}`)
+			if moved.ComponentID == nil {
+				t.Error("missing project change target")
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"applyCLIProjectChange": *moved.ComponentID}})
 		case strings.Contains(req.Query, "applyCLIWorkRelation"):
 			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken || json.Unmarshal(req.Variables.Input, &relation) != nil {
 				t.Fatal("invalid relation request")
@@ -204,5 +208,11 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	}
 	if moved.Action != "MOVE" || moved.Move == nil || moved.Move.TeamID != "team-one" || moved.Move.DestinationID == nil || *moved.Move.DestinationID != dest || moved.ComponentID == nil || *moved.ComponentID != "task-one" || moved.Key != "move-key" || moved.ExpectedUpdatedAt != version || moved.ExpectedUserID != "user-one" || moved.ParentGrantID != "parent-login" {
 		t.Fatalf("incomplete resolved move: %+v", moved)
+	}
+	projectID := "project-one"
+	bodyEdit := userauth.ProjectChange{Action: "UPDATE", Kind: "project", WorkspaceID: "workspace-one", Key: "project-body", ComponentID: &projectID, ExpectedUpdatedAt: version, Description: &markdown, ExpectedBodyRevision: bodyVersion}
+	moved = userauth.ProjectChange{}
+	if got, err := service.ChangeProject(t.Context(), bodyEdit); err != nil || got != projectID || moved.Description == nil || *moved.Description != markdown || moved.ExpectedBodyRevision != bodyVersion || moved.ParentGrantID != "parent-login" {
+		t.Fatalf("project editor update: %q %v %+v", got, err, moved)
 	}
 }
