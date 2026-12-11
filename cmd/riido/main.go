@@ -109,6 +109,8 @@ func run(args []string) error {
 		return runAuth(defaultContextIO(), args[1:])
 	case mainCommandWhoami:
 		return runWhoami(defaultContextIO(), args[1:])
+	case mainCommandProject, mainCommandMilestone:
+		return runProjectManagement(defaultContextIO(), args[0], args[1:])
 	case mainCommandSetup:
 		return runProviderSetup(defaultContextIO(), args[1:])
 	case mainCommandDoctor:

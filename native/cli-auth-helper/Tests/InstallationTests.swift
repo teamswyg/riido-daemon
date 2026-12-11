@@ -74,7 +74,7 @@ func runInstallationTests() {
     let commentSignature = try! P256.Signing.ECDSASignature(derRepresentation: installationFixtureSignature(commentSigned.data?.signature ?? ""))
     check(fixturePrivateKey.publicKey.isValidSignature(commentSignature, for: commentBytes), "signs explicit single-comment consent")
     check(!fixturePrivateKey.publicKey.isValidSignature(commentSignature, for: message), "comment grant is independent of read proof")
-    for scopeName in ["session:write", "work:write", "work:manage", "work:materials","work:relations","work:hierarchy","work:dates", "planning:manage", "reaction:write","meeting:trash", "meeting:edit", "meeting:organize", "meeting:schedule", "agent:execute", "notification:manage","document:manage", "comment:manage"] {
+    for scopeName in ["session:write", "work:write", "work:manage", "work:materials","work:relations","work:hierarchy","work:dates", "planning:manage", "reaction:write","meeting:trash", "project:manage","meeting:edit", "meeting:organize", "meeting:schedule", "agent:execute", "notification:manage","document:manage", "comment:manage"] {
         var scoped = proofObject
         scoped["scope"] = scopeName
         let proof = try! InstallationProof.decode(try! JSONSerialization.data(withJSONObject: scoped), now: now)

@@ -206,6 +206,8 @@ func completionCatalog() []clicompletion.Command {
 		}
 		return setupProviderNames()
 	}})
+	user("project create", "--workspace --title --idempotency-key", "--dry-run", "--confirm")
+	user("milestone create", "--workspace --title --project-id --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}

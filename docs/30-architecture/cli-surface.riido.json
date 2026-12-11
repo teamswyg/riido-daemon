@@ -430,6 +430,36 @@
       ]
     },
     {
+      "name": "project",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userauth",
+      "boundary": "Create a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web.",
+      "subcommands": [
+        "create"
+      ],
+      "usage_tokens": [
+        "riido project create"
+      ],
+      "source_checks": [
+        "main-command-project"
+      ]
+    },
+    {
+      "name": "milestone",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userauth",
+      "boundary": "Create a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web.",
+      "subcommands": [
+        "create"
+      ],
+      "usage_tokens": [
+        "riido milestone create"
+      ],
+      "source_checks": [
+        "main-command-milestone"
+      ]
+    },
+    {
       "name": "setup",
       "root_help": "public",
       "owner": "cmd/riido",
@@ -654,6 +684,16 @@
       "name": "main-command-update",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandUpdate              mainCommand = \"update\""
+    },
+    {
+      "name": "main-command-project",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommand = \"project\""
+    },
+    {
+      "name": "main-command-milestone",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommand = \"milestone\""
     },
     {
       "name": "main-command-setup",

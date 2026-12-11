@@ -199,6 +199,8 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "intake restore", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "처리한 요청을 다시 엽니다."},
 		{Name: "intake delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "요청을 휴지통으로 옮깁니다."},
 		local("capabilities"),
+		{Name: "project create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "프로젝트 생성을 미리 보고 동의한 뒤 저장합니다."},
+		{Name: "milestone create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "목표를 생성하고 선택한 프로젝트에 연결합니다."},
 		local("doctor"),
 		{Name: "setup", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "AI 도구의 설치 상태를 확인하고 터미널에서 선택한 도구의 설치를 안내합니다."},
 		{Name: "update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "설치 스크립트로 설치한 CLI를 설치한 채널(riido 정식은 safe, riido-staging은 staging-safe) CDN 최신 패키지로 교체합니다; SHA256SUMS와 도우미 서명 검증 실패 시 기존 설치 유지; Riido 앱 포함 CLI와 agent mode는 exit 8"},

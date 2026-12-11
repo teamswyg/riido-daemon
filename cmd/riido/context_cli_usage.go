@@ -142,6 +142,8 @@ func printMeetingUsage(w io.Writer) {
 }
 
 func printDoctorUsage(w io.Writer) {
+	fmt.Fprintln(w, "  riido project create --workspace <ID> --title <TEXT> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone create --workspace <ID> --title <TEXT> [--project-id <ID>] [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido setup [--check] [provider] (AI 도구 선택·설치 상태 확인)")
 	fmt.Fprintln(w, "  riido doctor --usage [--request-id <ID>] [--json]   (opt-in local diagnostics, RIIDO_CLI_DIAGNOSTICS_DIR)")
 	fmt.Fprintln(w, "  riido doctor [--check-api] [--no-input] [--timeout DURATION] [--json]   (--check-api verifies user Whoami; agent API check is unsupported)")
