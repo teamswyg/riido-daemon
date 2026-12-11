@@ -30,18 +30,22 @@ func (fields WorkFields) HasDates() bool {
 
 type WorkChange struct {
 	WorkFields
-	Action               string `json:"action"`
-	WorkspaceID          string `json:"workspaceId"`
-	TeamID               string `json:"teamId"`
-	ExpectedUserID       string `json:"expectedUserId"`
-	ParentGrantID        string `json:"parentGrantId"`
-	ComponentID          string `json:"componentId,omitempty"`
-	ExpectedBodyRevision string `json:"expectedBodyRevision,omitempty"`
-	ExpectedUpdatedAt    string `json:"expectedUpdatedAt,omitempty"`
-	Key                  string `json:"idempotencyKey"`
+	ParentTaskID         *string `json:"parentTaskId,omitempty"`
+	Action               string  `json:"action"`
+	WorkspaceID          string  `json:"workspaceId"`
+	TeamID               string  `json:"teamId"`
+	ExpectedUserID       string  `json:"expectedUserId"`
+	ParentGrantID        string  `json:"parentGrantId"`
+	ComponentID          string  `json:"componentId,omitempty"`
+	ExpectedBodyRevision string  `json:"expectedBodyRevision,omitempty"`
+	ExpectedUpdatedAt    string  `json:"expectedUpdatedAt,omitempty"`
+	Key                  string  `json:"idempotencyKey"`
 }
 
 func (change WorkChange) Scope() string {
+	if change.ParentTaskID != nil {
+		return WorkHierarchyScope
+	}
 	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
 		return PlanningManageScope
 	}

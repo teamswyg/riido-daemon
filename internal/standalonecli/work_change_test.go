@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
@@ -48,7 +49,10 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 		}
 		var req struct {
 			Query     string
-			Variables struct{ Input userauth.WorkChange }
+			Variables struct {
+				Input     userauth.WorkChange
+				Reference string
+			}
 		}
 		if r.URL.Path != "/graphql" || json.NewDecoder(r.Body).Decode(&req) != nil {
 			t.Error("invalid test request")
@@ -61,6 +65,10 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 			}
 			fmt.Fprint(w, `{"data":{"getMyAccountInfo":{"id":"user-one"}}}`)
 		case strings.Contains(req.Query, "resolveCLIWorkReference"):
+			if req.Variables.Reference == "RD-23" {
+				fmt.Fprint(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-one","id":"parent-one","key":"RD-23","keyNumber":"23","componentType":"subtask"}}}`)
+				return
+			}
 			if !strings.Contains(req.Query, "updatedAt") || r.Header.Get("Authorization") != "Bearer "+read.AccessToken {
 				t.Error("revision lookup")
 			}
@@ -80,8 +88,9 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	target, none := userapi.WorkReferenceRequest{Reference: "RD-22"}, userapi.WorkReferenceRequest{}
 	for _, action := range []string{"START", "DONE"} {
-		id, err := service.ChangeWork(t.Context(), action, "RD-22", "workspace-one", "team-one", action, userauth.WorkFields{})
+		id, err := service.ChangeWork(t.Context(), action, "workspace-one", "team-one", action, target, none, userauth.WorkFields{})
 		if err != nil || id != "task-one" {
 			t.Fatalf("%s: %q %v", action, id, err)
 		}
@@ -97,10 +106,19 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	store.scope = userauth.WorkManageScope
 	store.write.credential.Scope = store.scope
 	markdown := "**검토**"
-	if _, err := service.ChangeWork(t.Context(), "UPDATE", "RD-22", "workspace-one", "team-one", "body-once", userauth.WorkFields{Description: &markdown}); err != nil {
+	if _, err := service.ChangeWork(t.Context(), "UPDATE", "workspace-one", "team-one", "body-once", target, none, userauth.WorkFields{Description: &markdown}); err != nil {
 		t.Fatal(err)
 	}
 	if bodyReads != 1 || len(saves) != 3 || saves[2].ExpectedBodyRevision != bodyVersion || saves[2].Scope() != userauth.WorkManageScope || saves[2].Description == nil || *saves[2].Description != markdown {
 		t.Fatal("missing body revision or approval binding")
+	}
+	store.scope = userauth.WorkHierarchyScope
+	store.write.credential.Scope = store.scope
+	parent := userapi.WorkReferenceRequest{Reference: "RD-23"}
+	if _, err := service.ChangeWork(t.Context(), "UPDATE", "workspace-one", "team-one", "move", target, parent, userauth.WorkFields{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(saves) != 4 || saves[3].ParentTaskID == nil || *saves[3].ParentTaskID != "parent-one" || saves[3].ComponentID != "task-one" || saves[3].ExpectedUpdatedAt != version {
+		t.Fatal("missing canonical parent or target revision")
 	}
 }
