@@ -77,6 +77,13 @@ func (c contextIO) parseSettingsWithTeamDefault(raw []string, spec contextcli.Ar
 		}
 		resolved.AuthOrigin, resolved.Sources["auth_origin"] = args.Value("--auth-origin"), "flag"
 	}
+	if settings.store.Dir != "" && (spec.UseWorkspace || spec.AllowTeam) {
+		linked, err := repositoryTarget(settings.store, resolved)
+		if err != nil {
+			return args, settings, settingsError(err)
+		}
+		applyRepositoryDefaults(&resolved, linked, args)
+	}
 	settings.resolved = resolved
 	args.AuthOrigin, args.AuthOriginSource = resolved.AuthOrigin, resolved.Sources["auth_origin"]
 	args.SettingsResolved, args.Profile, args.APIOrigin, args.APIOriginSource = true, resolved.Profile, resolved.APIOrigin, resolved.Sources["api_origin"]

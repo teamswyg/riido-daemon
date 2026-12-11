@@ -235,6 +235,10 @@ Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조�
 
 예제의 요청 키와 작업 키는 테스트용입니다. 새 요청에는 새 키를 사용하세요. 미리보기 뒤 실행을 원하지 않으면 그 단계에서 멈추세요.
 
+## 저장소의 기본 팀과 프로젝트 연결
+
+Git 저장소에서 `riido config link --workspace <워크스페이스 ID> --team-id <팀 ID> --project-id <프로젝트 ID>`를 실행하면 하위 폴더에서도 같은 대상을 사용합니다. 프로젝트 ID는 생략할 수 있습니다. `riido config target`으로 연결을 확인하고 `riido config unlink`로 해제하세요. 현재 계정이 연결된 팀과 프로젝트에 여전히 접근할 수 있는지는 `riido config target --verify`로 확인하세요. 이 설정은 사용하는 기기에 저장됩니다.
+
 ## 파일이나 파이프로 작업 본문 입력
 
 작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.

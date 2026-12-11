@@ -20,6 +20,9 @@ func completionCatalog() []clicompletion.Command {
 		}
 		result = append(result, cmd)
 	}
+	user("config link", "--workspace --team-id --project-id")
+	user("config target", "", "--verify")
+	user("config unlink", "")
 	for _, sub := range []string{"list", "get", "set"} {
 		user(string(mainCommandConfig)+" "+sub, "")
 		if sub != "list" {

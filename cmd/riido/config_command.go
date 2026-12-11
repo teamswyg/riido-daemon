@@ -22,6 +22,9 @@ func runConfig(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	if slices.Contains([]string{"link", "target", "unlink"}, raw[0]) {
+		return c.runRepositoryConfig(raw[0], raw[1:])
+	}
 	if !slices.Contains([]string{"list", "get", "set"}, raw[0]) {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "지원하지 않는 config 하위 명령입니다", "riido config --help"))
 	}
@@ -95,6 +98,7 @@ func runConfig(c contextIO, raw []string) error {
 }
 
 func printConfigUsage(w io.Writer) {
+	fmt.Fprintln(w, repositoryConfigUsage)
 	fmt.Fprintln(w, "  riido config list [--profile PROFILE] [--json]")
 	fmt.Fprintln(w, "  riido config get <KEY> [--profile PROFILE] [--json]")
 	fmt.Fprintln(w, "  riido config set <KEY> <VALUE> [--profile PROFILE] [--json]")
