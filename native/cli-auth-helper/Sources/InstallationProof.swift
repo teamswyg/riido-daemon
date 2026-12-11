@@ -100,7 +100,7 @@ struct InstallationProof: Decodable {
         _ = try installationDecodeURL(codeChallenge, count: 32)
         _ = try installationDecodeDigest(challengeHash)
         _ = try installationDecodeDigest(keyFingerprint)
-        guard authorizationScope == nil || ["comment:write","session:write","work:write","work:manage","work:hierarchy","work:dates","planning:manage","reaction:write","meeting:trash", "meeting:organize", "meeting:schedule", "agent:execute", "notification:manage","document:manage","comment:manage"].contains(authorizationScope ?? ""), !code.isEmpty, code.utf8.count <= 256, redirectURI.utf8.count <= 2048,
+        guard authorizationScope == nil || ["comment:write","session:write","work:write","work:manage","work:relations","work:hierarchy","work:dates","planning:manage","reaction:write","meeting:trash", "meeting:organize", "meeting:schedule", "agent:execute", "notification:manage","document:manage","comment:manage"].contains(authorizationScope ?? ""), !code.isEmpty, code.utf8.count <= 256, redirectURI.utf8.count <= 2048,
               let redirect = URLComponents(string: redirectURI),
               redirect.scheme == "http", ["127.0.0.1", "[::1]"].contains(redirect.host ?? ""),
               let port = redirect.port, (1...65535).contains(port),
@@ -125,7 +125,7 @@ struct InstallationProof: Decodable {
         let object = try flatJSONObject(bytes, maximum: 8192)
         let keys: Set<String> = ["resource", "client_id", "installation_intent", "challenge_hash", "key_fingerprint",
                                  "code", "redirect_uri", "code_challenge", "state", "expires_at"]
-        guard Set(object.keys) == keys || (Set(object.keys) == keys.union(["scope"]) && ["comment:write","session:write","work:write","work:manage","work:hierarchy","work:dates","planning:manage","reaction:write","meeting:trash", "meeting:organize", "meeting:schedule", "agent:execute", "notification:manage","document:manage","comment:manage"].contains(object["scope"] as? String ?? "")), let proof = try? JSONDecoder().decode(Self.self, from: bytes) else { throw HelperFailure.invalid }
+        guard Set(object.keys) == keys || (Set(object.keys) == keys.union(["scope"]) && ["comment:write","session:write","work:write","work:manage","work:relations","work:hierarchy","work:dates","planning:manage","reaction:write","meeting:trash", "meeting:organize", "meeting:schedule", "agent:execute", "notification:manage","document:manage","comment:manage"].contains(object["scope"] as? String ?? "")), let proof = try? JSONDecoder().decode(Self.self, from: bytes) else { throw HelperFailure.invalid }
         try proof.validate(now: now)
         return proof
     }

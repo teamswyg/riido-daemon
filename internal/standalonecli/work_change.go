@@ -16,21 +16,11 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 		if err != nil {
 			return err
 		}
-		resolve := func(ref userapi.WorkReferenceRequest, version bool) (userapi.ResolvedWorkReference, error) {
-			ref.WorkspaceID, ref.TeamID, ref.LocatorVersion, ref.IncludeVersion = workspace, team, 2, version
-			item, err := reader.ResolveWorkReference(ctx, ref)
-			if err == nil && (item.TeamID == nil || *item.TeamID != team || item.ComponentType != "task" && item.ComponentType != "subtask") {
-				return userapi.ResolvedWorkReference{}, userapi.ErrInvalidRequest
-			}
-			return item, err
-		}
+
 		if action != "CREATE" {
-			target, err := resolve(targetRef, true)
+			target, err := resolveWorkChangeTarget(ctx, reader, targetRef, workspace, team, true)
 			if err != nil {
 				return err
-			}
-			if _, err := time.Parse(time.RFC3339Nano, target.UpdatedAt); err != nil {
-				return userapi.ErrInvalidResponse
 			}
 			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
 			if fields.Description != nil && action == "UPDATE" {
@@ -41,7 +31,7 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 			}
 		}
 		if parentRef.Reference != "" {
-			item, err := resolve(parentRef, false)
+			item, err := resolveWorkChangeTarget(ctx, reader, parentRef, workspace, team, false)
 			if err != nil {
 				return err
 			}
@@ -64,4 +54,21 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 		return e
 	})
 	return savedID, err
+}
+
+func resolveWorkChangeTarget(ctx context.Context, reader userapi.Reader, ref userapi.WorkReferenceRequest, workspace, team string, version bool) (userapi.ResolvedWorkReference, error) {
+	ref.WorkspaceID, ref.TeamID, ref.LocatorVersion, ref.IncludeVersion = workspace, team, 2, version
+	item, err := reader.ResolveWorkReference(ctx, ref)
+	if err != nil {
+		return item, err
+	}
+	if item.TeamID == nil || *item.TeamID != team || item.ComponentType != "task" && item.ComponentType != "subtask" {
+		return userapi.ResolvedWorkReference{}, userapi.ErrInvalidRequest
+	}
+	if version {
+		if _, err = time.Parse(time.RFC3339Nano, item.UpdatedAt); err != nil {
+			return userapi.ResolvedWorkReference{}, userapi.ErrInvalidResponse
+		}
+	}
+	return item, nil
 }

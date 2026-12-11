@@ -224,18 +224,22 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.WorkspaceID, plan.TeamID, key, plan.targetRequest, plan.parentRequest, plan.Changes)
+	return c.finishWorkChange(id, args, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, key, workID, err)
+}
+
+func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, workspace, team, key, workID string, err error) error {
 	if err != nil {
 		var apiErr *userauth.Error
 		if errors.As(err, &apiErr) {
 			switch apiErr.Code {
 			case "WORK_CHANGE_UNCONFIRMED":
-				return c.fail(args.JSON, id, unconfirmedChange("작업 저장 결과를 확인할 수 없습니다. 다시 저장하기 전에 아래 명령으로 결과를 조회하세요.", workReceiptFollowUp(args, plan.WorkspaceID, plan.TeamID, key)))
+				return c.fail(args.JSON, id, unconfirmedChange("작업 저장 결과를 확인할 수 없습니다. 다시 저장하기 전에 아래 명령으로 결과를 조회하세요.", workReceiptFollowUp(args, workspace, team, key)))
 			case "WORK_CHANGE_DENIED":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
 			case "WORK_CHANGE_CONFLICT":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "작업이 변경됐거나 이미 사용한 요청 키입니다", "작업을 다시 조회하고 변경 내용을 확인하세요"))
 			case "WORK_CHANGE_INVALID":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력과 팀 상태를 확인하세요", workChangeUsage[plan.Action]))
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력과 팀 상태를 확인하세요", usage))
 			}
 		}
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
