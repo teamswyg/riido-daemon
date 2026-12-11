@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -24,11 +25,21 @@ type Store interface {
 	EnsureInstallationKey(context.Context, string) (userauth.InstallationKey, error)
 	SignInstallationProof(context.Context, userauth.InstallationKey, userauth.InstallationProof) (string, error)
 }
+
+// ApprovalUsage counts successful handoffs within one command. The user's
+// decision is separate and may still be pending when the process exits.
+type ApprovalUsage struct {
+	Browser  atomic.Uint32
+	Desktop  atomic.Uint32
+	Decision atomic.Uint32
+}
+
 type Config struct {
-	APIOrigin   string
-	AuthOrigin  string
-	Store       Store
-	OpenBrowser func(context.Context, string) error
+	ApprovalUsage *ApprovalUsage
+	APIOrigin     string
+	AuthOrigin    string
+	Store         Store
+	OpenBrowser   func(context.Context, string) error
 	// OnApprovalWait is called after a successful browser launch only when
 	// the CLI waits for OAuth or device authorization.
 	OnApprovalWait func()
@@ -36,6 +47,7 @@ type Config struct {
 	HTTPClient     *http.Client
 }
 type Service struct {
+	approvalUsage  *ApprovalUsage
 	workURL        *contextcli.WorkURL
 	client         *userauth.Client
 	manager        *userauth.Manager
@@ -65,14 +77,27 @@ func New(config Config) (*Service, error) {
 		return nil, userauth.ErrStoreLocked
 	}
 	manager := userauth.NewManager(client, config.Store)
-	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, onApprovalWait: config.OnApprovalWait, openDesktop: config.OpenDesktop}, nil
+	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, onApprovalWait: config.OnApprovalWait, openDesktop: config.OpenDesktop, approvalUsage: config.ApprovalUsage}, nil
 }
 
-// Settings and one-off decisions use openBrowser directly. Their callers
-// either return immediately or describe the specific deletion being watched.
+// Settings use openBrowser directly. One-off decisions have their own
+// handoff and don't show the OAuth wait notice.
+func (s *Service) openDecision(ctx context.Context, address string) error {
+	if err := s.openBrowser(ctx, address); err != nil {
+		return err
+	}
+	if s.approvalUsage != nil {
+		s.approvalUsage.Decision.Add(1)
+	}
+	return nil
+}
+
 func (s *Service) openApproval(ctx context.Context, address string) error {
 	if err := s.openBrowser(ctx, address); err != nil {
 		return err
+	}
+	if s.approvalUsage != nil {
+		s.approvalUsage.Browser.Add(1)
 	}
 	if s.onApprovalWait != nil {
 		s.onApprovalWait()

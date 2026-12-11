@@ -115,7 +115,8 @@ func TestDesktopLoginProtectedCustodyPreservesBrowser(t *testing.T) {
 				native.errorSign = userauth.ErrStoreLocked
 			}
 			opened := 0
-			service, err := New(Config{APIOrigin: server.URL, AuthOrigin: "desktop", HTTPClient: server.Client(), Store: desktop, OpenBrowser: func(context.Context, string) error { t.Error("Desktop fell back to browser"); return nil }, OpenDesktop: func(ctx context.Context, r userauth.DesktopAuthorizationRequest) error {
+			var usage ApprovalUsage
+			service, err := New(Config{ApprovalUsage: &usage, APIOrigin: server.URL, AuthOrigin: "desktop", HTTPClient: server.Client(), Store: desktop, OpenBrowser: func(context.Context, string) error { t.Error("Desktop fell back to browser"); return nil }, OpenDesktop: func(ctx context.Context, r userauth.DesktopAuthorizationRequest) error {
 				opened++
 				if scenario == "app-unavailable" {
 					return ErrDesktopUnavailable
@@ -126,6 +127,13 @@ func TestDesktopLoginProtectedCustodyPreservesBrowser(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := service.Login(t.Context())
+			wantHandoffs := opened
+			if scenario == "app-unavailable" {
+				wantHandoffs = 0
+			}
+			if int(usage.Desktop.Load()) != wantHandoffs || usage.Browser.Load() != 0 || usage.Decision.Load() != 0 {
+				t.Fatalf("desktop handoffs=%d want=%d", usage.Desktop.Load(), wantHandoffs)
+			}
 			if !bytes.Equal(browserBefore, bn.raw) {
 				t.Fatal("Desktop changed browser credential")
 			}

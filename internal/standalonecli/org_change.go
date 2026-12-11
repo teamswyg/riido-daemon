@@ -18,7 +18,7 @@ func (s *Service) OrganizationChange(ctx context.Context, i userapi.Organization
 	a.ApprovalURL = origin + "/oauth/cli/organization?request=" + a.RequestID
 	if interactive && s.openBrowser != nil {
 		// Always return the same URL so a failed browser launch can be resumed.
-		_ = s.openBrowser(ctx, a.ApprovalURL)
+		_ = s.openDecision(ctx, a.ApprovalURL)
 	}
 	return a, nil
 }

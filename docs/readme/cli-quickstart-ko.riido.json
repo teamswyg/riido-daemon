@@ -982,6 +982,16 @@
     },
     {
       "kind": "paragraph",
+      "text": "인증이 반복되면 approval_tracked_calls로 요청 유형을 기록한 개인 명령 수를 먼저 확인하세요. 0이면 이전 기록이거나 에이전트 실행입니다. protected_calls는 기기 확인이 필요할 수 있는 보호 작업을 대화형으로 요청한 명령 수입니다. 한 명령에서 여러 번 접근해도 한 건으로 셉니다. 로그인 상태와 단기 토큰 캐시 조회는 제외합니다. 실제 Touch ID나 암호 창의 표시 횟수는 운영체제에 따라 달라집니다."
+    },
+
+    {
+      "kind": "paragraph",
+      "text": "browser_handoffs와 desktop_handoffs는 각각 브라우저와 Riido Desktop에 인증 요청을 전달한 횟수입니다. decision_handoffs는 영구 삭제나 조직 변경처럼 건별로 승인하는 화면에 전달한 횟수입니다. 사용자가 그 뒤에 취소해도 요청은 집계합니다. 설정 화면 열기와 전달 실패는 제외합니다. 예를 들어 browser_handoffs가 1이고 new_approval이 0이면 브라우저에 요청을 전달했지만 새 쓰기 동의를 저장한 기록이 없다는 뜻입니다."
+    },
+
+    {
+      "kind": "paragraph",
       "text": "auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 로그인 교체, refreshed는 토큰 갱신입니다. new_approval은 새 쓰기 동의, approval_reused는 기존 동의 재사용입니다. 각각 한 명령에서 여러 번 발생해도 한 번으로 셉니다. OS 확인 창의 노출 횟수와는 차이가 있습니다."
     },
     {

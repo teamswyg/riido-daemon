@@ -13,18 +13,23 @@ import (
 
 type usageSummary struct {
 	usageGroup
-	Calls           int         `json:"calls"`
-	Success         int         `json:"success"`
-	SuccessPercent  float64     `json:"success_percent"`
-	AverageMillis   float64     `json:"average_ms"`
-	ExitCounts      map[int]int `json:"exit_counts"`
-	AuthRequired    int         `json:"auth_required"`
-	AccessReused    int         `json:"access_reused"`
-	ApprovalReused  int         `json:"approval_reused"`
-	NewApproval     int         `json:"new_approval"`
-	Refreshed       int         `json:"refreshed"`
-	Logins          int         `json:"logins"`
-	Reauthenticated int         `json:"reauthenticated"`
+	ApprovalTrackedCalls int         `json:"approval_tracked_calls"`
+	ProtectedCalls       int         `json:"protected_calls"`
+	BrowserHandoffs      uint64      `json:"browser_handoffs"`
+	DesktopHandoffs      uint64      `json:"desktop_handoffs"`
+	DecisionHandoffs     uint64      `json:"decision_handoffs"`
+	Calls                int         `json:"calls"`
+	Success              int         `json:"success"`
+	SuccessPercent       float64     `json:"success_percent"`
+	AverageMillis        float64     `json:"average_ms"`
+	ExitCounts           map[int]int `json:"exit_counts"`
+	AuthRequired         int         `json:"auth_required"`
+	AccessReused         int         `json:"access_reused"`
+	ApprovalReused       int         `json:"approval_reused"`
+	NewApproval          int         `json:"new_approval"`
+	Refreshed            int         `json:"refreshed"`
+	Logins               int         `json:"logins"`
+	Reauthenticated      int         `json:"reauthenticated"`
 }
 
 func summarizeUsage(events []usageEvent) []usageSummary {
@@ -39,6 +44,15 @@ func summarizeUsage(events []usageEvent) []usageSummary {
 			groups[e.usageGroup] = g
 		}
 		g.Calls++
+		if e.ApprovalTracking && e.Mode == contextcli.ModeUser {
+			g.ApprovalTrackedCalls++
+			if e.ProtectedRequest {
+				g.ProtectedCalls++
+			}
+			g.BrowserHandoffs += uint64(e.BrowserHandoffs)
+			g.DesktopHandoffs += uint64(e.DesktopHandoffs)
+			g.DecisionHandoffs += uint64(e.DecisionHandoffs)
+		}
 		g.ExitCounts[e.Exit]++
 		g.AverageMillis += float64(e.Millis)
 		if e.Exit == 0 {
@@ -112,6 +126,13 @@ func (c contextIO) usageReport(args contextcli.Args, id string, mode contextcli.
 				label = "미리보기"
 			}
 			fmt.Fprintf(w, "%s  [%s]  %s  %s  %s  성공 %d/%d (%.1f%%)  평균 %.1fms  인증 필요 %d  재로그인 %d  새 동의 %d  동의 재사용 %d  갱신 %d\n", g.Command, label, g.Mode, g.OS, g.Version, g.Success, g.Calls, g.SuccessPercent, g.AverageMillis, g.AuthRequired, g.Reauthenticated, g.NewApproval, g.ApprovalReused, g.Refreshed)
+			if g.Mode == contextcli.ModeUser {
+				if g.ApprovalTrackedCalls == 0 {
+					fmt.Fprintln(w, "  승인 요청 유형을 기록하지 않은 버전입니다.")
+				} else {
+					fmt.Fprintf(w, "  승인 유형 집계 %d/%d건 · 기기 보호 작업을 요청한 명령 %d건 · 인증 전달 브라우저 %d회, Desktop %d회 · 건별 승인 전달 %d회\n", g.ApprovalTrackedCalls, g.Calls, g.ProtectedCalls, g.BrowserHandoffs, g.DesktopHandoffs, g.DecisionHandoffs)
+				}
+			}
 		}
 	})
 }

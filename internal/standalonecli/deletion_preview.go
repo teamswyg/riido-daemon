@@ -30,7 +30,7 @@ func (s *Service) openDeletionURL(ctx context.Context, params url.Values, intera
 	}
 	address = origin + "/oauth/cli/permanent-deletion?" + params.Encode()
 	if interactive && s.openBrowser != nil {
-		return address, true, s.openBrowser(ctx, address)
+		return address, true, s.openDecision(ctx, address)
 	}
 	return address, false, nil
 }
