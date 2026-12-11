@@ -8,7 +8,7 @@
 
 처음에는 설치와 로그인 후 내 팀의 작업을 찾고, 저장 전에 생성 결과를 미리 확인하세요. 개인 터미널에서는 로그인한 계정의 현재 접근 권한을 사용합니다. 에이전트 실행에서는 배정받은 범위와 명령별 모드가 적용됩니다.
 
-2026년 12월 10일에 확인한 production 공개 버전은 v0.1.49, staging 공개 버전은 v0.1.43입니다. 1~7단계는 production용 `riido`를 기준으로 설명합니다. 새 팀이라면 2단계에서 팀을 고르고 7단계로 이동하세요.
+2026년 12월 12일에 공식 설치 경로에서 확인한 macOS 운영판은 v0.1.51, staging판은 v0.1.43입니다. 1~7단계는 운영판 `riido`를 기준으로 설명합니다. 새 팀이라면 2단계에서 팀을 고르고 7단계로 이동하세요.
 
 `riido capabilities`는 설치된 명령과 실행 모드를 보여줍니다. `user`는 개인 터미널, `agent`는 에이전트 실행을 뜻합니다. 세부 옵션은 `riido work create --help`처럼 확인하세요. 서버 지원과 내 권한은 실행할 때 확인합니다. 아래 예제 중 설치본에 없는 명령은 해당 기능이 릴리스된 후 사용하세요.
 
@@ -256,7 +256,7 @@ riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회�
 cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json
 ```
 
-## 작업 간 관계 연결과 해제
+## 공개 후보 · 작업 간 관계 연결과 해제
 
 첫 번째 작업에서 본 관계를 --type으로 지정하세요. related-to는 관련 작업, blocking은 첫 작업이 둘째 작업의 선행 작업, blocked-by는 첫 작업이 후행 작업이라는 뜻입니다. has-duplicate는 둘째 작업을, duplicated-of는 첫 작업을 중복으로 처리합니다. 웹과 동일하게 중복 작업은 취소되거나 보관될 수 있고, 대기 중인 요청은 거절될 수 있습니다. 관계를 해제해도 이전 상태가 자동 복구되지는 않습니다. 다른 팀의 작업은 --target-team-id로 팀을 지정하세요. 각 작업의 키, ID 또는 웹 주소를 사용할 수 있습니다.
 
@@ -265,7 +265,7 @@ riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID"
 riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
 ```
 
-## 이름으로 작업 참여자와 라벨 바꾸기
+## 공개 후보 · 이름으로 작업 참여자와 라벨 바꾸기
 
 공개 후보의 work update에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 라벨은 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
 
@@ -274,7 +274,7 @@ riido work update "$WORK_ID" --add-member "김유래" --remove-label "검토 필
 riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 ```
 
-## 하위 작업 만들기와 상위 작업 변경
+## 공개 후보 · 하위 작업 만들기와 상위 작업 변경
 
 --parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
 
@@ -283,7 +283,7 @@ riido work create --title "설치 안내 검토" --parent RIID-123 --workspace "
 riido work update "$WORK_ID" --parent RIID-456 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
 ```
 
-## 시작일과 마감일 지정·해제
+## 공개 후보 · 시작일과 마감일 지정·해제
 
 작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 기존 작업의 날짜를 처음 변경할 때 해당 워크스페이스에서 날짜를 바꿀 권한에 동의하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요.
 
