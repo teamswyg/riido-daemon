@@ -15,6 +15,7 @@ import (
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
@@ -25,19 +26,21 @@ var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|->] [--prompt] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN> | --description-file <PATH|->] [--prompt] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|->] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN> | --description-file <PATH|->] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
 
 type workChangePreview struct {
-	Action      workCommand         `json:"action"`
-	WorkspaceID string              `json:"workspaceId"`
-	TeamID      string              `json:"teamId"`
-	Reference   string              `json:"reference,omitempty"`
-	Changes     userauth.WorkFields `json:"changes"`
-	DryRun      bool                `json:"dryRun"`
+	targetRequest, parentRequest userapi.WorkReferenceRequest
+	Action                       workCommand         `json:"action"`
+	WorkspaceID                  string              `json:"workspaceId"`
+	TeamID                       string              `json:"teamId"`
+	Parent                       string              `json:"parent,omitempty"`
+	Reference                    string              `json:"reference,omitempty"`
+	Changes                      userauth.WorkFields `json:"changes"`
+	DryRun                       bool                `json:"dryRun"`
 }
 
 func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
@@ -50,7 +53,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create || edit {
-		fields = append(fields, "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
+		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
 	bools := []string{"--dry-run"}
 	if create || edit {
@@ -60,7 +63,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		fields = append(fields, "--estimate")
 		bools = append(bools, "--clear-estimate", "--clear-start-date", "--clear-end-date")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -89,11 +92,11 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		if len(args.Positionals) != 1 {
 			return fail("기존 작업의 키 또는 ID가 필요합니다")
 		}
-		ref, err := contextcli.ParseWorkRef(args.Positionals[0])
+		ref, err := workChangeReference(args, args.Positionals[0])
 		if err != nil {
 			return c.fail(args.JSON, id, err)
 		}
-		plan.Reference = ref.Value
+		plan.Reference, plan.targetRequest = ref.Reference, ref
 	}
 	if args.HasValue("--title") {
 		title := args.Value("--title")
@@ -164,7 +167,20 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if edit && plan.Changes.HasDates() && (plan.Changes.Title != nil || plan.Changes.Description != nil || plan.Changes.StatusID != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil || plan.Changes.Estimate != nil || plan.Changes.ClearEstimate) {
 		return fail("날짜 변경은 다른 항목과 별도로 요청하세요")
 	}
-	if edit && plan.Changes == (userauth.WorkFields{}) {
+	if args.HasValue("--parent") {
+		if edit && plan.Changes != (userauth.WorkFields{}) {
+			return fail("상위 작업은 다른 항목과 별도로 변경하세요")
+		}
+		parent, err := workChangeReference(args, args.Value("--parent"))
+		if err != nil {
+			return c.fail(args.JSON, id, err)
+		}
+		if parent.Reference == plan.Reference {
+			return fail("작업을 자기 자신의 하위 작업으로 옮길 수 없습니다")
+		}
+		plan.Parent, plan.parentRequest = parent.Reference, parent
+	}
+	if edit && plan.Parent == "" && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
 	}
 	if edit && (plan.Changes.Estimate != nil || plan.Changes.ClearEstimate) && (plan.Changes.Title != nil || plan.Changes.StatusID != nil || plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
@@ -188,6 +204,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		if plan.Reference != "" {
 			fmt.Fprintf(w, " · %s", cliui.Safe(plan.Reference))
 		}
+		if plan.Parent != "" {
+			fmt.Fprintf(w, " · 상위 작업 %s", cliui.Safe(plan.Parent))
+		}
 		body, _ := json.MarshalIndent(plan.Changes, "", "  ")
 		fmt.Fprintf(w, "\n%s\n", cliui.Safe(string(body)))
 	})
@@ -204,7 +223,7 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.Reference, plan.WorkspaceID, plan.TeamID, key, plan.Changes)
+	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.WorkspaceID, plan.TeamID, key, plan.targetRequest, plan.parentRequest, plan.Changes)
 	if err != nil {
 		var apiErr *userauth.Error
 		if errors.As(err, &apiErr) {

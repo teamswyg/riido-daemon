@@ -256,6 +256,15 @@ riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회�
 cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json
 ```
 
+## 하위 작업 만들기와 상위 작업 변경
+
+--parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
+
+```sh
+riido work create --title "설치 안내 검토" --parent RIID-123 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+riido work update "$WORK_ID" --parent RIID-456 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+```
+
 ## 시작일과 마감일 지정·해제
 
 작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 기존 작업의 날짜를 처음 변경할 때 해당 워크스페이스에서 날짜를 바꿀 권한에 동의하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요.

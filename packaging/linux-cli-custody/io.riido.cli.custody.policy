@@ -63,6 +63,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.work-hierarchy">
+    <description>Allow Riido CLI to create subtasks and change their parent (work:hierarchy)</description>
+    <message>Authenticate to allow Riido CLI to create and move subtasks and reopen their parents when needed in this workspace (work:hierarchy).</message>
+    <message xml:lang="ko">이 워크스페이스에서 CLI가 하위 작업을 만들거나 옮기고 필요하면 상위 항목을 다시 열 수 있도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.work-manage">
     <description>Authorize Riido CLI to manage task details and archive or restore workspace tasks (work:manage)</description>
     <message>Authenticate as yourself to allow Riido CLI to manage task details and archive or restore workspace tasks (work:manage).</message>
