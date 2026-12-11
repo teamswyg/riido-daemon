@@ -25,8 +25,8 @@ var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|->] [--prompt] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN> | --description-file <PATH|->] [--prompt] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|->] [--prompt] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN> | --description-file <PATH|->] [--prompt] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -50,7 +50,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create || edit {
-		fields = append(fields, "--title", "--description", "--description-file", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
+		fields = append(fields, "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
 	bools := []string{"--dry-run"}
 	if create || edit {
@@ -58,9 +58,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if edit {
 		fields = append(fields, "--estimate")
-		bools = append(bools, "--clear-estimate")
+		bools = append(bools, "--clear-estimate", "--clear-start-date", "--clear-end-date")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--description", "--description-file"}})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -116,6 +116,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 		plan.Changes.Description = &description
 	}
+	if err := parseWorkDates(args, &plan.Changes); err != nil {
+		return fail(err.Error())
+	}
 	plan.Changes.ClearEstimate = args.Bool("--clear-estimate")
 	if args.HasValue("--estimate") {
 		value, err := strconv.ParseInt(args.Value("--estimate"), 10, 32)
@@ -157,6 +160,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			}
 		}
 		*field.target = &values
+	}
+	if edit && plan.Changes.HasDates() && (plan.Changes.Title != nil || plan.Changes.Description != nil || plan.Changes.StatusID != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil || plan.Changes.Estimate != nil || plan.Changes.ClearEstimate) {
+		return fail("날짜 변경은 다른 항목과 별도로 요청하세요")
 	}
 	if edit && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
