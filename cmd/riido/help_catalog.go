@@ -65,7 +65,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		examples: []string{"riido update", "riido update --check"},
 	},
 	"project":   {name: "project", summary: "프로젝트를 만들거나 수정하고 보관·복구합니다.", usage: "riido project <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "프로젝트 생성", projectCreateUsage("project"), nil, "riido project create --workspace <ID> --title '새 프로젝트' --dry-run"}, {"edit", "프로젝트 제목·일정 수정", projectEditUsage("project"), nil, "riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "프로젝트 보관", projectArchiveUsage("project", "archive"), nil, ""}, {"restore", "프로젝트 복구", projectArchiveUsage("project", "restore"), nil, ""}}},
-	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
+	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --project-id <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
 	"setup": {
 		name: "setup", summary: "AI 도구를 선택하고 설치 상태를 확인합니다.", usage: "riido setup [--check] [도구]",
 		notes: []string{"도구 이름을 생략하면 목록을 볼 수 있어요. 설치가 필요하면 사용할 명령을 보여주고 실행할지 물어봐요."},
@@ -81,6 +81,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		notes: []string{keyNote},
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
+			{"move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다.", workMoveUsage, nil, "riido work move RD-22 --workspace <ID> --team-id <ID> --milestone-id <ID> --dry-run"},
 			{"batch", "여러 작업의 시작·완료·보관·복구를 미리 확인하고 적용합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
 			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},

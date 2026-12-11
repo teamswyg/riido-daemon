@@ -16,7 +16,7 @@ func TestProjectCreationPreviewAndSelection(t *testing.T) {
 	}{
 		{"project", "", true},
 		{"milestone", "--project-id project-b", true},
-		{"milestone", "", true},
+		{"milestone", "", false},
 		{"project", "--project-id project-b", false},
 		{"milestone", "--project-id a/b", false},
 		{"project", "--confirm", false},

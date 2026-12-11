@@ -39,6 +39,7 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	read := userauth.Credential{TokenType: "Bearer", SessionID: "read-fixture", AccessToken: "fixture." + claims + ".fixture", RefreshToken: "read-fixture", ExpiresAt: time.Now().Add(time.Hour)}
 	write := userauth.Credential{TokenType: "Bearer", SessionID: "write-fixture", AccessToken: "write-fixture", RefreshToken: "refresh-fixture", Scope: userauth.WorkWriteScope, ExpiresAt: read.ExpiresAt}
 	store := &taskChangeStore{testStore: &testStore{present: true, credential: read}, write: &testStore{present: true, credential: write}}
+	var moved userauth.ProjectChange
 	var relation userauth.WorkRelationChange
 	var saves []userauth.WorkChange
 	const bodyVersion = "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0"
@@ -102,6 +103,11 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 				}
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"getCLIWorkOptions": map[string]any{"workspaceId": "workspace-one", "teamId": "team-one", "kind": req.Variables.Kind, "page": req.Variables.Page, "nextPage": next, "items": items}}})
+		case strings.Contains(req.Query, "applyCLIProjectChange"):
+			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken || json.Unmarshal(req.Variables.Input, &moved) != nil {
+				t.Error("unexpected move request")
+			}
+			fmt.Fprint(w, `{"data":{"applyCLIProjectChange":"task-one"}}`)
 		case strings.Contains(req.Query, "applyCLIWorkRelation"):
 			if r.Header.Get("Authorization") != "Bearer "+write.AccessToken || json.Unmarshal(req.Variables.Input, &relation) != nil {
 				t.Fatal("invalid relation request")
@@ -188,5 +194,15 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	}
 	if relation.SourceID != "task-one" || relation.TargetID != "task-two" || relation.SourceUpdatedAt != version || relation.TargetUpdatedAt != version || relation.ExpectedUserID != "user-one" || relation.ParentGrantID != "parent-login" || relation.TargetTeamID != "team-two" {
 		t.Fatal("incorrect relation endpoints, revisions or consent")
+	}
+	store.scope = userauth.ProjectManageScope
+	store.write.credential.Scope = store.scope
+	dest := "goal-one"
+	move := userauth.ProjectMove{TeamID: "team-one", Destination: "milestone", DestinationID: &dest}
+	if got, err := service.MoveWork(t.Context(), "workspace-one", "move-key", target, move); err != nil || got != "task-one" {
+		t.Fatal(got, err)
+	}
+	if moved.Action != "MOVE" || moved.Move == nil || moved.Move.TeamID != "team-one" || moved.Move.DestinationID == nil || *moved.Move.DestinationID != dest || moved.ComponentID == nil || *moved.ComponentID != "task-one" || moved.Key != "move-key" || moved.ExpectedUpdatedAt != version || moved.ExpectedUserID != "user-one" || moved.ParentGrantID != "parent-login" {
+		t.Fatalf("incomplete resolved move: %+v", moved)
 	}
 }

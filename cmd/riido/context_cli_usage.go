@@ -45,6 +45,7 @@ func printContextUsage(w io.Writer) {
 }
 
 func printWorkUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+workMoveUsage)
 	fmt.Fprintln(w, "  "+workBatchUsage)
 	fmt.Fprintln(w, "  "+workReceiptUsage)
 	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
@@ -147,7 +148,7 @@ func printDoctorUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido project restore <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido project archive <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
-	fmt.Fprintln(w, "  riido milestone create --workspace <ID> --title <TEXT> [--project-id <ID>] [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone create --workspace <ID> --title <TEXT> --project-id <ID> [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido milestone restore <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido milestone archive <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")

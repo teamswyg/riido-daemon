@@ -89,6 +89,7 @@ func completionCatalog() []clicompletion.Command {
 	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates"} {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
 	}
+	user("work move", "--workspace --team-id --project-id --milestone-id --idempotency-key", "--clear-project", "--clear-milestone", "--confirm", "--dry-run")
 	user("work batch", "--workspace --team-id --targets --idempotency-key --confirm", "--dry-run")
 	result[len(result)-1].Positionals = func(previous []string) []string {
 		if len(previous) == 0 {
@@ -219,7 +220,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}
 	for i := range result {
-		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine" && !slices.Contains([]string{"work batch", "work receipt", "work delete", "work delete-preview", "work create", "work update", "work start", "work done", "work archive", "work restore"}, result[i].Path)) || result[i].Path == "context get" {
+		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine" && !slices.Contains([]string{"work move", "work batch", "work receipt", "work delete", "work delete-preview", "work create", "work update", "work start", "work done", "work archive", "work restore"}, result[i].Path)) || result[i].Path == "context get" {
 			result[i].Values["--locator-version"] = []string{"1", "2"}
 		}
 	}

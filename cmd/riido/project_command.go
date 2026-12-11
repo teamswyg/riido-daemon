@@ -12,7 +12,7 @@ import (
 func projectCreateUsage(kind string) string {
 	parent := ""
 	if kind == "milestone" {
-		parent = " [--project-id <ID>]"
+		parent = " --project-id <ID>"
 	}
 	return "riido " + kind + " create --workspace <ID> --title <TEXT>" + parent + " [--dry-run|--confirm --idempotency-key <KEY>]"
 }
@@ -108,6 +108,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
 		}
 		q.StartDate, q.EndDate, q.ClearStartDate, q.ClearEndDate = dates.StartDate, dates.EndDate, dates.ClearStartDate, dates.ClearEndDate
+	}
+	if sub == "create" && kind == "milestone" && q.ProjectID == nil {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목표를 만들 프로젝트를 --project-id로 지정하세요.", usage))
 	}
 	confirm := args.Bool("--confirm")
 	if !q.Valid() || confirm && (args.Bool("--dry-run") || q.Key == "") {
