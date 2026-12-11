@@ -1,7 +1,9 @@
 package supervisor
 
 import (
+	"bytes"
 	"context"
+	"runtime/pprof"
 	"sync"
 	"testing"
 	"time"
@@ -49,7 +51,13 @@ func TestCompletionBypassesBlockedProgressReport(t *testing.T) {
 		}
 		t.Logf("provider completion to terminal report <= %s", time.Since(sent))
 	case <-time.After(time.Second):
-		t.Fatalf("no completed result within 1s while progress reporting was blocked (enqueue: %s, wait: %s, buffered stdout chunks: %d)", queued.Sub(sent), time.Since(queued), len(child.Stdout()))
+		waited := time.Since(queued)
+		buffered := len(child.Stdout())
+		var stacks bytes.Buffer
+		if err := pprof.Lookup("goroutine").WriteTo(&stacks, 1); err != nil {
+			t.Logf("goroutine profile unavailable: %v", err)
+		}
+		t.Fatalf("no completed result within 1s while progress reporting was blocked (enqueue: %s, wait: %s, buffered stdout chunks: %d)\n%s", queued.Sub(sent), waited, buffered, stacks.String())
 	}
 }
 

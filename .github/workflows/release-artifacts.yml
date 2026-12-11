@@ -51,7 +51,7 @@ jobs:
           echo "RIIDO_TEST_CLI_BINARY=$RUNNER_TEMP/riido-test" >> "$GITHUB_ENV"
 
       - name: Check supervisor timing before parallel package tests
-        if: matrix.target == 'darwin/amd64/tar'
+        if: startsWith(matrix.target, 'darwin/')
         run: go test ./internal/agentbridge/supervisor
 
       - name: Test

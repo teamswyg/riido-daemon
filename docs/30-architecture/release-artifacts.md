@@ -28,7 +28,7 @@ Define how riido-daemon public release assets are built, published, installed, a
 
 - Release tags publish macOS and Linux while the Windows publisher fingerprint is unconfigured. The CDN preserves the current Windows packages and their checksums until signed packages are available.
 - Release assets are generated from v* tags and dry-run built on pull requests.
-- Unix release jobs build the CLI once from the checked-out commit for executable help and output checks. The Intel macOS job runs the supervisor package before the full Go suite so its timing checks run without competition from other test packages.
+- Unix release jobs build the CLI once from the checked-out commit for executable help and output checks. Both macOS release jobs run the supervisor package before the full Go suite. Its completion deadline and event burst are unchanged. A missed deadline records the goroutine stacks before the test releases the blocked reporter.
 - Provider CLIs and secrets are never bundled in riido-daemon release archives.
 - GitHub Releases are the immutable daemon binary source; CDN latest is only a mutable mirror.
 - CDN latest mirror is updated by CI/CD after release-artifacts succeeds, not by manual S3 copy.
