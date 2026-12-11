@@ -17,6 +17,30 @@ import (
 
 const cliAPIOriginEnv = "RIIDO_CLI_API_URL"
 
+// A body pipe supplies data. Only an explicit prompt request can use the
+// foreground controlling terminal separately for the usual device approval.
+func canPromptForUserSession(args contextcli.Args, stdin, stderr *os.File) bool {
+	if args.NoInput || !cliui.ForegroundTerminal(stderr) {
+		return false
+	}
+	if cliui.ForegroundTerminal(stdin) {
+		return true
+	}
+	if !args.Bool("--prompt") || args.Value("--description-file") != "-" {
+		return false
+	}
+	terminalPath := "/dev/tty"
+	if runtime.GOOS == "windows" {
+		terminalPath = "CONIN$"
+	}
+	terminal, err := os.Open(terminalPath)
+	if err != nil {
+		return false
+	}
+	defer terminal.Close()
+	return cliui.ForegroundTerminal(terminal)
+}
+
 func (c contextIO) openUserSession(args contextcli.Args) (*standalonecli.Service, error) {
 	s, err := c.newUserSession(args)
 	if err != nil || args.WorkURL == nil {
@@ -69,7 +93,7 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	}
 	stdin, _ := c.stdin.(*os.File)
 	stderr, _ := c.stderr.(*os.File)
-	interactive := !args.NoInput && cliui.ForegroundTerminal(stdin) && cliui.ForegroundTerminal(stderr)
+	interactive := canPromptForUserSession(args, stdin, stderr)
 	native := securecredential.NewPlatformStore(helper, locks, interactive)
 	obs := observedUsage.Load()
 	if obs != nil {

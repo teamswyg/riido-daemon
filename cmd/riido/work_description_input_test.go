@@ -69,6 +69,8 @@ func TestWorkDescriptionFailureBeforeWrite(t *testing.T) {
 		{"mixed sources", []string{"--description", "", "--description-file=-"}, nil},
 		{"repeated file", []string{"--description-file=-", "--description-file=-"}, nil},
 		{"repeated inline", []string{"--description=a", "--description=b"}, nil},
+		{"prompt with no input", []string{"--description-file=-", "--prompt", "--no-input"}, nil},
+		{"prompt without pipe", []string{"--description", "text", "--prompt"}, nil},
 		{"read error", []string{"--description-file=-"}, iotest.ErrReader(errors.New("unreadable"))},
 		{"too large", []string{"--description-file=-"}, strings.NewReader(strings.Repeat("a", maxWorkDescriptionBytes+1))},
 		{"invalid text", []string{"--description-file=-"}, strings.NewReader("\xff")},
@@ -104,5 +106,21 @@ func TestWorkDescriptionFileBoundaries(t *testing.T) {
 		} else if err != nil || got != body {
 			t.Fatalf("file of %d bytes did not round trip: %v", n, err)
 		}
+	}
+}
+
+func TestWorkDescriptionPromptNeedsForegroundTerminal(t *testing.T) {
+	args, err := contextcli.ParseArgs([]string{"--description-file=-", "--prompt"}, contextcli.ArgSpec{Values: []string{"--description-file"}, Bools: []string{"--prompt"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	readEnd, writeEnd, pipeErr := os.Pipe()
+	if pipeErr != nil {
+		t.Fatal(pipeErr)
+	}
+	defer readEnd.Close()
+	defer writeEnd.Close()
+	if canPromptForUserSession(args, readEnd, writeEnd) {
+		t.Fatal("background pipeline can prompt")
 	}
 }

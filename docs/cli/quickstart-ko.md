@@ -237,7 +237,7 @@ Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조�
 
 ## 파일이나 파이프로 작업 본문 입력
 
-작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다.
+작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
 
 ```sh
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회의 정리" --description-file notes.md --dry-run --json
