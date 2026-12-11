@@ -1,14 +1,17 @@
 package main
 
 import (
-	"embed"
+	_ "embed"
 	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/runtimeactor"
 )
 
 //go:embed provider_model_catalog.generated.json
-var providerModelCatalogFS embed.FS
+var providerModelCatalogJSON []byte
 
 type generatedProviderModelCatalog struct {
 	Providers map[string][]generatedProviderModel `json:"providers"`
@@ -19,21 +22,23 @@ type generatedProviderModel struct {
 	Label   string `json:"label"`
 }
 
-func generatedProviderRuntimeModels(provider, defaultID string) []runtimeactor.RuntimeModel {
-	body, err := providerModelCatalogFS.ReadFile("provider_model_catalog.generated.json")
-	if err != nil {
-		return nil
-	}
+var bundledRuntimeModels = sync.OnceValue(func() map[string][]runtimeactor.RuntimeModel {
 	var catalog generatedProviderModelCatalog
-	if err := json.Unmarshal(body, &catalog); err != nil {
+	if err := json.Unmarshal(providerModelCatalogJSON, &catalog); err != nil {
 		return nil
 	}
-	models := make([]runtimeactor.RuntimeModel, 0, len(catalog.Providers[provider]))
-	for _, candidate := range catalog.Providers[provider] {
-		model, ok := runtimeModelRecord(candidate.ModelID, candidate.Label, false)
-		if ok {
-			models = append(models, model)
+	result := make(map[string][]runtimeactor.RuntimeModel, len(catalog.Providers))
+	for provider, candidates := range catalog.Providers {
+		models := make([]runtimeactor.RuntimeModel, 0, len(candidates))
+		for _, candidate := range candidates {
+			models = append(models, runtimeactor.RuntimeModel{ModelID: candidate.ModelID, Label: candidate.Label})
 		}
+		result[provider] = normalizeRuntimeModels(models, "")
 	}
-	return normalizeRuntimeModels(models, defaultID)
+	return result
+})
+
+func generatedProviderRuntimeModels(provider, defaultID string) []runtimeactor.RuntimeModel {
+	models := slices.Clone(bundledRuntimeModels()[provider])
+	return markRuntimeModelDefault(models, strings.TrimSpace(defaultID))
 }
