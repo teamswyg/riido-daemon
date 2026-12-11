@@ -93,3 +93,36 @@ func TestProjectEditPreview(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectArchiveRestorePreview(t *testing.T) {
+	for _, kind := range []string{"project", "milestone"} {
+		for _, sub := range []string{"archive", "restore"} {
+			t.Run(kind+" "+sub, func(t *testing.T) {
+				h := newContextHarness(t, nil)
+				h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
+					t.Fatal("preview or invalid input opened a session")
+					return nil, nil
+				}
+				args := []string{sub, "target-id", "--expected-updated-at", "2026-12-12T06:05:04Z", "--workspace", "ws", "--json"}
+				if err := runProjectManagement(h.io, kind, args); err != nil {
+					t.Fatal(err, h.stdout.String())
+				}
+				var preview struct {
+					Data struct {
+						Change    struct{ Action, ComponentID, ExpectedUpdatedAt string }
+						Completed bool
+						Impact    string
+					}
+				}
+				if err := json.Unmarshal(h.stdout.Bytes(), &preview); err != nil || preview.Data.Completed || preview.Data.Change.Action != strings.ToUpper(sub) || preview.Data.Change.ComponentID != "target-id" || preview.Data.Change.ExpectedUpdatedAt == "" || preview.Data.Impact == "" {
+					t.Fatal(err, h.stdout.String())
+				}
+				for _, extra := range [][]string{{"--title", "이름"}, {"--clear-start-date"}, {"--confirm"}, {"--dry-run", "--confirm", "--idempotency-key", "archive-1"}} {
+					if err := runProjectManagement(h.io, kind, append(append([]string(nil), args...), extra...)); err == nil {
+						t.Fatal("accepted incompatible arguments", extra)
+					}
+				}
+			})
+		}
+	}
+}

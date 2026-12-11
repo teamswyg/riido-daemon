@@ -35,11 +35,17 @@ func (q ProjectChange) Valid() bool {
 	switch q.Action {
 	case "CREATE":
 		return q.Title != nil && q.ComponentID == nil && q.ExpectedUpdatedAt == "" && !hasDates && (q.ProjectID == nil || q.Kind == "milestone" && threadReadID(*q.ProjectID) && len(*q.ProjectID) <= 128)
-	case "UPDATE":
-		if q.ComponentID == nil || !threadReadID(*q.ComponentID) || len(*q.ComponentID) > 128 || q.ProjectID != nil || (q.Title == nil && !hasDates) || q.Kind == "milestone" && (q.StartDate != nil || q.ClearStartDate) || (q.StartDate != nil && q.ClearStartDate) || (q.EndDate != nil && q.ClearEndDate) {
+	case "UPDATE", "ARCHIVE", "RESTORE":
+		if q.ComponentID == nil || !threadReadID(*q.ComponentID) || len(*q.ComponentID) > 128 || q.ProjectID != nil {
 			return false
 		}
 		if _, err := time.Parse(time.RFC3339Nano, q.ExpectedUpdatedAt); err != nil {
+			return false
+		}
+		if q.Action != "UPDATE" {
+			return q.Title == nil && !hasDates
+		}
+		if (q.Title == nil && !hasDates) || q.Kind == "milestone" && (q.StartDate != nil || q.ClearStartDate) || q.StartDate != nil && q.ClearStartDate || q.EndDate != nil && q.ClearEndDate {
 			return false
 		}
 		const instant = "2006-01-02T15:04:05.000Z"

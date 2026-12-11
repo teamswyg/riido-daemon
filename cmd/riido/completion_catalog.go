@@ -209,8 +209,12 @@ func completionCatalog() []clicompletion.Command {
 	}})
 	user("project create", "--workspace --title --idempotency-key", "--dry-run", "--confirm")
 	user("project edit", "--workspace --title --expected-updated-at --end-date --timezone --idempotency-key --start-date", "--dry-run", "--confirm", "--clear-end-date", "--clear-start-date")
+	user("project restore", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
+	user("project archive", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user("milestone create", "--workspace --title --project-id --idempotency-key", "--dry-run", "--confirm")
 	user("milestone edit", "--workspace --title --expected-updated-at --end-date --timezone --idempotency-key", "--dry-run", "--confirm", "--clear-end-date")
+	user("milestone restore", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
+	user("milestone archive", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}

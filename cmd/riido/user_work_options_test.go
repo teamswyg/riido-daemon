@@ -40,10 +40,10 @@ func TestWorkOptionsProjectUpdatedAt(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !strings.Contains(body.Query, "id name updatedAt") || body.Variables["kind"] != "projects" {
 			t.Fatal(body, err)
 		}
-		fmt.Fprintf(w, `{"data":{"getCLIWorkOptions":{"workspaceId":"w1","kind":"projects","page":1,"items":[{"id":"p1","name":"프로젝트","updatedAt":"%s"}]}}}`, version)
+		fmt.Fprintf(w, `{"data":{"getCLIWorkOptions":{"workspaceId":"w1","kind":"projects","page":1,"items":[{"id":"p1","name":"프로젝트","isArchived":true,"updatedAt":"%s"}]}}}`, version)
 	})
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return svc, nil }
-	if err := runWork(h.io, []string{"options", "projects", "--workspace", "w1", "--with-updated-at"}); err != nil || h.stdout.String() != "p1  프로젝트  "+version+"\n" {
+	if err := runWork(h.io, []string{"options", "projects", "--workspace", "w1", "--with-updated-at"}); err != nil || h.stdout.String() != "p1  프로젝트  (보관됨)  "+version+"\n" {
 		t.Fatal(err, h.stdout.String(), h.stderr.String())
 	}
 }

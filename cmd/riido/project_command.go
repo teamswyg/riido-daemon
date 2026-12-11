@@ -25,39 +25,61 @@ func projectEditUsage(kind string) string {
 	return "riido " + kind + " edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
 }
 
-func runProjectManagement(c contextIO, kind string, raw []string) error {
-	id := contextcli.NewRequestID()
-	usage := projectCreateUsage(kind) + "\n" + projectEditUsage(kind)
-	if len(raw) == 0 || raw[0] != "create" && raw[0] != "edit" {
-		if len(raw) == 1 && (raw[0] == "--help" || raw[0] == "-h") {
-			fmt.Fprintln(c.stdout, usage)
-			return nil
-		}
-		return c.fail(wantsJSON(raw), id, contextcli.Fail(contextcli.CodeUsage, "사용할 명령을 확인하세요.", usage))
-	}
-	edit := raw[0] == "edit"
-	spec := contextcli.ArgSpec{UseWorkspace: true, Values: []string{"--title", "--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}}
-	usage = projectCreateUsage(kind)
-	if edit {
-		usage = projectEditUsage(kind)
+func projectArchiveUsage(kind, sub string) string {
+	return "riido " + kind + " " + sub + " <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]"
+}
+
+func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
+	spec := contextcli.ArgSpec{UseWorkspace: true, Values: []string{"--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}}
+	var usage string
+	if sub != "create" {
 		spec.MaxPositionals, spec.AllowHyphenID = 1, true
-		spec.Values = append(spec.Values, "--expected-updated-at", "--end-date", "--timezone")
+		spec.Values = append(spec.Values, "--expected-updated-at")
+	}
+	switch sub {
+	case "create":
+		usage = projectCreateUsage(kind)
+		spec.Values = append(spec.Values, "--title")
+		if kind == "milestone" {
+			spec.Values = append(spec.Values, "--project-id")
+		}
+	case "edit":
+		usage = projectEditUsage(kind)
+		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone")
 		spec.Bools = append(spec.Bools, "--clear-end-date")
 		if kind == "project" {
 			spec.Values = append(spec.Values, "--start-date")
 			spec.Bools = append(spec.Bools, "--clear-start-date")
 		}
-	} else if kind == "milestone" {
-		spec.Values = append(spec.Values, "--project-id")
+	case "archive", "restore":
+		usage = projectArchiveUsage(kind, sub)
 	}
 	spec.UniqueValues = spec.Values
+	return spec, usage
+}
+
+func runProjectManagement(c contextIO, kind string, raw []string) error {
+	id := contextcli.NewRequestID()
+	sub := ""
+	if len(raw) > 0 {
+		sub = raw[0]
+	}
+	spec, usage := projectCommandSpec(kind, sub)
+	if usage == "" {
+		usage = projectCreateUsage(kind) + "\n" + projectEditUsage(kind) + "\n" + projectArchiveUsage(kind, "archive") + "\n" + projectArchiveUsage(kind, "restore")
+		if len(raw) == 1 && (sub == "--help" || sub == "-h") {
+			fmt.Fprintln(c.stdout, usage)
+			return nil
+		}
+		return c.fail(wantsJSON(raw), id, contextcli.Fail(contextcli.CodeUsage, "사용할 명령을 확인하세요.", usage))
+	}
 	args, e := c.parseArgs(raw[1:], spec)
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}
 	if args.Help {
 		fmt.Fprintln(c.stdout, usage)
-		if edit {
+		if sub != "create" {
 			fmt.Fprintf(c.stdout, "수정 시각 확인 · riido work options %ss --workspace <ID> --with-updated-at\n", kind)
 		}
 		return nil
@@ -65,7 +87,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "프로젝트와 목표는 개인 CLI에서 관리할 수 있습니다.", usage))
 	}
-	q := userauth.ProjectChange{WorkspaceID: args.Workspace, Kind: kind, Action: "CREATE", Key: args.Value("--idempotency-key")}
+	q := userauth.ProjectChange{WorkspaceID: args.Workspace, Kind: kind, Action: map[string]string{"create": "CREATE", "edit": "UPDATE", "archive": "ARCHIVE", "restore": "RESTORE"}[sub], Key: args.Value("--idempotency-key")}
 	if args.HasValue("--title") {
 		title := args.Value("--title")
 		q.Title = &title
@@ -74,12 +96,13 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		parent := args.Value("--project-id")
 		q.ProjectID = &parent
 	}
-	if edit {
-		q.Action = "UPDATE"
+	if sub != "create" {
 		if len(args.Positionals) == 1 {
 			q.ComponentID = &args.Positionals[0]
 		}
 		q.ExpectedUpdatedAt = args.Value("--expected-updated-at")
+	}
+	if sub == "edit" {
 		var dates userauth.WorkFields
 		if err := parseWorkDates(args, &dates); err != nil {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
@@ -91,15 +114,29 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스, 변경할 내용과 실행 옵션을 확인하세요.", usage))
 	}
 	if !confirm {
-		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": false, "change": q}), func(w io.Writer, _ any) {
+		impact := ""
+		if sub == "archive" {
+			impact = "이 항목과 연결된 하위 목표·작업을 함께 보관합니다."
+		}
+		if sub == "restore" {
+			impact = "이 항목과 보관된 상위 항목을 복구합니다. 하위 항목은 각각 복구할 수 있습니다."
+		}
+		preview := map[string]any{"mode": "user", "completed": false, "change": q}
+		if impact != "" {
+			preview["impact"] = impact
+		}
+		return c.succeed(args.JSON, contextcli.NewEnvelope(id, preview), func(w io.Writer, _ any) {
 			label := "프로젝트"
 			if kind == "milestone" {
 				label = "목표"
 			}
-			if edit {
-				fmt.Fprintf(w, "%s 수정 미리보기 · %s\n마지막 수정 시각 %s\n", label, *q.ComponentID, q.ExpectedUpdatedAt)
-			} else {
-				fmt.Fprintf(w, "%s 생성 미리보기\n", label)
+			action := map[string]string{"create": "생성", "edit": "수정", "archive": "보관", "restore": "복구"}[sub]
+			fmt.Fprintf(w, "%s %s 미리보기\n", label, action)
+			if q.ComponentID != nil {
+				fmt.Fprintf(w, "대상 %s\n마지막 수정 시각 %s\n", *q.ComponentID, q.ExpectedUpdatedAt)
+			}
+			if impact != "" {
+				fmt.Fprintln(w, impact)
 			}
 			fmt.Fprintf(w, "워크스페이스 %s\n", q.WorkspaceID)
 			if q.Title != nil {

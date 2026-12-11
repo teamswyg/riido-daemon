@@ -38,9 +38,10 @@ func (q WorkOptionsRequest) Valid() bool {
 }
 
 type WorkOption struct {
-	UpdatedAt *string `json:"updatedAt,omitempty"`
-	ID        string  `json:"id"`
-	Name      string  `json:"name"`
+	UpdatedAt  *string `json:"updatedAt,omitempty"`
+	IsArchived *bool   `json:"isArchived,omitempty"`
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
 }
 type WorkOptionsPage struct {
 	WorkspaceID string       `json:"workspaceId"`
@@ -60,7 +61,7 @@ func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOpt
 	}
 	query := workOptionsQuery
 	if q.WithUpdatedAt {
-		query = strings.Replace(query, "items{id name}", "items{id name updatedAt}", 1)
+		query = strings.Replace(query, "items{id name}", "items{id name updatedAt isArchived}", 1)
 	}
 	if err := r.read(ctx, query, q, &data); err != nil {
 		return nil, err
@@ -78,7 +79,7 @@ func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOpt
 			return nil, ErrInvalidResponse
 		}
 		if q.WithUpdatedAt {
-			if item.UpdatedAt == nil {
+			if item.UpdatedAt == nil || item.IsArchived == nil {
 				return nil, ErrInvalidResponse
 			}
 			if _, err := time.Parse(time.RFC3339Nano, *item.UpdatedAt); err != nil {

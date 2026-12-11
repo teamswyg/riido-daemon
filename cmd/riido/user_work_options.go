@@ -56,6 +56,9 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workOptions": page}), func(w io.Writer, _ any) {
 		for _, item := range page.Items {
 			fmt.Fprintf(w, "%s  %s", cliui.Safe(item.ID), cliui.Safe(item.Name))
+			if item.IsArchived != nil && *item.IsArchived {
+				fmt.Fprint(w, "  (보관됨)")
+			}
 			if item.UpdatedAt != nil {
 				fmt.Fprintf(w, "  %s", cliui.Safe(*item.UpdatedAt))
 			}
