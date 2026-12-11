@@ -71,13 +71,21 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	stderr, _ := c.stderr.(*os.File)
 	interactive := !args.NoInput && cliui.ForegroundTerminal(stdin) && cliui.ForegroundTerminal(stderr)
 	native := securecredential.NewPlatformStore(helper, locks, interactive)
+	obs := observedUsage.Load()
+	if obs != nil {
+		native.ProtectedRequest = &obs.protected
+	}
 	store, err := standalonecli.NewProtectedStore(native, origin, authOrigin)
 	if err != nil {
 		return nil, err
 	}
 	config := standalonecli.Config{APIOrigin: origin, AuthOrigin: authOrigin, Store: store}
+	if obs != nil {
+		config.ApprovalUsage = &obs.handoffs
+	}
 	if interactive {
-		config.OpenBrowser = c.announcingBrowser(args.JSON, openUserBrowser)
+		config.OpenBrowser = openUserBrowser
+		config.OnApprovalWait = c.approvalWaitNotice(args.JSON)
 		config.OpenDesktop = openUserDesktop
 	}
 	return standalonecli.New(config)

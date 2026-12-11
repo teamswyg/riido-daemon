@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
@@ -37,7 +38,7 @@ func authOriginLabel(origin string) string {
 }
 
 // renderUserAuthStatus follows `gh auth status`: the host, then one marked line.
-func renderUserAuthStatus(w io.Writer, term cliui.Terminal, status standalonecli.Status) {
+func renderUserAuthStatus(w io.Writer, term cliui.Terminal, status standalonecli.Status, args contextcli.Args) {
 	fmt.Fprintln(w, term.Bold(cliui.Safe(apiHost(status.APIOrigin))))
 	if status.CredentialPresent {
 		fmt.Fprintf(w, "  %s 로그인 정보가 저장되어 있어요\n", term.Symbol("ok"))
@@ -46,10 +47,11 @@ func renderUserAuthStatus(w io.Writer, term cliui.Terminal, status standalonecli
 	}
 	fmt.Fprintf(w, "  - 로그인 방식: %s\n", authOriginLabel(status.AuthOrigin))
 	if status.CredentialPresent {
-		fmt.Fprintln(w, term.Dim("  저장 여부만 확인했어요. 계정까지 확인하려면 riido whoami"))
+		fmt.Fprintln(w, term.Dim("  저장 여부만 확인했어요. 계정은 다음 명령으로 확인하세요."))
+		fmt.Fprintln(w, "  "+userFollowUp(args, "whoami"))
 		return
 	}
-	fmt.Fprintf(w, "\n%s %s\n", term.Accent("→"), "riido auth login 으로 로그인하세요")
+	fmt.Fprintf(w, "\n%s 개인 터미널에서 로그인하세요.\n  %s\n", term.Accent("→"), loginFollowUp(args))
 }
 
 func renderLogout(w io.Writer, term cliui.Terminal, origin string) {

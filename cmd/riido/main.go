@@ -13,7 +13,7 @@ func main() {
 		return
 	}
 	cliconfig.UseInstalledChannel(currentInstallChannel())
-	if err := run(os.Args[1:]); err != nil {
+	if err := runWithUsage(os.Args[1:]); err != nil {
 		var reported reportedExit
 		if errors.As(err, &reported) {
 			os.Exit(reported.ExitCode())
@@ -93,6 +93,16 @@ func run(args []string) error {
 		return runContext(defaultContextIO(), args[1:])
 	case mainCommandAgents:
 		return runAgents(defaultContextIO(), args[1:])
+	case mainCommandSprint:
+		return runSprint(defaultContextIO(), args[1:])
+	case mainCommandBacklog:
+		return runBacklog(defaultContextIO(), args[1:])
+	case mainCommandIntake:
+		return runIntake(defaultContextIO(), args[1:])
+	case mainCommandInbox:
+		return runInbox(defaultContextIO(), args[1:])
+	case mainCommandDocument:
+		return runDocument(defaultContextIO(), args[1:])
 	case mainCommandMeeting:
 		return runMeeting(defaultContextIO(), args[1:])
 	case mainCommandAuth:

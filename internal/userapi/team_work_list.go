@@ -3,6 +3,7 @@ package userapi
 import (
 	"context"
 	"regexp"
+	"strings"
 )
 
 const teamWorkListQuery = `query RiidoCLITeamWork($workspaceId:String!,$teamId:String!,$mine:Boolean!,$memberId:String,$statusId:String,$labelId:String,$limit:Int!,$cursor:String){
@@ -71,11 +72,19 @@ func (r Reader) TeamWorkList(ctx context.Context, q TeamWorkListRequest) (*TeamW
 		return nil, ErrInvalidResponse
 	}
 	last := ""
+	prefix := ""
+	if q.Cursor != "" {
+		index := strings.LastIndexByte(q.Cursor, '.') + 1
+		prefix, last = q.Cursor[:index], q.Cursor[index:]
+	}
 	for _, item := range p.Items {
 		if !teamWorkID.MatchString(item.ID) || item.ID <= last || item.ComponentType != "task" && item.ComponentType != "subtask" {
 			return nil, ErrInvalidResponse
 		}
 		last = item.ID
+	}
+	if p.NextCursor != nil && (!strings.HasSuffix(*p.NextCursor, "."+last) || !strings.HasPrefix(*p.NextCursor, prefix)) {
+		return nil, ErrInvalidResponse
 	}
 	return p, nil
 }

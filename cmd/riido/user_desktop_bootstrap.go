@@ -39,13 +39,13 @@ func (c contextIO) runDesktopBootstrap(raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(true, id, userLinkError(err))
+		return c.fail(true, id, userLinkError(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	out, err := s.DesktopBootstrap(ctx, raw[0], payload)
 	if err != nil {
-		return c.fail(true, id, userTransferError(err))
+		return c.fail(true, id, userTransferError(args, err))
 	}
 	return c.succeed(true, contextcli.NewEnvelope(id, out), nil)
 }

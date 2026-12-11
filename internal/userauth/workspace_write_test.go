@@ -8,7 +8,7 @@ import (
 )
 
 func TestWorkspaceWriteConsentSharedByConcurrentCommands(t *testing.T) {
-	for _, scope := range []string{CommentWriteScope, SessionWriteScope, "work:write"} {
+	for _, scope := range []string{CommentWriteScope, SessionWriteScope, WorkWriteScope, PlanningManageScope} {
 		t.Run(scope, func(t *testing.T) { checkConcurrentWriteConsent(t, scope) })
 	}
 }

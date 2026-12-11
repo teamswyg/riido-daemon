@@ -75,6 +75,8 @@
       "boundary": "reads Riido work items through the local daemon broker (agent mode) or the signed-in user credential (user mode); opens no listener",
       "subcommands": [
         "get",
+        "delete-preview",
+        "delete",
         "list",
         "mine",
         "branch",
@@ -88,6 +90,8 @@
       ],
       "usage_tokens": [
         "riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search>",
+        "riido work delete-preview",
+        "riido work delete",
         "riido work activity <ID> --team-id <TEAM-ID>",
         "riido work search --workspace <WORKSPACE-ID> --query <TEXT>"
       ],
@@ -100,12 +104,13 @@
       "name": "comment",
       "root_help": "public",
       "owner": "cmd/riido, internal/standalonecli, internal/userauth",
-      "boundary": "Creates task comments and replies, and edits or removes the signed-in member's own comments. Approvals are bound to the workspace and device login. Retries reuse the same target, input and key.",
+      "boundary": "Creates task comments and replies, and edits or removes the signed-in member's own comments. React adds an emoji to a visible task comment or reply using a separate workspace-bound permission. Approvals are bound to the workspace and device login. Retries reuse the same target, input and key.",
       "subcommands": [
         "add",
         "reply",
         "update",
-        "delete"
+        "delete",
+        "react"
       ],
       "usage_tokens": [
         "riido comment add --work"
@@ -233,21 +238,114 @@
       ]
     },
     {
+      "name": "sprint",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "A personal read session lists sprints and reads the current sprint and details. One workspace planning grant authorizes edits and work membership changes. Adding or cancelling an upcoming sprint affects one period of the running schedule.",
+      "subcommands": [
+        "current",
+        "list",
+        "get",
+        "create",
+        "update",
+        "delete",
+        "add-work",
+        "remove-work"
+      ],
+      "usage_tokens": [
+        "riido sprint current",
+        "riido sprint list",
+        "riido sprint get",
+        "riido sprint create",
+        "riido sprint update",
+        "riido sprint delete",
+        "riido sprint add-work",
+        "riido sprint remove-work"
+      ],
+      "source_checks": [
+        "main-command-sprint"
+      ]
+    },
+    {
+      "name": "backlog",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "A personal read session lists active backlog sections in their team order after membership is checked. The workspace planning grant authorizes item and section changes. Removing a populated section requires explicit inclusion of its items.",
+      "subcommands": [
+        "sections",
+        "create",
+        "update",
+        "cancel",
+        "restore",
+        "delete",
+        "section-create",
+        "section-rename",
+        "section-move",
+        "section-delete"
+      ],
+      "usage_tokens": [
+        "riido backlog sections",
+        "riido backlog create",
+        "riido backlog update",
+        "riido backlog cancel",
+        "riido backlog restore",
+        "riido backlog delete",
+        "riido backlog section-create",
+        "riido backlog section-rename",
+        "riido backlog section-move",
+        "riido backlog section-delete"
+      ],
+      "source_checks": ["main-command-backlog"]
+    },
+    {
+      "name": "intake",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "Personal OAuth read session for a current team membership. Lists open or closed intake requests by page and reads one request by ID. Workspace-bound planning consent covers intake writes and review. Deletion moves an item to trash. Agent sessions cannot use these commands.",
+      "subcommands": [
+        "list",
+        "get",
+        "create",
+        "update",
+        "approve",
+        "reject",
+        "cancel",
+        "restore",
+        "delete"
+      ],
+      "usage_tokens": [
+        "riido intake list",
+        "riido intake get",
+        "riido intake create",
+        "riido intake update",
+        "riido intake approve",
+        "riido intake reject",
+        "riido intake cancel",
+        "riido intake restore",
+        "riido intake delete"
+      ],
+      "source_checks": [
+        "main-command-intake"
+      ]
+    },
+    {
       "name": "meeting",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
-      "boundary": "lists connected meeting metadata or reads captured parts through the run-authorized daemon broker; user get/body/comments use fixed typed APIs for details, editor, structured board and comment/reply pages",
+      "boundary": "personal CLI searches meetings within an authorized team by title and dates with pagination; the agent lists connected meetings through the run-authorized daemon broker; user get/body/comments use fixed typed APIs for details, editor, structured board and comment/reply pages",
       "subcommands": [
         "list",
         "get",
         "body",
-        "comments"
+        "comments",
+        "delete"
       ],
       "usage_tokens": [
         "riido meeting list",
         "riido meeting get",
         "riido meeting body",
-        "riido meeting comments"
+        "riido meeting comments",
+        "riido meeting delete"
       ],
       "source_checks": [
         "main-command-meeting",
@@ -330,7 +428,7 @@
       "name": "update",
       "root_help": "public",
       "owner": "cmd/riido, internal/selfupdate",
-      "boundary": "RIID-6021: replaces an installer-managed riido (resolved binary named riido with an adjacent VERSION equal to the running version, outside any .app bundle) with the newest CDN package of its install channel (RIID-6036): production riido in $HOME/.riido/bin follows latest and a riido-staging install (INSTALL_CHANNEL=staging marker beside the binary, written by scripts/install-riido-daemon.sh RIIDO_DAEMON_CHANNEL=staging) follows staging; latest reads releases/safe/ai-agent and staging reads releases/staging-safe/ai-agent, the same active feeds as the desktop app, never the frozen legacy latest/staging prefixes; --channel staging|latest overrides. Packages whose VERSION lacks a vMAJOR.MINOR.PATCH core are rejected. Within the same channel a lower vMAJOR.MINOR.PATCH is reported as newer_installed and never installed; only an explicit switch to the other channel may move to a lower version. It downloads SHA256SUMS and the platform tar.gz over HTTPS only, verifies the checksum, extracts only the installer's top-level files and the helper bundle (no links, special files, setuid or unsafe paths, bounded size), checks VERSION, riido and helper architecture, helper manifest, Info.plist and profile, and verifies the helper code signature before any change. It then swaps helper, manifest and VERSION and renames riido last within the install directory; any earlier failure leaves the current install untouched. --check reports without installing. macOS arm64/amd64 only; agent mode, Desktop-bundled CLIs and other layouts return exit 8 with the installer as the next step. It never reads credentials",
+      "boundary": "RIID-6021: replaces an installer-managed riido (resolved binary named riido with an adjacent VERSION equal to the running version, outside any .app bundle) with the newest CDN package of its install channel (RIID-6036): production riido in $HOME/.riido/bin follows latest and a riido-staging install (INSTALL_CHANNEL=staging marker beside the binary, written by scripts/install-riido-daemon.sh RIIDO_DAEMON_CHANNEL=staging) follows staging; latest reads releases/safe/ai-agent and staging reads releases/staging-safe/ai-agent, the same active feeds as the desktop app, never the frozen legacy latest/staging prefixes; --channel staging|latest overrides. Packages whose VERSION lacks a vMAJOR.MINOR.PATCH core are rejected. Within the same channel a lower vMAJOR.MINOR.PATCH is reported as newer_installed and never installed; only an explicit switch to the other channel may move to a lower version. It downloads SHA256SUMS and the platform tar.gz over HTTPS only, verifies the checksum, extracts only the installer's top-level files and the helper bundle (no links, special files, setuid or unsafe paths, bounded size), checks VERSION, riido and helper architecture, helper manifest, Info.plist and profile, and verifies the helper code signature before any change. It serializes replacement with the user installer, checks that the installed version still matches, backs up the helper, manifest and VERSION and renames riido last. On a failed swap it restores the previous files and retains any backup it cannot restore. --check reports without installing. macOS arm64/amd64 only; agent mode, Desktop-bundled CLIs and other layouts return exit 8 with the installer as the next step. It never reads credentials",
       "subcommands": [],
       "usage_tokens": [
         "riido update"
@@ -343,7 +441,7 @@
       "name": "capabilities",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
-      "boundary": "static description of CLI, envelope, and IPC schema versions plus command availability",
+      "boundary": "local CLI, envelope, and IPC schema versions with per-command user and agent modes. Personal commands describe installed client support. The server checks deployment, current permissions and consent for each operation.",
       "subcommands": [],
       "usage_tokens": [
         "riido capabilities"
@@ -550,6 +648,21 @@
       "name": "main-command-agents",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandAgents              mainCommand = \"agents\""
+    },
+    {
+      "name": "main-command-sprint",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandSprint              mainCommand = \"sprint\""
+    },
+    {
+      "name": "main-command-backlog",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandBacklog             mainCommand = \"backlog\""
+    },
+    {
+      "name": "main-command-intake",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandIntake              mainCommand = \"intake\""
     },
     {
       "name": "main-command-meeting",
@@ -991,7 +1104,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "Standalone user authentication is required for RIID-5900. Browser OAuth and protected-store integration are implemented; actual signed-helper acceptance and server rollout remain separate release gates. The portable userauth layer uses a public OAuth client, S256 PKCE, request-bound state and a bounded literal-loopback callback; it exchanges, refreshes and revokes credentials directly without Desktop or daemon. It accepts HTTPS endpoints (HTTP only for literal loopback tests), bounds response bodies, rejects redirects and never includes provider bodies or secrets in diagnostics. Protected custody keeps one current account per API resource, client and authentication origin; replacement verifies the new grant before storing it and revokes only that origin's previous grant. Browser login remains independent. Explicit --desktop login uses a compatible installed Desktop app and verifies the direct token response origin before protected storage; Desktop app consumption, OS protocol registration and signed real-account acceptance remain separate gates. Existing credentials are selected per command/profile by authentication origin. Refresh is serialized across CLI processes and logout wins over late refresh. Before network rotation, the manager atomically saves a fresh canonical 32-byte recovery secret with the old token and original SessionID in the protected record. The dedicated urn:riido:params:oauth:grant-type:refresh-recovery grant returns refresh_recovery=v1 and the same next refresh for exact retries; a process restart reuses only that original pair. Pending recovery takes priority over a still-valid old access token. An older server fails closed without legacy fallback. Network or ambiguous final-save failures preserve recovery and do not revoke the newly rotated family. Completed save clears the pending secret; logout/account replacement never restores it. The server rechecks account, installation and device policy on every receipt and preserves original grant expiry and replay revocation. Reading stored credentials requires OS user presence, not an environment-variable or process-ID check. Metadata status and first item creation do not prove user presence. Every new or replacement login must execute Status -> EnsureInstallationKey -> installation intent -> browser/PKCE or compatible Desktop handoff -> typed protected proof -> token exchange -> Whoami -> save. EnsureInstallationKey includes fresh native OS confirmation before returning a protected public key. The explicit ConfirmUserPresence operation remains available but standalone login does not call it a second time. Refusal, timeout, cancellation, unavailable protection, or an older helper must fail before opening the browser, calling user APIs, or replacing a prior session. A fresh LAContext uses deviceOwnerAuthentication for each interactive confirmation, with no reusable result; noninteractive requests are rejected without invoking OS verification. The confirmation deadline bounds signing and the child operation; native TIMED_OUT and caller deadlines preserve timeout exit 6, distinct from user cancellation exit 3 and unavailable protection exit 8. This source contract is not signed-helper acceptance or server-verifiable installation binding; both remain separate gates. The macOS native helper is an independently signed/profile-bearing app-like bundle and uses a versioned, size-bounded private JSON protocol with status/load/save/delete/confirm; missing protection is fail-closed. Before sending any helper request, the CLI must dynamically authenticate the started, unreaped helper process; a prior path signature check alone is not a credential-delivery boundary. On macOS the running-process check passes codesign --ignore-resources because a pid disk representation cannot re-read sealed bundle resources (codesign reports Invalid argument for every +PID target on macOS 27); it still enforces dynamic validity, the code directory, the pinned Apple-anchored identifier/team requirement, hardened runtime and the entitlement policy. Bundle resources are verified on the helper path immediately before launch and, with every architecture, by packaged-helper verification. A helper path replaced between inspection and launch must receive no credential bytes. Real user-mode availability is not enabled merely by adding these components or passing fake-store tests. Browser login, protected storage, real user API calls, refresh, revocation and existing agent-mode isolation must all pass before claiming support."
+          "text": "Standalone user authentication is required for RIID-5900. Protected-store interaction required and user cancellation have separate recovery messages. Both retain AUTH_REQUIRED and exit 3. Neither starts browser login or retries automatically. A rejected workspace write stops without replay. Only the matching access token is marked for refresh on the next explicit write. Refresh still requires protected custody, an active server grant and the original workspace, scope and parent login. Invalid grants require new consent. Batch recovery uses the same request key and a new preview. Browser OAuth and protected-store integration are implemented; actual signed-helper acceptance and server rollout remain separate release gates. The portable userauth layer uses a public OAuth client, S256 PKCE, request-bound state and a bounded literal-loopback callback; it exchanges, refreshes and revokes credentials directly without Desktop or daemon. It accepts HTTPS endpoints (HTTP only for literal loopback tests), bounds response bodies, rejects redirects and never includes provider bodies or secrets in diagnostics. Protected custody keeps one current account per API resource, client and authentication origin; replacement verifies the new grant before storing it and revokes only that origin's previous grant. Browser login remains independent. Explicit --desktop login uses a compatible installed Desktop app and verifies the direct token response origin before protected storage; Desktop app consumption, OS protocol registration and signed real-account acceptance remain separate gates. Existing credentials are selected per command/profile by authentication origin. Refresh is serialized across CLI processes and logout wins over late refresh. Before network rotation, the manager atomically saves a fresh canonical 32-byte recovery secret with the old token and original SessionID in the protected record. The dedicated urn:riido:params:oauth:grant-type:refresh-recovery grant returns refresh_recovery=v1 and the same next refresh for exact retries; a process restart reuses only that original pair. Pending recovery takes priority over a still-valid old access token. An older server fails closed without legacy fallback. Network or ambiguous final-save failures preserve recovery and do not revoke the newly rotated family. Completed save clears the pending secret; logout/account replacement never restores it. The server rechecks account, installation and device policy on every receipt and preserves original grant expiry and replay revocation. Reading stored credentials requires OS user presence, not an environment-variable or process-ID check. Metadata status and first item creation do not prove user presence. Every new or replacement login must execute Status -> EnsureInstallationKey -> installation intent -> browser/PKCE or compatible Desktop handoff -> typed protected proof -> token exchange -> Whoami -> save. EnsureInstallationKey includes fresh native OS confirmation before returning a protected public key. The explicit ConfirmUserPresence operation remains available but standalone login does not call it a second time. Refusal, timeout, cancellation, unavailable protection, or an older helper must fail before opening the browser, calling user APIs, or replacing a prior session. A fresh LAContext uses deviceOwnerAuthentication for each interactive confirmation, with no reusable result; noninteractive requests are rejected without invoking OS verification. The confirmation deadline bounds signing and the child operation; native TIMED_OUT and caller deadlines preserve timeout exit 6, distinct from user cancellation exit 3 and unavailable protection exit 8. This source contract is not signed-helper acceptance or server-verifiable installation binding; both remain separate gates. The macOS native helper is an independently signed/profile-bearing app-like bundle and uses a versioned, size-bounded private JSON protocol with status/load/save/delete/confirm; missing protection is fail-closed. Before sending any helper request, the CLI must dynamically authenticate the started, unreaped helper process; a prior path signature check alone is not a credential-delivery boundary. On macOS the running-process check passes codesign --ignore-resources because a pid disk representation cannot re-read sealed bundle resources (codesign reports Invalid argument for every +PID target on macOS 27); it still enforces dynamic validity, the code directory, the pinned Apple-anchored identifier/team requirement, hardened runtime and the entitlement policy. Bundle resources are verified on the helper path immediately before launch and, with every architecture, by packaged-helper verification. A helper path replaced between inspection and launch must receive no credential bytes. Real user-mode availability is not enabled merely by adding these components or passing fake-store tests. Browser login, protected storage, real user API calls, refresh, revocation and existing agent-mode isolation must all pass before claiming support."
         },
         {
           "kind": "paragraph",
@@ -1063,7 +1176,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "User work get selects current task inspector fields in the existing fixed getComponent query: start/end dates, estimate and total priority score, done/archive flags, status identity/name/type, assigned team members with public workspace nicknames, and labels. Nullable scalars and nested objects retain null, and empty collections remain arrays; zero estimates and false flags are not omitted. Missing or null componentMembers/componentLabels are invalid responses because both collections are non-null in the API schema. The same explicit component/team authorization, 2 MiB limit and all-or-error GraphQL handling apply. This adds no search, relation expansion, provider fetch or write permission; deployed API and actual-user acceptance remain separate from fixture tests."
+          "text": "For user-mode task and subtask estimates, work options estimates shows the selected team scale and valid values. Work update accepts --estimate N or --clear-estimate with reusable planning:manage approval bound to this workspace and login. The same consent covers estimates, intake, backlog, and sprint management. Permanent deletion and organization administration require separate consent. Zero is a value. Omitting both preserves the estimate. User work get selects current task inspector fields in the existing fixed getComponent query: start/end dates, estimate and total priority score, done/archive flags, status identity/name/type, assigned team members with public workspace nicknames, and labels. Nullable scalars and nested objects retain null, and empty collections remain arrays; zero estimates and false flags are not omitted. Missing or null componentMembers/componentLabels are invalid responses because both collections are non-null in the API schema. The same explicit component/team authorization, 2 MiB limit and all-or-error GraphQL handling apply. This adds no search, relation expansion, provider fetch or write permission; deployed API and actual-user acceptance remain separate from fixture tests."
         },
         {
           "kind": "paragraph",
@@ -1139,7 +1252,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "Work-context argument parsing supports the standard -- option terminator. Put all options before it; every following argument is positional, including opaque IDs beginning with a hyphen. Example: riido meeting get --team-id TEAM --json -- -MEETING_ID. Positional count/ID validation and user/agent scope checks remain unchanged; unknown flags before the terminator still fail. Error-format detection also stops at the terminator, so a literal --json does not select JSON output. Secret-flag preflight remains global and rejects forbidden credential flags even after --; the terminator cannot bypass that protection."
+          "text": "Personal CLI commands that take a single positional argument accept a 21-character Riido ID beginning with one hyphen, preserving case and subsequent options. Double-hyphen prefixes remain options and agent parsing is unchanged. Work-context argument parsing supports the standard -- option terminator. Put all options before it; every following argument is positional, including opaque IDs beginning with a hyphen. Example: riido meeting get --team-id TEAM --json -- -MEETING_ID. Positional count/ID validation and user/agent scope checks remain unchanged; unknown flags before the terminator still fail. Error-format detection also stops at the terminator, so a literal --json does not select JSON output. Secret-flag preflight remains global and rejects forbidden credential flags even after --; the terminator cannot bypass that protection."
         },
         {
           "kind": "paragraph",
@@ -1207,7 +1320,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "RIID-5972 completion emits bash, zsh, fish or PowerShell scripts without loading config or credentials. The wrappers invoke only a bounded internal completion query; typed words travel over NUL-framed UTF-8 stdin, never extra argv. Candidates are static public user commands, their supported flags and fixed profile/format/config-key/shell enums. Internal daemon/bridge/mwsd/MCP surfaces, unavailable user context part/changes, unsupported auth login methods, secrets, remote IDs and local paths are not suggested. Invalid, oversized or unknown input produces no candidates and no diagnostic containing typed values. Bash/zsh/fish disable shell file fallback; PowerShell native completion falls back to its own local filenames on no match because its public native API has no handled-empty result. Riido does not supply those filenames; no private reflection, global TabExpansion2/key-binding override, fake candidate or exception sentinel is used. Cursor suffixes are excluded, quotes are not evaluated, and unquoted Bash/fish substitution/control expressions conservatively produce no candidates. Quoted contents are treated as literals without evaluation; mixed quoting inside Bash option names is left uncompleted. This is discoverability only: execution parsers, authenticated API permissions, settings and installation files remain authoritative and unchanged. Scripts are output only; shell startup files are not edited."
+          "text": "RIID-5972 completion emits bash, zsh, fish or PowerShell scripts without loading config or credentials. The wrappers invoke only a bounded internal completion query; typed words travel over NUL-framed UTF-8 stdin, never extra argv. Candidates are static public user commands, their supported flags and fixed profile/format/config-key/shell enums. Each completion candidate represents one argument. Preview, confirmation, status and field-clearing switches are independently selectable. The CLI quickstart checks command paths and flags against this catalog without executing the examples. Internal daemon/bridge/mwsd/MCP surfaces, unavailable user context part/changes, unsupported auth login methods, secrets, remote IDs and local paths are not suggested. Invalid, oversized or unknown input produces no candidates and no diagnostic containing typed values. Bash/zsh/fish disable shell file fallback; PowerShell native completion falls back to its own local filenames on no match because its public native API has no handled-empty result. Riido does not supply those filenames; no private reflection, global TabExpansion2/key-binding override, fake candidate or exception sentinel is used. Cursor suffixes are excluded, quotes are not evaluated, and unquoted Bash/fish substitution/control expressions conservatively produce no candidates. Quoted contents are treated as literals without evaluation; mixed quoting inside Bash option names is left uncompleted. This is discoverability only: execution parsers, authenticated API permissions, settings and installation files remain authoritative and unchanged. Scripts are output only; shell startup files are not edited."
         },
         {
           "kind": "paragraph",

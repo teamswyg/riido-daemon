@@ -25,6 +25,16 @@ func runMeeting(c contextIO, args []string) error {
 		return nil
 	}
 	switch meetingCommand(args[0]) {
+	case "link-add", "link-edit", "link-delete", "card-delete", "card-convert":
+		return c.runMeetingChange(args[0], args[1:])
+	case "from-template", "repeat":
+		return c.runMeetingSchedule(args[0], args[1:])
+	case "templates":
+		return c.runMeetingTemplates(args[1:])
+	case "links":
+		return c.runMeetingLinks(args[1:])
+	case "delete":
+		return c.runMeetingDelete(args[1:])
 	case meetingCommandList:
 		if c.environment().Mode != contextcli.ModeAgent {
 			return c.runUserMeetingList(args[1:])

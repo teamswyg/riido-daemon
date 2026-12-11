@@ -1,11 +1,12 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
@@ -29,17 +30,10 @@ func (c contextIO) loginNotice(jsonOut bool, message string) {
 	fmt.Fprintf(c.stderr, "%s %s\n", term.Accent("›"), message)
 }
 
-// announcingBrowser reports a successfully opened approval page.
-func (c contextIO) announcingBrowser(jsonOut bool, open func(context.Context, string) error) func(context.Context, string) error {
-	if !c.loginNoticeTerminal(jsonOut).Interactive {
-		return open
-	}
-	return func(ctx context.Context, address string) error {
-		if err := open(ctx, address); err != nil {
-			return err
-		}
-		c.loginNotice(jsonOut, "브라우저에서 승인 화면을 열었어요. 승인하면 자동으로 이어져요 (취소: Ctrl+C)")
-		return nil
+// Only flows that keep the terminal waiting for authorization use this notice.
+func (c contextIO) approvalWaitNotice(jsonOut bool) func() {
+	return func() {
+		c.loginNotice(jsonOut, "브라우저에서 승인하면 자동으로 이어집니다. 대기를 중단하려면 Ctrl+C를 누르세요.")
 	}
 }
 
@@ -67,11 +61,17 @@ func renderLoginResult(w io.Writer, term cliui.Terminal, result standalonecli.Lo
 	for _, warning := range result.Warnings {
 		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), loginWarningText(warning))
 	}
+	args := contextcli.Args{Options: contextcli.Options{Profile: result.Profile, AuthOrigin: result.AuthOrigin}}
+	if slices.Contains(result.Warnings, "auth_origin_selection_not_saved") {
+		fmt.Fprintf(w, "\n%s 로그인할 때와 같은 서버 설정으로 계정을 확인하세요.\n  %s\n", term.Accent("→"), userFollowUp(args, "whoami"))
+		return
+	}
 	if result.NextAction != "" {
 		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), cliui.Safe(result.NextAction))
 		return
 	}
-	fmt.Fprintf(w, "\n%s 다음: riido workspace list 로 워크스페이스를 확인하세요\n", term.Accent("→"))
+	next := userFollowUp(args, "workspace list")
+	fmt.Fprintf(w, "\n%s 워크스페이스 확인\n  %s\n", term.Accent("→"), next)
 }
 
 // loginWarningText explains the warnings Service.Login can return; unknown

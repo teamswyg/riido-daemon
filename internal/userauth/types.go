@@ -47,6 +47,8 @@ type CredentialStore interface {
 // AccessGrant is the short-lived part of a Credential: no refresh token and no
 // recovery secret.
 type AccessGrant struct {
+	// A write rejection can force a refresh of this same token, never grant access.
+	Rejected    bool               `json:"rejected,omitempty"`
 	Binding     *CredentialBinding `json:"binding,omitempty"`
 	SessionID   string             `json:"session_id"`
 	AccessToken string             `json:"access_token"`

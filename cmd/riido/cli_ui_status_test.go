@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
 func TestAuthStatusTerminalViews(t *testing.T) {
 	term := cliui.Terminal{Interactive: true, Width: 100}
 	var buf bytes.Buffer
-	renderUserAuthStatus(&buf, term, standalonecli.Status{APIOrigin: "https://monolith.api.riido.io", AuthOrigin: "browser"})
+	renderUserAuthStatus(&buf, term, standalonecli.Status{APIOrigin: "https://monolith.api.riido.io", AuthOrigin: "browser"}, contextcli.Args{Options: contextcli.Options{Profile: "production", AuthOrigin: "browser"}})
 	out := buf.String()
 	for _, part := range []string{"monolith.api.riido.io\n", "✗ 로그인하지 않았어요", "로그인 방식: 브라우저", "riido auth login"} {
 		if !strings.Contains(out, part) {
@@ -21,7 +22,7 @@ func TestAuthStatusTerminalViews(t *testing.T) {
 		}
 	}
 	buf.Reset()
-	renderUserAuthStatus(&buf, term, standalonecli.Status{APIOrigin: "https://monolith.riido.io", AuthOrigin: "desktop", CredentialPresent: true})
+	renderUserAuthStatus(&buf, term, standalonecli.Status{APIOrigin: "https://monolith.riido.io", AuthOrigin: "desktop", CredentialPresent: true}, contextcli.Args{Options: contextcli.Options{Profile: "staging", AuthOrigin: "desktop"}})
 	if !strings.Contains(buf.String(), "✓ 로그인 정보가 저장되어 있어요") || !strings.Contains(buf.String(), "Riido 앱") || strings.Contains(buf.String(), "auth login") {
 		t.Fatalf("stored status:\n%s", buf.String())
 	}

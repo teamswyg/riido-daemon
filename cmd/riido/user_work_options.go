@@ -35,7 +35,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if len(args.Positionals) == 1 {
 		q.Kind = args.Positionals[0]
 	}
-	if (q.Kind == "members" || q.Kind == "statuses" || q.Kind == "labels" || q.Kind == "priorities") && !args.HasValue("--team-id") && settings != nil {
+	if (q.Kind == "members" || q.Kind == "statuses" || q.Kind == "labels" || q.Kind == "priorities" || q.Kind == "estimates") && !args.HasValue("--team-id") && settings != nil {
 		q.TeamID = settings.resolved.Team
 	}
 	q.Page, _ = strconv.Atoi(pagination.Page)
@@ -45,13 +45,13 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	page, err := session.WorkOptions(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workOptions": page}), func(w io.Writer, _ any) {
 		for _, item := range page.Items {

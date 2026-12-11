@@ -28,7 +28,7 @@ func (c contextIO) runUserRelations(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -36,13 +36,13 @@ func (c contextIO) runUserRelations(raw []string) error {
 	if version, _ := userLocatorVersion(args); version == 2 {
 		rows, err := session.RelationsV2(ctx, userV2Reference(args, work, team))
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "relations": rows}), relationsView(c.stdout, rows))
 	}
 	relations, err := session.Relations(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "relations": relations}), relationsView(c.stdout, relations))
 }

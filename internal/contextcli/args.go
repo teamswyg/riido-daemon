@@ -27,6 +27,7 @@ type ArgSpec struct {
 	Values          []string
 	Bools           []string
 	MaxPositionals  int
+	AllowHyphenID   bool // A single-hyphen Riido ID can precede options in a personal command.
 	AllowLimit      bool // The command validates its own typed page limit.
 	AllowAuthOrigin bool // User-only credential selection, never authority.
 	AllowProfile    bool // Enabled only by the user-mode settings resolver.
@@ -87,7 +88,7 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 			break
 		}
 		name, inline, hasInline := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
+		if !strings.HasPrefix(name, "-") || (spec.AllowHyphenID && isHyphenID(args[i])) {
 			parsed.Positionals = append(parsed.Positionals, args[i])
 			continue
 		}
@@ -124,6 +125,12 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 		return Args{}, Failf(CodeUsage, "인자가 너무 많습니다: %s", strings.Join(parsed.Positionals, " "))
 	}
 	return parsed, nil
+}
+
+// Only the canonical 21-byte ID shape is unambiguous. Keep double-hyphen
+// tokens in the option namespace unless the caller supplies an explicit --.
+func isHyphenID(arg string) bool {
+	return len(arg) == 21 && arg[0] == '-' && arg[1] != '-' && workIDPattern.MatchString(arg)
 }
 
 // IsSecretArg identifies forbidden flags, including inline values, without

@@ -10,18 +10,27 @@ import (
 )
 
 const (
-	CommentWriteScope  = "comment:write"
-	SessionWriteScope  = "session:write"
-	WorkWriteScope     = "work:write"
-	WorkManageScope    = "work:manage"
-	CommentManageScope = "comment:manage"
+	CommentWriteScope       = "comment:write"
+	AgentExecuteScope       = "agent:execute"
+	SessionWriteScope       = "session:write"
+	WorkWriteScope          = "work:write"
+	WorkManageScope         = "work:manage"
+	PlanningManageScope     = "planning:manage"
+	MeetingTrashScope       = "meeting:trash"
+	MeetingOrganizeScope    = "meeting:organize"
+	MeetingScheduleScope    = "meeting:schedule"
+	NotificationManageScope = "notification:manage"
+	DocumentManageScope     = "document:manage"
+	ReactionWriteScope      = "reaction:write"
+	CommentManageScope      = "comment:manage"
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope || value == WorkManageScope || value == CommentManageScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == AgentExecuteScope || value == WorkWriteScope || value == WorkManageScope || value == ReactionWriteScope || value == MeetingOrganizeScope || value == MeetingScheduleScope || value == NotificationManageScope || value == DocumentManageScope || value == MeetingTrashScope || value == PlanningManageScope || value == CommentManageScope
 }
 
 type CommentWrite struct {
+	Emoji          string `json:"emoji,omitempty"`
 	ComponentID    string `json:"componentId"`
 	TeamID         string `json:"teamId"`
 	ExpectedUserID string `json:"expectedUserId"`
@@ -38,6 +47,8 @@ func (q CommentWrite) Scope() string {
 	switch q.Action {
 	case "", "ADD", "REPLY":
 		return CommentWriteScope
+	case "REACT":
+		return ReactionWriteScope
 	case "UPDATE", "DELETE":
 		return CommentManageScope
 	default:
@@ -56,7 +67,7 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
     }`
 	field := "addComponentCommentOnce"
 	var variables any
-	if input.Scope() == CommentManageScope {
+	if input.Scope() == CommentManageScope || input.Scope() == ReactionWriteScope {
 		field = "applyCLICommentChange"
 		mutation = "mutation CLIChangeComment($input:CLICommentChangeInput!){applyCLICommentChange(input:$input)}"
 		variables = map[string]CommentWrite{"input": input}
@@ -110,7 +121,7 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	id := out.Data[field]
-	if input.Scope() == CommentManageScope && id != input.CommentID {
+	if (input.Scope() == CommentManageScope || input.Scope() == ReactionWriteScope) && id != input.CommentID {
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	if len(id) < 8 || len(id) > 64 || strings.Trim(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {

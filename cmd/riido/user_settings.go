@@ -28,9 +28,13 @@ func (c contextIO) parseSettings(raw []string, spec contextcli.ArgSpec) (context
 func (c contextIO) parseSettingsWithTeamDefault(raw []string, spec contextcli.ArgSpec, defaultTeam bool) (contextcli.Args, *commandSettings, *contextcli.CLIError) {
 	userMode := c.environment().Mode != contextcli.ModeAgent
 	spec.AllowProfile = userMode
+	spec.AllowHyphenID = userMode && spec.MaxPositionals == 1
 	spec.AllowAuthOrigin = userMode
 	spec.AllowTeam = userMode && slices.Contains(spec.Values, "--team-id")
 	args, cliErr := contextcli.ParseArgs(raw, spec)
+	if cliErr == nil {
+		recordUsagePreview(args)
+	}
 	if cliErr != nil || args.Help || !userMode {
 		return args, nil, cliErr
 	}
@@ -110,7 +114,7 @@ func (c contextIO) parseSettingsWithTeamDefault(raw []string, spec contextcli.Ar
 
 func settingsError(err error) *contextcli.CLIError {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return userAuthError(err)
+		return userAuthErrorFor(contextcli.Args{}, err)
 	}
 	if errors.Is(err, cliconfig.ErrInvalid) {
 		return contextcli.Fail(contextcli.CodeUsage, "CLI 설정 형식이나 값이 유효하지 않습니다", "프로필·환경변수와 config.json을 확인하세요. 설정을 자동 초기화하지 않습니다")

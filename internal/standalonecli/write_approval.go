@@ -8,7 +8,10 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-var ErrWriteConsentRequired = errors.New("workspace write consent is required")
+var (
+	ErrWriteConsentRequired = errors.New("workspace write consent is required")
+	ErrWriteRefreshRequired = errors.New("workspace write access needs renewal")
+)
 
 func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, parent string, submit func(*userauth.Client, userauth.Credential) error) error {
 	if !userauth.IsWriteScope(scope) || submit == nil {
@@ -44,7 +47,7 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 			return userauth.Credential{}, err
 		}
 		defer flow.Close()
-		if err := s.openBrowser(ctx, flow.URL); err != nil {
+		if err := s.openApproval(ctx, flow.URL); err != nil {
 			return userauth.Credential{}, ErrBrowserUnavailable
 		}
 		return flow.Wait(ctx)
@@ -57,10 +60,10 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 	}
 	err = submit(writer, grant)
 	if errors.Is(err, userauth.ErrReauthRequired) {
-		if forgetErr := manager.ForgetRejectedWrite(ctx, grant); forgetErr != nil {
-			return forgetErr
+		if markErr := manager.RejectWorkspaceWrite(ctx, grant); markErr != nil {
+			return markErr
 		}
-		return ErrWriteConsentRequired
+		return ErrWriteRefreshRequired
 	}
 	return err
 }

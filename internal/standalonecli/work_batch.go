@@ -1,0 +1,172 @@
+package standalonecli
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/teamswyg/riido-daemon/internal/userapi"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
+)
+
+const MaxWorkBatchSize = 25
+
+type WorkBatchRequest struct {
+	WorkspaceID, TeamID, Action, Key string
+	Targets                          []string
+}
+
+type WorkBatchItem struct {
+	ID         string `json:"id"`
+	Key        string `json:"key"`
+	UpdatedAt  string `json:"updatedAt"`
+	RequestKey string `json:"idempotencyKey"`
+	Status     string `json:"status"`
+	Code       string `json:"code,omitempty"`
+}
+
+type WorkBatchResult struct {
+	WorkspaceID  string          `json:"workspaceId"`
+	TeamID       string          `json:"teamId"`
+	Action       string          `json:"action"`
+	Count        int             `json:"count"`
+	Items        []WorkBatchItem `json:"items"`
+	Confirmation string          `json:"confirmation,omitempty"`
+	DryRun       bool            `json:"dryRun"`
+}
+
+func batchDigest(parts ...string) string {
+	// IDs, request keys and encoded JSON contain no raw NUL bytes.
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
+// Resolve every reference and check earlier receipts before requesting write access.
+// Only a fresh preview can authorize a different set of versions or a different login.
+func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmation string) (WorkBatchResult, error) {
+	var empty WorkBatchResult
+	switch q.Action {
+	case "START", "DONE", "ARCHIVE", "RESTORE":
+	default:
+		return empty, userapi.ErrInvalidRequest
+	}
+	if len(q.Targets) == 0 || len(q.Targets) > MaxWorkBatchSize || q.Key == "" || q.TeamID == "" || q.WorkspaceID == "" {
+		return empty, userapi.ErrInvalidRequest
+	}
+	result := WorkBatchResult{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action, Count: len(q.Targets), DryRun: confirmation == ""}
+	change := userauth.WorkChange{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action}
+	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
+		r := userapi.Reader{Endpoint: s.reader.Endpoint, Client: client}
+		actor, err := r.Whoami(ctx)
+		if err != nil {
+			return err
+		}
+		change.ExpectedUserID = actor.ID
+		change.ParentGrantID, err = client.ReadGrantID()
+		if err != nil {
+			return err
+		}
+		seen := make(map[string]bool)
+		for _, ref := range q.Targets {
+			item, err := q.resolve(ctx, r, ref)
+			if err != nil {
+				return err
+			}
+			if seen[item.ID] {
+				return userapi.ErrInvalidRequest
+			}
+			seen[item.ID] = true
+			result.Items = append(result.Items, item)
+		}
+		return nil
+	})
+	if err != nil {
+		return empty, err
+	}
+	encoded, err := json.Marshal(result.Items)
+	if err != nil {
+		return empty, err
+	}
+	version := batchDigest("riido-batch-v1", q.WorkspaceID, q.TeamID, change.ExpectedUserID, change.ParentGrantID, q.Action, q.Key, string(encoded))
+	if result.DryRun {
+		result.Confirmation = version
+		return result, nil
+	}
+	if confirmation != version {
+		return empty, userapi.ErrConflict
+	}
+	for _, item := range result.Items {
+		if item.Status == "pending" {
+			err = s.withWriteApproval(ctx, change.Scope(), q.WorkspaceID, change.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
+				return result.apply(ctx, c, g, change)
+			})
+			break
+		}
+	}
+	return result, err
+}
+
+func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref string) (WorkBatchItem, error) {
+	var empty WorkBatchItem
+	t, err := r.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: ref, WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, LocatorVersion: 2, IncludeVersion: true})
+	if err != nil {
+		return empty, err
+	}
+	if t.TeamID == nil || *t.TeamID != q.TeamID || (t.ComponentType != "task" && t.ComponentType != "subtask") {
+		return empty, userapi.ErrInvalidRequest
+	}
+	if _, err = time.Parse(time.RFC3339Nano, t.UpdatedAt); err != nil {
+		return empty, userapi.ErrInvalidResponse
+	}
+	item := WorkBatchItem{ID: t.ID, Key: t.Key, UpdatedAt: t.UpdatedAt, RequestKey: batchDigest("riido-item-v1", q.WorkspaceID, q.TeamID, q.Action, q.Key, t.ID), Status: "pending"}
+	receipt, err := r.WorkReceipt(ctx, q.WorkspaceID, q.TeamID, item.RequestKey)
+	if err != nil {
+		return empty, err
+	}
+	if receipt.Found {
+		if receipt.WorkID != item.ID {
+			return empty, userapi.ErrConflict
+		}
+		item.Status = "already_saved"
+	}
+	return item, nil
+}
+
+var ErrBatchIncomplete = errors.New("some work changes were not confirmed")
+
+func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g userauth.Credential, change userauth.WorkChange) error {
+	var failed bool
+	for i := range result.Items {
+		item := &result.Items[i]
+		if item.Status == "already_saved" {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		change.ComponentID, change.ExpectedUpdatedAt, change.Key = item.ID, item.UpdatedAt, item.RequestKey
+		saved, err := c.SubmitWorkChange(ctx, g, change)
+		if err == nil && saved == item.ID {
+			item.Status = "saved"
+			continue
+		}
+		if errors.Is(err, userauth.ErrReauthRequired) {
+			return err
+		}
+		failed = true
+		var remote *userauth.Error
+		if !errors.As(err, &remote) || remote.Code == "WORK_CHANGE_UNCONFIRMED" {
+			item.Status, item.Code = "unconfirmed", "WORK_CHANGE_UNCONFIRMED"
+			return ErrBatchIncomplete
+		}
+		item.Status, item.Code = "failed", remote.Code
+	}
+	if failed {
+		return ErrBatchIncomplete
+	}
+	return nil
+}

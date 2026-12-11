@@ -26,7 +26,7 @@ var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN>] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -52,7 +52,12 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if create || edit {
 		fields = append(fields, "--title", "--description", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: []string{"--dry-run"}})
+	bools := []string{"--dry-run"}
+	if edit {
+		fields = append(fields, "--estimate")
+		bools = append(bools, "--clear-estimate")
+	}
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -95,6 +100,15 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		description := args.Value("--description")
 		plan.Changes.Description = &description
 	}
+	plan.Changes.ClearEstimate = args.Bool("--clear-estimate")
+	if args.HasValue("--estimate") {
+		value, err := strconv.ParseInt(args.Value("--estimate"), 10, 32)
+		if err != nil || value < 0 || plan.Changes.ClearEstimate {
+			return fail("추정치는 0 이상의 정수로 지정하세요. 해제하려면 --clear-estimate만 사용하세요.")
+		}
+		estimate := int(value)
+		plan.Changes.Estimate = &estimate
+	}
 	if args.HasValue("--priority-id") || args.HasValue("--priority-score") {
 		priorityID := args.Value("--priority-id")
 		score, err := strconv.ParseFloat(args.Value("--priority-score"), 64)
@@ -131,6 +145,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if edit && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
 	}
+	if edit && (plan.Changes.Estimate != nil || plan.Changes.ClearEstimate) && (plan.Changes.Title != nil || plan.Changes.StatusID != nil || plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
+		return fail("추정치 변경은 다른 필드와 별도로 요청하세요")
+	}
 	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.MemberIDs != nil || plan.Changes.LabelIDs != nil || plan.Changes.PriorityID != nil) {
 		return fail("제목·상태 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
 	}
@@ -157,7 +174,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workChangePreview, key string) error {
 	service, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	timeout := args.Timeout
 	if !args.HasValue("--timeout") {
@@ -171,7 +188,7 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 		if errors.As(err, &apiErr) {
 			switch apiErr.Code {
 			case "WORK_CHANGE_UNCONFIRMED":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnavailable, "작업 저장 결과를 확인할 수 없습니다", "같은 입력과 --idempotency-key "+key+"로 재시도하세요"))
+				return c.fail(args.JSON, id, unconfirmedChange("작업 저장 결과를 확인할 수 없습니다. 다시 저장하기 전에 아래 명령으로 결과를 조회하세요.", workReceiptFollowUp(args, plan.WorkspaceID, plan.TeamID, key)))
 			case "WORK_CHANGE_DENIED":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
 			case "WORK_CHANGE_CONFLICT":
@@ -180,7 +197,7 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력과 팀 상태를 확인하세요", workChangeUsage[plan.Action]))
 			}
 		}
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	result := struct {
 		WorkID         string `json:"workId"`

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/cliinstallation"
@@ -22,6 +24,19 @@ func homeServer(c contextIO) string {
 		return ""
 	}
 	return origin + " (" + settings.resolved.Profile + ")"
+}
+
+func stagingHelp(term cliui.Terminal) bool {
+	return term.Interactive && currentInstallChannel() == cliinstallation.ChannelStaging
+}
+
+// Only localize static command examples for a person at a terminal. Keep
+// machine output, user input, server names and profile selection untouched.
+func helpText(term cliui.Terminal, text string) string {
+	if !stagingHelp(term) {
+		return text
+	}
+	return strings.ReplaceAll(text, "riido ", cliinstallation.CommandName(cliinstallation.ChannelStaging)+" ")
 }
 
 type helpEntry struct{ name, summary string }
@@ -44,7 +59,12 @@ var friendlyHelpGroups = []helpGroup{
 		{"session", "외부 세션 연결·갱신·해제 (link, heartbeat, release, push)"},
 		{"work", "작업 (get, tree, relations, comments, replies, activity, search, body)"},
 		{"context", "작업 맥락 묶음 (get, part, changes)"},
+		{"sprint", "현재 스프린트, 목록과 상세 조회"},
+		{"backlog", "팀 백로그 섹션의 이름·ID·순서 (sections)"},
+		{"intake", "팀 대기함의 열린 요청·처리한 요청과 상세 (list, get)"},
 		{"meeting", "미팅 (list, get, comments, body)"},
+		{"inbox", "내 알림·멘션 조회와 읽음 처리 (list, mentions, read)"},
+		{"document", "현재 본문과 저장된 버전 조회 (get, history, version)"},
 		{"agents", "Agent 목록·상세 (list, show)"},
 		{"thread", "Agent 대화 (list, show)"},
 		{"resource", "작업에 연결된 링크·첨부·Figma"},
@@ -129,7 +149,7 @@ func runHome(w io.Writer, term cliui.Terminal, server string) error {
 	fmt.Fprintln(w, term.Bold("시작하기"))
 	printEntries(w, term, quickStart, true, 0)
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, term.Dim("도움말 riido --help · riido <명령> --help"))
+	fmt.Fprintln(w, term.Dim(helpText(term, "도움말 riido --help · riido <명령> --help")))
 	fmt.Fprintln(w)
 	return nil
 }
@@ -147,7 +167,7 @@ func printFriendlyHelp(w io.Writer, term cliui.Terminal) {
 	fmt.Fprintln(w, "작업·미팅·Agent 맥락을 터미널에서 조회합니다.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, term.Bold("사용법"))
-	fmt.Fprintln(w, "  riido <명령> [하위 명령] [옵션]")
+	fmt.Fprintln(w, helpText(term, "  riido <명령> [하위 명령] [옵션]"))
 	width := 0
 	for _, group := range friendlyHelpGroups {
 		for _, entry := range group.entries {
@@ -165,8 +185,8 @@ func printFriendlyHelp(w io.Writer, term cliui.Terminal) {
 	printExamples(w, term, rootExamples)
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, term.Bold("더 알아보기"))
-	fmt.Fprintln(w, "  명령별 사용법   riido <명령> --help")
-	fmt.Fprintln(w, "  전체 명령       riido help --all  "+term.Dim("(Agent·고급 명령 포함)"))
+	fmt.Fprintln(w, helpText(term, "  명령별 사용법   riido <명령> --help"))
+	fmt.Fprintln(w, helpText(term, "  전체 명령       riido help --all  ")+term.Dim("(Agent·고급 명령 포함)"))
 }
 
 var commonHelpFlags = []helpEntry{
@@ -182,11 +202,19 @@ func printExamples(w io.Writer, term cliui.Terminal, examples []string) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, term.Bold("예시"))
 	for _, example := range examples {
-		fmt.Fprintf(w, "  %s%s\n", term.Dim("$ "), example)
+		fmt.Fprintf(w, "  %s%s\n", term.Dim("$ "), helpText(term, example))
 	}
 }
 
 func printEntries(w io.Writer, term cliui.Terminal, entries []helpEntry, commands bool, width int) {
+	// Measure the visible command before choosing a one- or two-column layout.
+	if stagingHelp(term) {
+		entries = slices.Clone(entries)
+		for i := range entries {
+			entries[i].name = helpText(term, entries[i].name)
+			entries[i].summary = helpText(term, entries[i].summary)
+		}
+	}
 	summaryWidth := 0
 	for _, entry := range entries {
 		width = max(width, cliui.DisplayWidth(entry.name))
@@ -213,11 +241,21 @@ func printEntries(w io.Writer, term cliui.Terminal, entries []helpEntry, command
 	}
 }
 
+func printAllHelp(w io.Writer, term cliui.Terminal) {
+	if !stagingHelp(term) {
+		printCommandUsage(w, false)
+		return
+	}
+	var usage strings.Builder
+	printCommandUsage(&usage, false)
+	fmt.Fprint(w, helpText(term, usage.String()))
+}
+
 // runHelp handles `riido help [--all | <command> [<subcommand>]]`.
 func runHelp(w io.Writer, args []string) error {
 	term := humanTerminal(w)
 	if len(args) == 1 && args[0] == "--all" {
-		printCommandUsage(w, false)
+		printAllHelp(w, term)
 		return nil
 	}
 	if len(args) > 0 {
@@ -234,7 +272,7 @@ func runHelp(w io.Writer, args []string) error {
 		}
 	}
 	if len(args) > 0 {
-		return fmt.Errorf("usage: riido help [--all | <command> [<subcommand>]]")
+		return errors.New(helpText(term, "usage: riido help [--all | <command> [<subcommand>]]"))
 	}
 	if !term.Interactive {
 		printCommandUsage(w, false)
