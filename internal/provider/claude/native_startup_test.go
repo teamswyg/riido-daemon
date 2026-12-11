@@ -27,17 +27,17 @@ func TestClaudeStartupNativeCLI(t *testing.T) {
 		t.Skip("set RIIDO_TEST_CLAUDE_EXECUTABLE to a native Claude binary")
 	}
 	for _, mode := range []PermissionMode{PermissionModeApproval, PermissionModeBypassDangerous} {
-		t.Run(string(mode), func(t *testing.T) { testClaudeNativeStartup(t, executable, mode, "Reply with OK only.", false) })
+		t.Run(string(mode), func(t *testing.T) { testClaudeNativeStartup(t, executable, mode, "Reply with OK only.", false, false) })
 	}
 	t.Run("large-input", func(t *testing.T) {
-		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, "Reply with OK only.\n"+strings.Repeat("x", 2*1024*1024), false)
+		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, "Reply with OK only.\n"+strings.Repeat("x", 2*1024*1024), false, false)
 	})
 	t.Run("rejected-launch", func(t *testing.T) {
-		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, strings.Repeat("x", 2*1024*1024), true)
+		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, strings.Repeat("x", 2*1024*1024), true, false)
 	})
 }
 
-func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMode, prompt string, invalid bool) {
+func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMode, prompt string, invalid, resumeBackground bool) {
 	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +90,9 @@ func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMod
 			"CLAUDECODE":                               "", "CLAUDE_CODE_OAUTH_TOKEN": "",
 		},
 	}
+	if resumeBackground {
+		req.ResumeSessionID = writeNativeBackgroundFixture(t, config, workspace.Workdir)
+	}
 	if invalid {
 		req.CustomArgs = []string{"--riido-invalid-startup-fixture"}
 	}
@@ -122,6 +125,9 @@ func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMod
 			t.Fatalf("native startup error was lost: status=%s error=%q calls=%d logs=%v", result.Status, result.Error, calls.Load(), logs)
 		}
 		return
+	}
+	if resumeBackground && (result.SessionID != req.ResumeSessionID || calls.Load() != 1) {
+		t.Fatalf("resume must answer once in the same session: session=%q calls=%d", result.SessionID, calls.Load())
 	}
 	if result.Status != agentbridge.ResultCompleted || strings.TrimSpace(result.Output) != "OK" || calls.Load() == 0 {
 		t.Fatalf("native CLI status=%s output=%q error=%q calls=%d logs=%v", result.Status, result.Output, result.Error, calls.Load(), logs)

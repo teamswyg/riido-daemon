@@ -7,6 +7,12 @@ import (
 )
 
 func translateResult(raw agentbridge.RawEvent) []agentbridge.Event {
+	// A resumed CLI can finish a recovered background notification before
+	// starting the user frame already queued on stdin. This result belongs to
+	// that internal notification; keep reading the same process for the user.
+	if stringField(mapField(raw.Payload, "origin"), "kind") == "task-notification" {
+		return nil
+	}
 	var out []agentbridge.Event
 	if id := stringField(raw.Payload, "session_id"); id != "" {
 		out = append(out, agentbridge.Event{Kind: agentbridge.EventSessionIdentified, SessionID: id})

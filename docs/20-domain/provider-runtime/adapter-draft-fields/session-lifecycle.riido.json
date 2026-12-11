@@ -36,6 +36,7 @@
     "fork remains reserved until implementation and evidence are added",
     "close is a process/session terminal result, not a separate provider draft",
     "RIID-9164: Claude tool_progress resets semantic idle only for the pinned session and a currently executing tool with increasing elapsed time; duplicate, foreign, malformed and completed-tool progress cannot extend a run. Hard timeout and cancellation remain authoritative.",
+    "RIID-9164: Claude result frames with origin.kind=task-notification complete an internal background notification, not the submitted user turn. Ignore them without finishing the session, recording usage, extending semantic idle, or resending the user request; continue reading the same process for the user result. Ordinary empty results and native error results still terminate normally.",
     "Claude resumed turns inspect existing external build/deployment receipts and live status before restarting side effects; they wait for in-progress work and continue after confirmed success, and require user action when outcome cannot be established."
   ]
 }
