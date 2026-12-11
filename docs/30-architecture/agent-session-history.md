@@ -66,6 +66,15 @@ A Codex wait correlated to the owned turn can receive idle-watchdog activity
 from its named delegated threads. The session consumes the activity before
 publication. The owned turn remains the source of assistant output and completion.
 
+Claude can complete an internal background notification before processing the
+queued user request on resume. Such notification results cannot pin or finish
+the user execution. The process continues with its original request and workspace;
+its eventual user result still passes the immutable identity guard. The
+[session lifecycle contract](../20-domain/provider-runtime/adapter-draft-fields/session-lifecycle.md)
+owns this result classification. `notification_result_test.go` covers continued
+execution and bounded idle waits; `native_notification_test.go` reproduces the
+same-session continuation with a synthetic history and local API on Claude 2.1.345.
+
 ## RIID-6142: Codex MCP tool confirmation
 
 Only an MCP tool confirmation for the pinned thread and acknowledged turn can
