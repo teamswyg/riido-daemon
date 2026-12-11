@@ -82,8 +82,9 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWorkspace)+" admin-access", "--workspace --team-id")
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
-	for _, kind := range []string{"teams", "projects", "milestones"} {
-		user("work options "+kind, "--workspace --page --limit")
+	user("work options teams", "--workspace --page --limit")
+	for _, kind := range []string{"projects", "milestones"} {
+		user("work options "+kind, "--workspace --page --limit", "--with-updated-at")
 	}
 	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates"} {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
@@ -207,7 +208,9 @@ func completionCatalog() []clicompletion.Command {
 		return setupProviderNames()
 	}})
 	user("project create", "--workspace --title --idempotency-key", "--dry-run", "--confirm")
+	user("project edit", "--workspace --title --expected-updated-at --end-date --timezone --idempotency-key --start-date", "--dry-run", "--confirm", "--clear-end-date", "--clear-start-date")
 	user("milestone create", "--workspace --title --project-id --idempotency-key", "--dry-run", "--confirm")
+	user("milestone edit", "--workspace --title --expected-updated-at --end-date --timezone --idempotency-key", "--dry-run", "--confirm", "--clear-end-date")
 	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}

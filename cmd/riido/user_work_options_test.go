@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -25,5 +26,24 @@ func TestWorkOptionsRetainsDuplicateNamesAndPrintsIDs(t *testing.T) {
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return svc, nil }
 	if err := runWork(h.io, []string{"options", "statuses", "--workspace", "w1", "--team-id", "t1"}); err != nil || h.stdout.String() != "s1  진행 중\ns2  진행 중\n" {
 		t.Fatalf("%q %v", h.stdout.String(), err)
+	}
+}
+
+func TestWorkOptionsProjectUpdatedAt(t *testing.T) {
+	const version = "2026-12-12T06:05:04.123456Z"
+	h := newContextHarness(t, nil)
+	svc := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Query     string
+			Variables map[string]any
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !strings.Contains(body.Query, "id name updatedAt") || body.Variables["kind"] != "projects" {
+			t.Fatal(body, err)
+		}
+		fmt.Fprintf(w, `{"data":{"getCLIWorkOptions":{"workspaceId":"w1","kind":"projects","page":1,"items":[{"id":"p1","name":"프로젝트","updatedAt":"%s"}]}}}`, version)
+	})
+	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return svc, nil }
+	if err := runWork(h.io, []string{"options", "projects", "--workspace", "w1", "--with-updated-at"}); err != nil || h.stdout.String() != "p1  프로젝트  "+version+"\n" {
+		t.Fatal(err, h.stdout.String(), h.stderr.String())
 	}
 }

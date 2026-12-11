@@ -52,6 +52,7 @@ func printWorkUsage(w io.Writer) {
 	}
 	fmt.Fprintln(w, "  "+deletionPreviewUsage)
 	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "    프로젝트·목표의 수정 시각도 보려면 --with-updated-at를 지정하세요.")
 	fmt.Fprintln(w, "  riido work list|mine --workspace <ID> --team-id <ID> [--status-id ID] [--member-id ID] [--label-id ID] [--project-id ID] [--start-from DATE] [--start-through DATE] [--due-from DATE] [--due-through DATE] [--timezone IANA] [--sort id|start-asc|start-desc|due-asc|due-desc] [--limit 1..100] [--cursor C] [--json]")
 	fmt.Fprintln(w, "  riido work branch <RIID-1234|ID|URL> [--team-id <TEAM-ID>] [--json]")
 	fmt.Fprintln(w, "  사용자 모드: riido work get <Riido 작업·프로젝트·목표 URL>. URL의 워크스페이스를 사용하며 해당 환경의 로그인이 필요합니다. 작업 URL은 --work에도 사용할 수 있습니다.")
@@ -143,7 +144,9 @@ func printMeetingUsage(w io.Writer) {
 
 func printDoctorUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido project create --workspace <ID> --title <TEXT> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido milestone create --workspace <ID> --title <TEXT> [--project-id <ID>] [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido setup [--check] [provider] (AI 도구 선택·설치 상태 확인)")
 	fmt.Fprintln(w, "  riido doctor --usage [--request-id <ID>] [--json]   (opt-in local diagnostics, RIIDO_CLI_DIAGNOSTICS_DIR)")
 	fmt.Fprintln(w, "  riido doctor [--check-api] [--no-input] [--timeout DURATION] [--json]   (--check-api verifies user Whoami; agent API check is unsupported)")

@@ -433,12 +433,14 @@
       "name": "project",
       "root_help": "public",
       "owner": "cmd/riido, internal/userauth",
-      "boundary": "Create a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web.",
+      "boundary": "Create or edit a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Omitted fields are preserved.",
       "subcommands": [
-        "create"
+        "create",
+        "edit"
       ],
       "usage_tokens": [
-        "riido project create"
+        "riido project create",
+        "riido project edit"
       ],
       "source_checks": [
         "main-command-project"
@@ -448,12 +450,14 @@
       "name": "milestone",
       "root_help": "public",
       "owner": "cmd/riido, internal/userauth",
-      "boundary": "Create a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web.",
+      "boundary": "Create or edit a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Omitted fields are preserved.",
       "subcommands": [
-        "create"
+        "create",
+        "edit"
       ],
       "usage_tokens": [
-        "riido milestone create"
+        "riido milestone create",
+        "riido milestone edit"
       ],
       "source_checks": [
         "main-command-milestone"
