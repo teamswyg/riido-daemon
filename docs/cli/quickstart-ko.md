@@ -235,6 +235,15 @@ Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조�
 
 예제의 요청 키와 작업 키는 테스트용입니다. 새 요청에는 새 키를 사용하세요. 미리보기 뒤 실행을 원하지 않으면 그 단계에서 멈추세요.
 
+## 파일이나 파이프로 작업 본문 입력
+
+작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회의 정리" --description-file notes.md --dry-run --json
+cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json
+```
+
 ## 개발 빌드 · 작업과 하위 작업의 추정치 편집
 
 `riido work update --help`에서 `--estimate`를 제공하는 CLI와 서버에서 사용할 수 있습니다. 먼저 팀의 추정 방식과 허용값을 확인하세요. 처음 저장할 때 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 한 번 동의하면 로그아웃하거나 권한을 철회할 때까지 이 동의를 재사용합니다. 티셔츠 방식은 XS, S, M, L, XL에 각각 1~5를 사용합니다. 0을 저장할 수 있고, 빈 값으로 되돌릴 때는 `--clear-estimate`를 사용하세요.

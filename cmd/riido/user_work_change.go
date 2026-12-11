@@ -25,8 +25,8 @@ var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN>] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|->] [--prompt] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN> | --description-file <PATH|->] [--prompt] [--estimate <N> | --clear-estimate] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -50,14 +50,17 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create || edit {
-		fields = append(fields, "--title", "--description", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
+		fields = append(fields, "--title", "--description", "--description-file", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
 	bools := []string{"--dry-run"}
+	if create || edit {
+		bools = append(bools, "--prompt")
+	}
 	if edit {
 		fields = append(fields, "--estimate")
 		bools = append(bools, "--clear-estimate")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--description", "--description-file"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -73,6 +76,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if !workChangeID.MatchString(args.Workspace) || !workChangeID.MatchString(args.Value("--team-id")) {
 		return fail("대상 워크스페이스와 팀 ID가 필요합니다")
+	}
+	if args.Bool("--prompt") && (args.Value("--description-file") != "-" || args.NoInput) {
+		return fail("--prompt는 --description-file - 로 본문을 읽는 대화형 실행에서만 사용하세요")
 	}
 	plan := workChangePreview{Action: action, WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), DryRun: true}
 	if create {
@@ -96,8 +102,18 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 		plan.Changes.Title = &title
 	}
+	if args.HasValue("--description") && args.HasValue("--description-file") {
+		return fail("--description과 --description-file 중 하나만 지정하세요")
+	}
 	if args.HasValue("--description") {
 		description := args.Value("--description")
+		plan.Changes.Description = &description
+	}
+	if args.HasValue("--description-file") {
+		description, err := readWorkDescription(args.Value("--description-file"), c.stdin)
+		if err != nil {
+			return fail(err.Error())
+		}
 		plan.Changes.Description = &description
 	}
 	plan.Changes.ClearEstimate = args.Bool("--clear-estimate")
