@@ -219,6 +219,9 @@ var commandHelpCatalog = map[string]commandHelp{
 		name: "config", summary: "이 기기의 CLI 기본 설정을 보고 바꿉니다.", usage: "riido config <명령> [옵션]",
 		notes: []string{"키: profile, api_origin, auth_origin, workspace, team, format, timeout · 빈 값을 넣으면 설정이 지워져요. 비밀값은 저장하지 않아요."},
 		subs: []subHelp{
+			{"link", "저장소의 기본 팀과 프로젝트를 연결합니다.", "riido config link --workspace <ID> --team-id <ID> [--project-id <ID>]", nil, ""},
+			{"target", "저장소에 연결된 대상을 확인합니다.", "riido config target [--verify]", nil, "riido config target"},
+			{"unlink", "저장소의 연결을 해제합니다.", "riido config unlink", nil, ""},
 			{"list", "현재 설정과 출처를 봅니다.", "riido config list", nil, "riido config list"},
 			{"get", "설정 하나를 봅니다.", "riido config get <KEY>", nil, "riido config get workspace"},
 			{"set", "설정을 저장합니다.", "riido config set <KEY> <VALUE>", nil, "riido config set profile staging"},

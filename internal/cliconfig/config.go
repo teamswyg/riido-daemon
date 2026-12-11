@@ -31,6 +31,7 @@ type Profile struct {
 	SelectionOrigin string `json:"selectionOrigin,omitempty"`
 	Workspace       string `json:"workspace,omitempty"`
 	Team            string `json:"team,omitempty"`
+	Project         string `json:"project,omitempty"`
 	Format          string `json:"format,omitempty"`
 	Timeout         string `json:"timeout,omitempty"`
 }
@@ -95,7 +96,7 @@ func (c Config) Valid() bool {
 				return false
 			}
 		}
-		if p.Workspace != "" && !ValidID(p.Workspace) || p.Team != "" && !ValidID(p.Team) {
+		if p.Workspace != "" && !ValidID(p.Workspace) || p.Team != "" && !ValidID(p.Team) || p.Project != "" && (!ValidID(p.Project) || p.Team == "" || p.Workspace == "") {
 			return false
 		}
 		if (p.Workspace != "" || p.Team != "") && p.SelectionOrigin == "" {
