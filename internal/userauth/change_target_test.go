@@ -72,6 +72,10 @@ func TestExistingChangeRejectsDifferentResultID(t *testing.T) {
 		{"meeting-link", "applyCLIMeetingChange", MeetingOrganizeScope, func(ctx context.Context, c *Client, g Credential) (string, error) {
 			return c.ChangeMeeting(ctx, g, MeetingChange{Action: "DELETE_LINK", WorkspaceID: "workspace", TeamID: "team", MeetingID: "meeting", TargetID: target, Key: "key", ExpectedUserID: "user", ParentGrantID: "parent"})
 		}},
+		{"meeting-body", "applyCLIMeetingEdit", MeetingEditScope, func(ctx context.Context, c *Client, g Credential) (string, error) {
+			notes := "회의 결정"
+			return c.ChangeDocument(ctx, g, DocumentChange{Kind: "meeting", WorkspaceID: "workspace", TeamID: "team", DocumentID: target, Description: &notes, ExpectedRevision: strings.Repeat("a", 64), Key: "key", ExpectedUserID: "user", ParentGrantID: "parent"})
+		}},
 		{"document", "applyCLIDocumentChange", DocumentManageScope, func(ctx context.Context, c *Client, g Credential) (string, error) {
 			return c.ChangeDocument(ctx, g, DocumentChange{Kind: "component", WorkspaceID: "workspace", TeamID: "team", DocumentID: target, VersionID: "version", ExpectedRevision: strings.Repeat("a", 64), Key: "key", ExpectedUserID: "user", ParentGrantID: "parent"})
 		}},

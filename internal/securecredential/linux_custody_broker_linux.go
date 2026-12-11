@@ -235,6 +235,8 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 			action += ".document-manage"
 		case "meeting:schedule":
 			action += ".meeting-schedule"
+		case "meeting:edit":
+			action += ".meeting-edit"
 		case "meeting:organize":
 			action += ".meeting-organize"
 		case "meeting:trash":

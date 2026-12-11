@@ -110,7 +110,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		userOnly("meeting from-template", "템플릿으로 미팅 한 건을 만듭니다."),
 		userOnly("meeting repeat", "템플릿의 반복 일정을 설정합니다."),
 		userOnly("document get", "본문과 현재 버전을 조회합니다."),
-		userOnly("document edit", "백로그와 검토 전 대기 항목의 본문을 편집합니다."),
+		userOnly("document edit", "미팅, 백로그, 검토 전 대기 항목의 본문을 편집합니다."),
 		userOnly("document history", "저장된 본문 이력을 조회합니다."),
 		userOnly("document version", "특정 버전의 본문을 확인합니다."),
 		userOnly("document restore", "선택한 버전을 새 이력으로 복원합니다."),
