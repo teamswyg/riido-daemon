@@ -116,6 +116,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Verify first-time provider setup on Windows
+        run: go test ./cmd/riido -run TestProviderSetup -count=1 -v
       - name: Verify Windows named-pipe daemon status round trip
         run: |
           go test ./internal/riidoapi -run TestWindowsNamedPipeClosePreservesBufferedResponse -count=20

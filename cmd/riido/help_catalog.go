@@ -64,6 +64,11 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{{"--check", "설치하지 않고 새 버전이 있는지만 확인"}, {"--channel <staging|latest>", "받을 채널 (기본: 설치한 채널)"}, jsonFlag},
 		examples: []string{"riido update", "riido update --check"},
 	},
+	"setup": {
+		name: "setup", summary: "AI 도구를 선택하고 설치 상태를 확인합니다.", usage: "riido setup [--check] [도구]",
+		notes: []string{"도구 이름을 생략하면 목록을 볼 수 있어요. 설치가 필요하면 사용할 명령을 보여주고 실행할지 물어봐요."},
+		flags: []helpEntry{{"--check", "설치 상태만 확인"}}, examples: []string{"riido setup", "riido setup claude", "riido setup --check"},
+	},
 	"doctor": {
 		name: "doctor", summary: "설치·연결 상태를 진단합니다.", usage: "riido doctor [옵션]",
 		flags:    []helpEntry{{"--check-api", "로그인과 API 호출까지 확인"}, {"--usage", "최근 7일간 이 기기에서 기록한 명령 통계"}, {"--request-id <ID>", "해당 요청의 진단 정보만 확인"}, jsonFlag},
