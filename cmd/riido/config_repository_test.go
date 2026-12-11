@@ -1,10 +1,15 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func TestRepositoryDefaultsRespectExplicitWorkspaceAndTeam(t *testing.T) {
@@ -46,5 +51,40 @@ func TestRepositoryDefaultsRespectExplicitWorkspaceAndTeam(t *testing.T) {
 				t.Fatalf("workspace %q, team %q", args.Workspace, args.Value("--team-id"))
 			}
 		})
+	}
+}
+
+func TestRepositoryAccessDeniedAfterLinkDoesNotSwitchTeams(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(repo)
+	root, err := currentRepositoryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	store := cliconfig.Store{Dir: dir}
+	r, err := cliconfig.Resolve(cliconfig.Default(), "staging", true, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.SetRepository(t.Context(), root, r, "ws", "team", "project"); err != nil {
+		t.Fatal(err)
+	}
+	h := newContextHarness(t, nil)
+	h.io.configDir = func() (string, error) { return dir, nil }
+	calls := 0
+	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { calls++; return nil, userapi.ErrPermission }
+	if e := runConfig(h.io, []string{"target", "--verify", "--profile", "staging", "--json"}); e == nil || calls != 1 || !strings.Contains(h.stdout.String()+h.stderr.String(), "PERMISSION_DENIED") {
+		t.Fatalf("expected permission denied without retry, calls=%d: %v", calls, e)
+	}
+	if e := runConfig(h.io, []string{"link", "--workspace", "new-workspace", "--team-id", "new-team", "--profile", "staging", "--json"}); e == nil || calls != 2 {
+		t.Fatalf("expected rejected replacement, calls=%d: %v", calls, e)
+	}
+	saved, err := store.Repository(root, r)
+	if err != nil || saved.Team != "team" || saved.Project != "project" {
+		t.Fatalf("rejected access replaced target: %+v %v", saved, err)
 	}
 }

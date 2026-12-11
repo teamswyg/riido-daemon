@@ -26,7 +26,7 @@ func RepositoryRoot(dir string) (string, error) {
 		case err == nil && (info.IsDir() || info.Mode().IsRegular()):
 			return dir, nil
 		case err == nil:
-			return "", ErrInvalid
+			return "", nil
 		case !errors.Is(err, os.ErrNotExist):
 			return "", err
 		}
