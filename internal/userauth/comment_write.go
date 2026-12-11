@@ -10,15 +10,16 @@ import (
 )
 
 const (
-	CommentWriteScope  = "comment:write"
-	SessionWriteScope  = "session:write"
-	WorkWriteScope     = "work:write"
-	WorkManageScope    = "work:manage"
-	CommentManageScope = "comment:manage"
+	CommentWriteScope   = "comment:write"
+	SessionWriteScope   = "session:write"
+	WorkWriteScope      = "work:write"
+	WorkManageScope     = "work:manage"
+	PlanningManageScope = "planning:manage"
+	CommentManageScope  = "comment:manage"
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope || value == WorkManageScope || value == CommentManageScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope || value == WorkManageScope || value == PlanningManageScope || value == CommentManageScope
 }
 
 type CommentWrite struct {

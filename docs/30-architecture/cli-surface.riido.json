@@ -233,6 +233,37 @@
       ]
     },
     {
+      "name": "intake",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userapi",
+      "boundary": "Personal OAuth read session for a current team membership. Lists open or closed intake requests by page and reads one request by ID. Workspace-bound planning consent covers intake writes and review. Deletion moves an item to trash. Agent sessions cannot use these commands.",
+      "subcommands": [
+        "list",
+        "get",
+        "create",
+        "update",
+        "approve",
+        "reject",
+        "cancel",
+        "restore",
+        "delete"
+      ],
+      "usage_tokens": [
+        "riido intake list",
+        "riido intake get",
+        "riido intake create",
+        "riido intake update",
+        "riido intake approve",
+        "riido intake reject",
+        "riido intake cancel",
+        "riido intake restore",
+        "riido intake delete"
+      ],
+      "source_checks": [
+        "main-command-intake"
+      ]
+    },
+    {
       "name": "meeting",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
@@ -550,6 +581,11 @@
       "name": "main-command-agents",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandAgents              mainCommand = \"agents\""
+    },
+    {
+      "name": "main-command-intake",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommandIntake              mainCommand = \"intake\""
     },
     {
       "name": "main-command-meeting",
@@ -1063,7 +1099,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "User work get selects current task inspector fields in the existing fixed getComponent query: start/end dates, estimate and total priority score, done/archive flags, status identity/name/type, assigned team members with public workspace nicknames, and labels. Nullable scalars and nested objects retain null, and empty collections remain arrays; zero estimates and false flags are not omitted. Missing or null componentMembers/componentLabels are invalid responses because both collections are non-null in the API schema. The same explicit component/team authorization, 2 MiB limit and all-or-error GraphQL handling apply. This adds no search, relation expansion, provider fetch or write permission; deployed API and actual-user acceptance remain separate from fixture tests."
+          "text": "For user-mode task and subtask estimates, work options estimates shows the selected team scale and valid values. Work update accepts --estimate N or --clear-estimate with reusable planning:manage approval bound to this workspace and login. The same consent covers estimates, intake, backlog, and sprint management. Permanent deletion and organization administration require separate consent. Zero is a value. Omitting both preserves the estimate. User work get selects current task inspector fields in the existing fixed getComponent query: start/end dates, estimate and total priority score, done/archive flags, status identity/name/type, assigned team members with public workspace nicknames, and labels. Nullable scalars and nested objects retain null, and empty collections remain arrays; zero estimates and false flags are not omitted. Missing or null componentMembers/componentLabels are invalid responses because both collections are non-null in the API schema. The same explicit component/team authorization, 2 MiB limit and all-or-error GraphQL handling apply. This adds no search, relation expansion, provider fetch or write permission; deployed API and actual-user acceptance remain separate from fixture tests."
         },
         {
           "kind": "paragraph",

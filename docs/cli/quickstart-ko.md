@@ -47,6 +47,24 @@ riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
+개인 CLI의 `riido capabilities`에 `intake list`와 `intake get`이 표시되고 서버가 대기함 조회를 지원하면, 팀에서 접수한 요청을 볼 수 있습니다. 기본 목록에는 열린 요청이 표시됩니다. 승인·거절된 요청은 `--closed`로 조회하세요. 상세 조회에 `--body`를 붙이면 요청 본문도 읽을 수 있습니다.
+
+```sh
+riido intake list --team-id "$TEAM_ID"
+riido intake list --team-id "$TEAM_ID" --closed --page 1 --limit 20
+riido intake get '목록의 요청 id' --team-id "$TEAM_ID" --body
+```
+
+대기함을 관리할 때는 처음 한 번 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 동의하세요. 같은 로그인에서 이 동의를 다시 사용합니다. --dry-run은 변경할 대상과 입력을 보여 줍니다. 응답을 받지 못한 경우 같은 --idempotency-key와 입력으로 재시도하세요.
+
+```sh
+riido intake create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "새 요청" --idempotency-key intake-demo-1
+riido intake update "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "수정한 요청"
+riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --to task --dry-run
+```
+
+approve은 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
+
 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
 
 ```sh
@@ -116,6 +134,17 @@ riido work done "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 ```
 
 진행과 완료는 팀에서 정한 순서의 첫 진행·완료 상태를 사용합니다. 다른 상태를 선택하려면 `riido work options statuses`로 ID를 확인하고 `--status-id`로 지정하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
+
+## 8. 작업 또는 하위 작업의 추정치 편집
+
+`riido work update --help`에서 `--estimate`를 제공하는 CLI와 서버에서 사용할 수 있습니다. 먼저 팀의 추정 방식과 허용값을 확인하세요. 처음 저장할 때 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 한 번 동의하면 로그아웃하거나 권한을 철회할 때까지 이 동의를 재사용합니다. 티셔츠 방식은 XS, S, M, L, XL에 각각 1~5를 사용합니다. 0을 저장할 수 있고, 빈 값으로 되돌릴 때는 `--clear-estimate`를 사용하세요.
+
+```sh
+riido work options estimates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --estimate 3
+riido work get "$WORK_ID" --team-id "$TEAM_ID"
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-estimate
+```
 
 ## 문제가 생기면
 

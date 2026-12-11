@@ -24,6 +24,7 @@ const (
 	mainCommandThread              mainCommand = "thread"
 	mainCommandContext             mainCommand = "context"
 	mainCommandAgents              mainCommand = "agents"
+	mainCommandIntake              mainCommand = "intake"
 	mainCommandMeeting             mainCommand = "meeting"
 	mainCommandAuth                mainCommand = "auth"
 	mainCommandWhoami              mainCommand = "whoami"

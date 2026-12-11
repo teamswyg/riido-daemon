@@ -75,11 +75,11 @@ func completionCatalog() []clicompletion.Command {
 	for _, kind := range []string{"teams", "projects", "milestones"} {
 		user("work options "+kind, "--workspace --page --limit")
 	}
-	for _, kind := range []string{"members", "statuses", "priorities", "labels"} {
+	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates"} {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
 	}
 	user("work create", "--workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run")
-	user("work update", "--workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run")
+	user("work update", "--estimate --workspace --team-id --title --description --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate --dry-run")
 	for _, sub := range []workCommand{workCommandArchive, workCommandRestore} {
 		user("work "+string(sub), "--workspace --team-id --idempotency-key", "--dry-run")
 	}
@@ -98,6 +98,11 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor")
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
+	user("intake list", "--team-id --page --limit", "--closed")
+	user("intake get", "--team-id", "--body")
+	for _, cmd := range intakeWrites {
+		user("intake "+cmd.name, "--team-id --workspace --idempotency-key "+strings.Join(cmd.flags, " "), "--dry-run")
+	}
 	user(string(mainCommandMeeting)+" body", body+" --board-cursor --board-limit")
 	user(string(mainCommandMeeting)+" get", "--team-id --team --cursor --limit")
 	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace")

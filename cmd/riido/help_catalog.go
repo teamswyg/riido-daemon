@@ -75,13 +75,13 @@ var commandHelpCatalog = map[string]commandHelp{
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
-			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
+			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"archive", "작업을 보관합니다.", workChangeUsage[workCommandArchive], nil, "riido work archive RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"restore", "보관한 작업을 복구합니다.", workChangeUsage[workCommandRestore], nil, "riido work restore RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},
 			{"done", "작업을 팀의 완료 상태로 전환합니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --workspace <ID> --team-id <ID>"},
 			{"list", "팀의 작업과 하위 작업을 봅니다.", "riido work list --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work list --team-id <ID>"},
-			{"options", "팀·프로젝트·마일스톤과 팀별 참여자·상태·라벨·우선순위의 이름과 ID를 봅니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities> [--team-id <ID>]", pageFlags, "riido work options teams --workspace <ID>"},
+			{"options", "팀·프로젝트·마일스톤과 팀별 참여자·상태·라벨·우선순위 및 팀 추정 방식을 봅니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates> [--team-id <ID>]", pageFlags, "riido work options teams --workspace <ID>"},
 			{"mine", "팀에서 내가 참여한 작업을 봅니다.", "riido work mine --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work mine --team-id <ID>"},
 			{"branch", "작업의 Git 브랜치명을 출력합니다.", "riido work branch <RIID-1234|ID|URL>", nil, "riido work branch RIID-1234"},
 			{"search", "제목·키·본문으로 작업을 찾습니다.", "riido work search --query <TEXT>", []helpEntry{{"--query <TEXT>", "검색어"}, {"--limit <N>", "결과 개수"}, {"--cursor <C>", "다음 페이지"}}, "riido work search --query \"로그인\""},
@@ -105,6 +105,13 @@ var commandHelpCatalog = map[string]commandHelp{
 		},
 		flags:    []helpEntry{workspaceFlag, teamFlag, jsonFlag},
 		examples: []string{"riido context get --work RIID-1234"},
+	},
+	"intake": {
+		name: "intake", summary: "팀 대기함에서 요청을 접수하고 검토합니다.", usage: "riido intake <명령> [옵션]",
+		subs: append([]subHelp{
+			{"list", "열린 요청이나 처리한 요청을 봅니다.", intakeListUsage, append([]helpEntry{{"--closed", "처리한 요청만 표시"}}, pageFlags...), "riido intake list --team-id <TEAM-ID>"},
+			{"get", "요청의 제목, 상태, 기한과 추정치를 봅니다.", intakeGetUsage, []helpEntry{{"--body", "요청 본문도 표시"}}, "riido intake get <INTAKE-ID> --team-id <TEAM-ID> --body"},
+		}, intakeWriteHelp()...), flags: []helpEntry{teamFlag, jsonFlag},
 	},
 	"meeting": {
 		name: "meeting", summary: "작업에 연결된 미팅과 본문·보드·댓글을 조회합니다.", usage: "riido meeting <명령> [옵션]",

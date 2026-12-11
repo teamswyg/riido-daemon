@@ -24,7 +24,7 @@ func (q WorkOptionsRequest) Valid() bool {
 	switch q.Kind {
 	case "teams", "projects", "milestones":
 		return q.TeamID == ""
-	case "members", "statuses", "labels", "priorities":
+	case "members", "statuses", "labels", "priorities", "estimates":
 		return teamWorkID.MatchString(q.TeamID)
 	default:
 		return false

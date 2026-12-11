@@ -9,6 +9,8 @@ import (
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
+	Estimate      *int      `json:"estimate,omitempty"`
+	ClearEstimate bool      `json:"clearEstimate,omitempty"`
 	PriorityID    *string   `json:"priorityId,omitempty"`
 	PriorityScore *float64  `json:"priorityScore,omitempty"`
 	Title         *string   `json:"title,omitempty"`
@@ -32,6 +34,9 @@ type WorkChange struct {
 }
 
 func (change WorkChange) Scope() string {
+	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
+		return PlanningManageScope
+	}
 	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
 		return WorkManageScope
 	}
@@ -44,11 +49,14 @@ func (change WorkChange) Scope() string {
 }
 
 func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
-	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != input.Scope() || grant.Scope != input.Scope() || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
+	return c.submitPlanningOrWorkChange(ctx, grant, input.Scope(), "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}", "applyCLIWorkChange", input)
+}
+
+func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any) (string, error) {
+	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != scope || grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
 		return "", failure("UNSAFE_REQUEST")
 	}
-	const operation = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"
-	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]WorkChange{"input": input}})
+	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]any{"input": input}})
 	if err != nil {
 		return "", err
 	}
@@ -63,9 +71,7 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 		return "", failure("WORK_CHANGE_DENIED")
 	}
 	var out struct {
-		Data struct {
-			ID string `json:"applyCLIWorkChange"`
-		} `json:"data"`
+		Data   map[string]string `json:"data"`
 		Errors []struct {
 			Extensions struct {
 				Code string `json:"code"`
@@ -87,8 +93,8 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 			return "", failure("WORK_CHANGE_UNCONFIRMED")
 		}
 	}
-	if !threadReadID(out.Data.ID) {
+	if !threadReadID(out.Data[field]) {
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
-	return out.Data.ID, nil
+	return out.Data[field], nil
 }

@@ -119,6 +119,15 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "run brief put", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
 		{Name: "run step start", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
 		{Name: "run step done", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업·스레드 권한과 출처를 확인합니다. 기록을 변경할 때 설치 인증 도우미와 별도 브라우저 승인이 필요합니다."},
+		{Name: "intake list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "현재 팀의 대기함을 페이지 단위로 조회합니다."},
+		{Name: "intake get", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "팀에서 볼 수 있는 대기 요청의 상세를 조회합니다."},
+		{Name: "intake create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "새 요청을 접수합니다."},
+		{Name: "intake update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "열린 요청 제목을 수정합니다."},
+		{Name: "intake approve", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업이나 백로그로 승인합니다."},
+		{Name: "intake reject", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "요청을 거절합니다."},
+		{Name: "intake cancel", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "요청을 취소합니다."},
+		{Name: "intake restore", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "처리한 요청을 다시 엽니다."},
+		{Name: "intake delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "요청을 휴지통으로 옮깁니다."},
 		local("capabilities"),
 		local("doctor"),
 		{Name: "update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "설치 스크립트로 설치한 CLI를 설치한 채널(riido 정식은 safe, riido-staging은 staging-safe) CDN 최신 패키지로 교체합니다; SHA256SUMS와 도우미 서명 검증 실패 시 기존 설치 유지; Riido 앱 포함 CLI와 agent mode는 exit 8"},
@@ -134,11 +143,11 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		commands = append(commands, agentRead("work "+sub))
 	}
 	commands = append(commands, CommandCapability{Name: "work create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스별 작업 변경 승인으로 팀에 작업을 생성합니다."})
-	commands = append(commands, CommandCapability{Name: "work update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "제목·상태를 변경하거나 작업 관리 권한으로 본문·참여자·라벨·우선순위를 편집합니다."})
+	commands = append(commands, CommandCapability{Name: "work update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "제목·상태를 변경하거나 작업 관리 권한으로 본문·참여자·라벨·우선순위·추정치를 편집합니다."})
 	for _, sub := range []string{"work start", "work done"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스 작업 권한으로 제목이나 팀 상태를 변경합니다."})
 	}
-	commands = append(commands, CommandCapability{Name: "work options", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "사용 가능한 팀·프로젝트·목표와 팀별 참여자·상태·라벨·우선순위의 이름과 ID를 조회합니다."})
+	commands = append(commands, CommandCapability{Name: "work options", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "사용 가능한 팀·프로젝트·목표와 팀별 참여자·상태·라벨·우선순위의 이름과 ID, 팀 추정 방식을 조회합니다."})
 	for _, sub := range []string{"work list", "work mine"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 팀에서 작업 키와 제목을 페이지 단위로 조회합니다."})
 	}
