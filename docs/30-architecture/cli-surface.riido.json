@@ -511,7 +511,7 @@
       "name": "mwsd",
       "root_help": "internal",
       "owner": "internal/mwsdbridge, internal/project, internal/taskdb",
-      "boundary": "reads MWSD snapshots and promotes local workspace/task projections",
+      "boundary": "reads MWSD snapshots and promotes local workspace/task projections. When the service replies and closes first, the client still decodes the complete response. An empty or incomplete response fails.",
       "subcommands": [
         "snapshot",
         "projection",
