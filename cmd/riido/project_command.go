@@ -1,0 +1,196 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
+)
+
+func projectCreateUsage(kind string) string {
+	parent := ""
+	if kind == "milestone" {
+		parent = " --project-id <ID>"
+	}
+	return "riido " + kind + " create --workspace <ID> --title <TEXT>" + parent + " [--dry-run|--confirm --idempotency-key <KEY>]"
+}
+
+func projectEditUsage(kind string) string {
+	start := ""
+	if kind == "project" {
+		start = " [--start-date YYYY-MM-DD|--clear-start-date]"
+	}
+	return "riido " + kind + " edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
+}
+
+func projectArchiveUsage(kind, sub string) string {
+	return "riido " + kind + " " + sub + " <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]"
+}
+
+func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
+	spec := contextcli.ArgSpec{UseWorkspace: true, Values: []string{"--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}}
+	var usage string
+	if sub != "create" {
+		spec.MaxPositionals, spec.AllowHyphenID = 1, true
+		spec.Values = append(spec.Values, "--expected-updated-at")
+	}
+	switch sub {
+	case "create":
+		usage = projectCreateUsage(kind)
+		spec.Values = append(spec.Values, "--title")
+		if kind == "milestone" {
+			spec.Values = append(spec.Values, "--project-id")
+		}
+	case "edit":
+		usage = projectEditUsage(kind)
+		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--description", "--description-file", "--expected-body-revision")
+		spec.Bools = append(spec.Bools, "--clear-end-date")
+		if kind == "project" {
+			spec.Values = append(spec.Values, "--start-date")
+			spec.Bools = append(spec.Bools, "--clear-start-date")
+		}
+	case "archive", "restore":
+		usage = projectArchiveUsage(kind, sub)
+	}
+	spec.UniqueValues = spec.Values
+	return spec, usage
+}
+
+func runProjectManagement(c contextIO, kind string, raw []string) error {
+	id := contextcli.NewRequestID()
+	sub := ""
+	if len(raw) > 0 {
+		sub = raw[0]
+	}
+	spec, usage := projectCommandSpec(kind, sub)
+	if usage == "" {
+		usage = projectCreateUsage(kind) + "\n" + projectEditUsage(kind) + "\n" + projectArchiveUsage(kind, "archive") + "\n" + projectArchiveUsage(kind, "restore")
+		if len(raw) == 1 && (sub == "--help" || sub == "-h") {
+			fmt.Fprintln(c.stdout, usage)
+			return nil
+		}
+		return c.fail(wantsJSON(raw), id, contextcli.Fail(contextcli.CodeUsage, "사용할 명령을 확인하세요.", usage))
+	}
+	args, e := c.parseArgs(raw[1:], spec)
+	if e != nil {
+		return c.fail(wantsJSON(raw), id, e)
+	}
+	if args.Help {
+		fmt.Fprintln(c.stdout, usage)
+		if sub == "edit" {
+			fmt.Fprintln(c.stdout, "본문과 수정 버전 확인 · riido document get <ID> --kind component --team-id <같은 워크스페이스의 팀 ID>")
+		}
+		if sub != "create" {
+			fmt.Fprintf(c.stdout, "수정 시각 확인 · riido work options %ss --workspace <ID> --with-updated-at\n", kind)
+		}
+		return nil
+	}
+	if c.environment().Mode == contextcli.ModeAgent {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "프로젝트와 목표는 개인 CLI에서 관리할 수 있습니다.", usage))
+	}
+	q := userauth.ProjectChange{WorkspaceID: args.Workspace, Kind: kind, Action: map[string]string{"create": "CREATE", "edit": "UPDATE", "archive": "ARCHIVE", "restore": "RESTORE"}[sub], Key: args.Value("--idempotency-key")}
+	if args.HasValue("--title") {
+		title := args.Value("--title")
+		q.Title = &title
+	}
+	if args.HasValue("--project-id") {
+		parent := args.Value("--project-id")
+		q.ProjectID = &parent
+	}
+	if sub != "create" {
+		if len(args.Positionals) == 1 {
+			q.ComponentID = &args.Positionals[0]
+		}
+		q.ExpectedUpdatedAt = args.Value("--expected-updated-at")
+	}
+	if sub == "edit" {
+		if args.HasValue("--description") && args.HasValue("--description-file") {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "본문 입력 방법을 하나만 선택하세요.", usage))
+		}
+		if args.HasValue("--description") {
+			text := args.Value("--description")
+			q.Description = &text
+		}
+		if args.HasValue("--description-file") {
+			text, err := readWorkDescription(args.Value("--description-file"), c.stdin)
+			if err != nil {
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
+			}
+			q.Description = &text
+		}
+		q.ExpectedBodyRevision = args.Value("--expected-body-revision")
+		var dates userauth.WorkFields
+		if err := parseWorkDates(args, &dates); err != nil {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
+		}
+		q.StartDate, q.EndDate, q.ClearStartDate, q.ClearEndDate = dates.StartDate, dates.EndDate, dates.ClearStartDate, dates.ClearEndDate
+	}
+	if sub == "create" && kind == "milestone" && q.ProjectID == nil {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목표를 만들 프로젝트를 --project-id로 지정하세요.", usage))
+	}
+	confirm := args.Bool("--confirm")
+	if !q.Valid() || confirm && (args.Bool("--dry-run") || q.Key == "") {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스, 변경할 내용과 실행 옵션을 확인하세요.", usage))
+	}
+	if !confirm {
+		impact := ""
+		if sub == "archive" {
+			impact = "이 항목과 연결된 하위 목표·작업을 함께 보관합니다."
+		}
+		if sub == "restore" {
+			impact = "이 항목과 보관된 상위 항목을 복구합니다. 하위 항목은 각각 복구할 수 있습니다."
+		}
+		preview := map[string]any{"mode": "user", "completed": false, "change": q}
+		if impact != "" {
+			preview["impact"] = impact
+		}
+		return c.succeed(args.JSON, contextcli.NewEnvelope(id, preview), func(w io.Writer, _ any) {
+			label := "프로젝트"
+			if kind == "milestone" {
+				label = "목표"
+			}
+			action := map[string]string{"create": "생성", "edit": "수정", "archive": "보관", "restore": "복구"}[sub]
+			fmt.Fprintf(w, "%s %s 미리보기\n", label, action)
+			if q.ComponentID != nil {
+				fmt.Fprintf(w, "대상 %s\n마지막 수정 시각 %s\n", *q.ComponentID, q.ExpectedUpdatedAt)
+			}
+			if impact != "" {
+				fmt.Fprintln(w, impact)
+			}
+			fmt.Fprintf(w, "워크스페이스 %s\n", q.WorkspaceID)
+			if q.Description != nil {
+				fmt.Fprintf(w, "바꿀 본문 (%d바이트)\n%s\n", len(*q.Description), *q.Description)
+			}
+			if q.Title != nil {
+				fmt.Fprintf(w, "제목 %q\n", *q.Title)
+			}
+			for _, date := range []struct {
+				label, flag string
+				clear       bool
+			}{{"시작일", "--start-date", q.ClearStartDate}, {"마감일", "--end-date", q.ClearEndDate}} {
+				if date.clear {
+					fmt.Fprintf(w, "%s 해제\n", date.label)
+				} else if args.HasValue(date.flag) {
+					fmt.Fprintf(w, "%s %s\n", date.label, args.Value(date.flag))
+				}
+			}
+			if q.ProjectID != nil {
+				fmt.Fprintf(w, "상위 프로젝트 %s\n", *q.ProjectID)
+			}
+			fmt.Fprintln(w, "저장하려면 --confirm --idempotency-key <KEY>를 지정하세요.")
+		})
+	}
+	s, err := c.openUserSession(args)
+	if err != nil {
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	defer cancel()
+	saved, err := s.ChangeProject(ctx, q)
+	if err != nil {
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}), func(w io.Writer, _ any) { fmt.Fprintf(w, "저장 완료 · %s\n", saved) })
+}

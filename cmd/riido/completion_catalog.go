@@ -82,12 +82,14 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWorkspace)+" admin-access", "--workspace --team-id")
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
-	for _, kind := range []string{"teams", "projects", "milestones"} {
-		user("work options "+kind, "--workspace --page --limit")
+	user("work options teams", "--workspace --page --limit")
+	for _, kind := range []string{"projects", "milestones"} {
+		user("work options "+kind, "--workspace --page --limit", "--with-updated-at")
 	}
 	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates"} {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
 	}
+	user("work move", "--workspace --team-id --project-id --milestone-id --idempotency-key", "--clear-project", "--clear-milestone", "--confirm", "--dry-run")
 	user("work batch", "--workspace --team-id --targets --idempotency-key --confirm", "--dry-run")
 	result[len(result)-1].Positionals = func(previous []string) []string {
 		if len(previous) == 0 {
@@ -206,11 +208,19 @@ func completionCatalog() []clicompletion.Command {
 		}
 		return setupProviderNames()
 	}})
+	user("project create", "--workspace --title --idempotency-key", "--dry-run", "--confirm")
+	user("project edit", "--workspace --title --description --description-file --expected-body-revision --expected-updated-at --end-date --timezone --idempotency-key --start-date", "--dry-run", "--confirm", "--clear-end-date", "--clear-start-date")
+	user("project restore", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
+	user("project archive", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
+	user("milestone create", "--workspace --title --project-id --idempotency-key", "--dry-run", "--confirm")
+	user("milestone edit", "--workspace --title --description --description-file --expected-body-revision --expected-updated-at --end-date --timezone --idempotency-key", "--dry-run", "--confirm", "--clear-end-date")
+	user("milestone restore", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
+	user("milestone archive", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")
 	user(string(mainCommandUpdate), "--channel", "--check")
 	result[len(result)-1].Values["--channel"] = []string{"staging", "latest"}
 	for i := range result {
-		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine" && !slices.Contains([]string{"work batch", "work receipt", "work delete", "work delete-preview", "work create", "work update", "work start", "work done", "work archive", "work restore"}, result[i].Path)) || result[i].Path == "context get" {
+		if (strings.HasPrefix(result[i].Path, "work ") && !strings.HasPrefix(result[i].Path, "work options ") && result[i].Path != "work list" && result[i].Path != "work mine" && !slices.Contains([]string{"work move", "work batch", "work receipt", "work delete", "work delete-preview", "work create", "work update", "work start", "work done", "work archive", "work restore"}, result[i].Path)) || result[i].Path == "context get" {
 			result[i].Values["--locator-version"] = []string{"1", "2"}
 		}
 	}

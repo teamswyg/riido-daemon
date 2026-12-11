@@ -41,7 +41,7 @@ func runDocument(c contextIO, raw []string) error {
 	if cmd == "edit" || cmd == "restore" {
 		return c.runDocumentChange(cmd, tail, usage)
 	}
-	spec := contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id"}, UseWorkspace: cmd != "get"}
+	spec := contextcli.ArgSpec{MaxPositionals: 1, AllowHyphenID: true, Values: []string{"--team-id"}, UseWorkspace: cmd != "get"}
 	switch cmd {
 	case "get":
 		spec.Values = append(spec.Values, "--kind")

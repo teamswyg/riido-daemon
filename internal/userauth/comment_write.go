@@ -21,6 +21,7 @@ const (
 	WorkDatesScope          = "work:dates"
 	PlanningManageScope     = "planning:manage"
 	MeetingTrashScope       = "meeting:trash"
+	ProjectManageScope      = "project:manage"
 	MeetingEditScope        = "meeting:edit"
 	MeetingOrganizeScope    = "meeting:organize"
 	MeetingScheduleScope    = "meeting:schedule"
@@ -31,7 +32,7 @@ const (
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope || value == AgentExecuteScope || value == WorkWriteScope || value == WorkManageScope || value == WorkMaterialsScope || value == WorkRelationsScope || value == WorkHierarchyScope || value == WorkDatesScope || value == ReactionWriteScope || value == MeetingOrganizeScope || value == MeetingEditScope || value == MeetingScheduleScope || value == NotificationManageScope || value == DocumentManageScope || value == MeetingTrashScope || value == PlanningManageScope || value == CommentManageScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == AgentExecuteScope || value == WorkWriteScope || value == WorkManageScope || value == WorkMaterialsScope || value == WorkRelationsScope || value == WorkHierarchyScope || value == WorkDatesScope || value == ReactionWriteScope || value == MeetingOrganizeScope || value == ProjectManageScope || value == MeetingEditScope || value == MeetingScheduleScope || value == NotificationManageScope || value == DocumentManageScope || value == MeetingTrashScope || value == PlanningManageScope || value == CommentManageScope
 }
 
 type CommentWrite struct {

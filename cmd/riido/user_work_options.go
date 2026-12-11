@@ -13,7 +13,7 @@ import (
 
 func (c contextIO) runUserWorkOptions(raw []string) error {
 	id := contextcli.NewRequestID()
-	args, settings, cliErr := c.parseSettingsWithTeamDefault(raw, contextcli.ArgSpec{UseWorkspace: true, AllowLimit: true, MaxPositionals: 1, Values: []string{"--team-id", "--page"}}, false)
+	args, settings, cliErr := c.parseSettingsWithTeamDefault(raw, contextcli.ArgSpec{UseWorkspace: true, AllowLimit: true, MaxPositionals: 1, Bools: []string{"--with-updated-at"}, Values: []string{"--team-id", "--page"}}, false)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -31,7 +31,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if args.HasValue("--limit") {
 		pagination.Limit = args.Value("--limit")
 	}
-	q := userapi.WorkOptionsRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id")}
+	q := userapi.WorkOptionsRequest{WithUpdatedAt: args.Bool("--with-updated-at"), WorkspaceID: args.Workspace, TeamID: args.Value("--team-id")}
 	if len(args.Positionals) == 1 {
 		q.Kind = args.Positionals[0]
 	}
@@ -55,7 +55,14 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workOptions": page}), func(w io.Writer, _ any) {
 		for _, item := range page.Items {
-			fmt.Fprintf(w, "%s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.Name))
+			fmt.Fprintf(w, "%s  %s", cliui.Safe(item.ID), cliui.Safe(item.Name))
+			if item.IsArchived != nil && *item.IsArchived {
+				fmt.Fprint(w, "  (보관됨)")
+			}
+			if item.UpdatedAt != nil {
+				fmt.Fprintf(w, "  %s", cliui.Safe(*item.UpdatedAt))
+			}
+			fmt.Fprintln(w)
 		}
 		if len(page.Items) == 0 {
 			fmt.Fprintln(w, "표시할 항목이 없습니다.")

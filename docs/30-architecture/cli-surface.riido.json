@@ -72,9 +72,10 @@
       "name": "work",
       "root_help": "public",
       "owner": "cmd/riido, internal/contextcli",
-      "boundary": "reads Riido work items through the local daemon broker (agent mode) or the signed-in user credential (user mode); opens no listener",
+      "boundary": "reads Riido work items through the local daemon broker (agent mode) or the signed-in user credential (user mode); work move previews or applies a change of project or milestone with separate project management consent, the current team role and a work revision checked at save; opens no listener",
       "subcommands": [
         "get",
+        "move",
         "delete-preview",
         "delete",
         "list",
@@ -90,6 +91,7 @@
       ],
       "usage_tokens": [
         "riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search>",
+        "riido work move",
         "riido work delete-preview",
         "riido work delete",
         "riido work activity <ID> --team-id <TEAM-ID>",
@@ -430,6 +432,48 @@
       ]
     },
     {
+      "name": "project",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userauth",
+      "boundary": "Create or edit a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
+      "subcommands": [
+        "create",
+        "edit",
+        "archive",
+        "restore"
+      ],
+      "usage_tokens": [
+        "riido project create",
+        "riido project edit",
+        "riido project archive",
+        "riido project restore"
+      ],
+      "source_checks": [
+        "main-command-project"
+      ]
+    },
+    {
+      "name": "milestone",
+      "root_help": "public",
+      "owner": "cmd/riido, internal/userauth",
+      "boundary": "New milestones require a parent project ID. Create or edit a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
+      "subcommands": [
+        "create",
+        "edit",
+        "archive",
+        "restore"
+      ],
+      "usage_tokens": [
+        "riido milestone create",
+        "riido milestone edit",
+        "riido milestone archive",
+        "riido milestone restore"
+      ],
+      "source_checks": [
+        "main-command-milestone"
+      ]
+    },
+    {
       "name": "setup",
       "root_help": "public",
       "owner": "cmd/riido",
@@ -654,6 +698,16 @@
       "name": "main-command-update",
       "file": "cmd/riido/cli_commands.go",
       "contains": "mainCommandUpdate              mainCommand = \"update\""
+    },
+    {
+      "name": "main-command-project",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommand = \"project\""
+    },
+    {
+      "name": "main-command-milestone",
+      "file": "cmd/riido/cli_commands.go",
+      "contains": "mainCommand = \"milestone\""
     },
     {
       "name": "main-command-setup",

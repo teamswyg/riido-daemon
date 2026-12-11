@@ -69,6 +69,8 @@ var friendlyHelpGroups = []helpGroup{
 		{"thread", "Agent 대화 (list, show)"},
 		{"resource", "작업에 연결된 링크·첨부·Figma"},
 		{"repo", "작업에 연결된 저장소·PR"},
+		{"project", "프로젝트 관리"},
+		{"milestone", "목표 관리"},
 		{"workspace", "워크스페이스 (list, use)"},
 	}},
 	{"설정", []helpEntry{

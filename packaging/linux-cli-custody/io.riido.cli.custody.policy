@@ -153,6 +153,16 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.project-manage">
+    <description>Authorize Riido project and goal management</description>
+    <message>Authenticate to manage projects and goals and move tasks in the selected Riido workspace (project:manage).</message>
+    <message xml:lang="ko">선택한 워크스페이스의 프로젝트와 목표를 관리하고 작업을 옮기도록 본인 인증을 해 주세요 (project:manage).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.meeting-edit">
     <description>Authorize editing Riido meetings</description>
     <message>Authenticate to create meetings, edit meeting notes and agenda items, and link or unlink existing tasks in the same team (meeting:edit).</message>

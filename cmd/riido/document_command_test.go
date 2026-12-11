@@ -40,6 +40,10 @@ func TestDocumentReadAndHistory(t *testing.T) {
 			t.Error("missing login")
 		}
 		if r.Method == http.MethodGet {
+			if r.URL.Path == "/teams/team-a/documents/component/-12345678901234567890/body" {
+				fmt.Fprintf(w, `{"success":true,"team_id":"team-a","resource_id":"-12345678901234567890","resource_type":"component","document_id":"doc-a","content":"goal body","revision":"%s"}`, strings.Repeat("a", 64))
+				return
+			}
 			if r.URL.Path != "/teams/team-a/documents/backlog/backlog-a/body" {
 				t.Error(r.URL.Path)
 			}
@@ -60,6 +64,7 @@ func TestDocumentReadAndHistory(t *testing.T) {
 		fmt.Fprint(w, `{"data":{"getCLIDocumentHistory":{"items":[{"id":"ver-a","createdAt":"time","versionNumber":4,"html":null}],"nextPage":2}}}`)
 	})
 	for _, tc := range []struct{ args, want string }{
+		{"get -12345678901234567890 --kind component --team-id team-a", "goal body"},
 		{"get backlog-a --kind backlog --team-id team-a", "doc-a"},
 		{"history doc-a --team-id team-a --workspace ws --limit 1", "ver-a"},
 		{"version doc-a --team-id team-a --workspace ws --version-id ver-a", "본문"},
