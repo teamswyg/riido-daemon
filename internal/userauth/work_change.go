@@ -9,15 +9,23 @@ import (
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
-	Estimate      *int      `json:"estimate,omitempty"`
-	ClearEstimate bool      `json:"clearEstimate,omitempty"`
-	PriorityID    *string   `json:"priorityId,omitempty"`
-	PriorityScore *float64  `json:"priorityScore,omitempty"`
-	Title         *string   `json:"title,omitempty"`
-	Description   *string   `json:"description,omitempty"`
-	StatusID      *string   `json:"statusId,omitempty"`
-	MemberIDs     *[]string `json:"memberIds,omitempty"`
-	LabelIDs      *[]string `json:"labelIds,omitempty"`
+	StartDate      *string   `json:"startDate,omitempty"`
+	EndDate        *string   `json:"endDate,omitempty"`
+	ClearStartDate bool      `json:"clearStartDate,omitempty"`
+	ClearEndDate   bool      `json:"clearEndDate,omitempty"`
+	Estimate       *int      `json:"estimate,omitempty"`
+	ClearEstimate  bool      `json:"clearEstimate,omitempty"`
+	PriorityID     *string   `json:"priorityId,omitempty"`
+	PriorityScore  *float64  `json:"priorityScore,omitempty"`
+	Title          *string   `json:"title,omitempty"`
+	Description    *string   `json:"description,omitempty"`
+	StatusID       *string   `json:"statusId,omitempty"`
+	MemberIDs      *[]string `json:"memberIds,omitempty"`
+	LabelIDs       *[]string `json:"labelIds,omitempty"`
+}
+
+func (fields WorkFields) HasDates() bool {
+	return fields.StartDate != nil || fields.EndDate != nil || fields.ClearStartDate || fields.ClearEndDate
 }
 
 type WorkChange struct {
@@ -37,7 +45,7 @@ func (change WorkChange) Scope() string {
 	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
 		return PlanningManageScope
 	}
-	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
+	if change.Action == "UPDATE" && (change.HasDates() || change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
 		return WorkManageScope
 	}
 	switch change.Action {

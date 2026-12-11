@@ -248,6 +248,15 @@ riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회�
 cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json
 ```
 
+## 시작일과 마감일 지정·해제
+
+작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "출시 점검" --start-date 2026-12-10 --end-date 2026-12-12 --timezone Asia/Seoul --dry-run
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-end-date --dry-run
+```
+
 ## 개발 빌드 · 작업과 하위 작업의 추정치 편집
 
 `riido work update --help`에서 `--estimate`를 제공하는 CLI와 서버에서 사용할 수 있습니다. 먼저 팀의 추정 방식과 허용값을 확인하세요. 처음 저장할 때 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 한 번 동의하면 로그아웃하거나 권한을 철회할 때까지 이 동의를 재사용합니다. 티셔츠 방식은 XS, S, M, L, XL에 각각 1~5를 사용합니다. 0을 저장할 수 있고, 빈 값으로 되돌릴 때는 `--clear-estimate`를 사용하세요.
