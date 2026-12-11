@@ -11,11 +11,13 @@ import (
 // protocolDriver implements agentbridge.ProtocolDriver for Claude Code's
 // `claude -p --input-format stream-json` mode.
 type protocolDriver struct {
-	req            agentbridge.StartRequest
-	written        bool
-	streamedBlocks map[int]bool
-	pendingInputs  map[string]any
-	historyEvents  []agentbridge.Event
+	req             agentbridge.StartRequest
+	written         bool
+	streamedBlocks  map[int]bool
+	pendingInputs   map[string]any
+	historyEvents   []agentbridge.Event
+	progressSession string
+	activeTools     map[string]float64
 }
 
 // NewProtocolDriver writes one Claude user-message frame when the session
@@ -37,6 +39,9 @@ func (d *protocolDriver) OnRaw(
 	raw agentbridge.RawEvent,
 	_ agentbridge.ProtocolIO,
 ) ([]agentbridge.Event, []agentbridge.Command, error) {
+	if raw.Type == "tool_progress" && raw.Source == agentbridge.RawSourceStdout {
+		return d.toolProgress(raw), nil, nil
+	}
 	if raw.Type == "control_request" {
 		request := mapField(raw.Payload, "request")
 		if subtype := stringField(request, "subtype"); subtype == "can_use_tool" || subtype == "permission_request" {
@@ -76,6 +81,7 @@ func (d *protocolDriver) OnRaw(
 		d.streamedBlocks = nil
 	}
 	events, commands, err := Translate(raw)
+	d.observeToolActivity(raw, events)
 	for _, event := range events {
 		if event.Kind == agentbridge.EventSessionIdentified && event.SessionID == d.req.ResumeSessionID {
 			events = append(events, d.historyEvents...)

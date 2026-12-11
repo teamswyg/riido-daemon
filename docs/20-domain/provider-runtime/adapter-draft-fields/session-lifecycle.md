@@ -30,3 +30,5 @@ Evidence artifact: `session-lifecycle-evidence`.
 - `resume is modeled as provider-neutral StartRequest.ResumeSessionID`
 - `fork remains reserved until implementation and evidence are added`
 - `close is a process/session terminal result, not a separate provider draft`
+- `RIID-9164: Claude tool_progress resets semantic idle only for the pinned session and a currently executing tool with increasing elapsed time; duplicate, foreign, malformed and completed-tool progress cannot extend a run. Hard timeout and cancellation remain authoritative.`
+- `Claude resumed turns inspect existing external build/deployment receipts and live status before restarting side effects; they wait for in-progress work and continue after confirmed success, and require user action when outcome cannot be established.`
