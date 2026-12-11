@@ -89,8 +89,13 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
 	if len(out.Errors) > 0 {
+		for _, issue := range out.Errors {
+			if issue.Extensions.Code == "authentication_required" {
+				return "", ErrReauthRequired
+			}
+		}
 		switch out.Errors[0].Extensions.Code {
-		case "authentication_required", "permission_denied", "not_found":
+		case "permission_denied", "not_found":
 			return "", failure("WORK_CHANGE_DENIED")
 		case "conflict":
 			return "", failure("WORK_CHANGE_CONFLICT")
