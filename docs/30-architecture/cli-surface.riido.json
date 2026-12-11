@@ -1059,7 +1059,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "Output contract (envelope v1): with `--json`, stdout carries exactly one JSON object `{schema_version, request_id, data, sources, warnings, page, error}`; progress and diagnostics go to stderr. `error` is `{code, message, retryable, next_action, request_id}` and never contains tokens or response headers."
+          "text": "Output contract (envelope v1): with `--json`, stdout carries exactly one JSON object `{schema_version, request_id, data, sources, warnings, page, error}`; progress and diagnostics go to stderr. `error` is `{code, message, retryable, next_action, request_id}` and never contains tokens or response headers. On macOS and Linux, run `go test ./tools/clisurface -run '^TestScriptOutputContract$' -count=1 -v` to check the process exit status and both output streams. Set RIIDO_TEST_CLI_BINARY to an absolute path to run the same cases on a packaged executable. The checks use a temporary user profile, a dry-run write and a local test broker."
         },
         {
           "kind": "paragraph",
