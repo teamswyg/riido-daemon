@@ -47,6 +47,14 @@ func (d *protocolDriver) observeToolActivity(raw agentbridge.RawEvent, events []
 			delete(d.activeTools, e.Tool.ID)
 		case agentbridge.EventResult:
 			d.activeTools = nil
+		case agentbridge.EventLifecycle, agentbridge.EventSessionIdentified,
+			agentbridge.EventTextDelta, agentbridge.EventThinkingDelta,
+			agentbridge.EventToolCallDelta, agentbridge.EventToolApprovalNeeded,
+			agentbridge.EventUsageDelta, agentbridge.EventProgress,
+			agentbridge.EventLog, agentbridge.EventWarning, agentbridge.EventError,
+			agentbridge.EventCancellation, agentbridge.EventTimeout,
+			agentbridge.EventProcessExit, agentbridge.EventSemanticActivity:
+			// Only tool lifecycle and final result events change the active set.
 		}
 	}
 }
