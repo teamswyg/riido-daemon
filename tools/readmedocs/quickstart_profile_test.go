@@ -18,7 +18,7 @@ func TestQuickstartStagingCommandsSelectProfile(t *testing.T) {
 	check := func(line string) {
 		words := strings.Fields(line)
 		for i, word := range words {
-			if word != "riido-staging" && !(stagingExamples && word == "riido") {
+			if word != "riido-staging" && (word != "riido" || !stagingExamples) {
 				continue
 			}
 			args := words[i+1:]
