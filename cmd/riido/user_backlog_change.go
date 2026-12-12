@@ -134,6 +134,16 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	}
 	if args.Bool("--dry-run") {
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch}), func(w io.Writer, _ any) {
+			if cmd.name == "section-delete" {
+				effect := "빈 섹션만 삭제합니다. 활성 백로그 항목이 있으면 중단합니다."
+				if ch.IncludeItems {
+					effect = "섹션을 삭제하고 이 섹션의 활성 백로그 항목도 모두 휴지통으로 옮깁니다."
+				}
+				fmt.Fprintf(w, "미리보기 · %s · 워크스페이스 %s · 팀 %s · 섹션 %s\n", effect, ch.WorkspaceID, ch.TeamID, ch.SectionID)
+				list := fmt.Sprintf("backlog list --team-id=%s --section-id=%s", ch.TeamID, ch.SectionID)
+				fmt.Fprintln(w, "현재 항목 조회", userFollowUp(args, list))
+				return
+			}
 			fmt.Fprintf(w, "미리보기 · %s · 워크스페이스 %s · 팀 %s · %s %s\n", cmd.summary, ch.WorkspaceID, ch.TeamID, cliui.Safe(ch.BacklogID), cliui.Safe(ch.SectionID))
 		})
 	}

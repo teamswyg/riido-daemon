@@ -37,6 +37,11 @@ func replayFollowUp(t *testing.T, line string) contextcli.Args {
 		_ = runResource(h.io, argv[1:])
 	case "work":
 		_ = runWork(h.io, argv[1:])
+	case "backlog":
+		if argv[1] != "list" {
+			t.Fatalf("expected a read-only backlog list in %q", line)
+		}
+		_ = runBacklog(h.io, argv[1:])
 	case "workspace":
 		_ = runWorkspace(h.io, argv[1:])
 	default:
