@@ -195,12 +195,13 @@ riido doctor
 
 ## staging 설치본 복구와 세션 요약 전송
 
-staging은 다음 명령으로 현재 검증 채널의 설치본을 복원합니다. 버전 고정과 채널 지정은 각각 사용하세요. 설치 후 `--version`과 `capabilities`로 필요한 명령과 버전을 확인하세요.
+staging은 다음 명령으로 현재 검증 채널의 설치본을 복원합니다. 버전 고정과 채널 지정은 각각 사용하세요. 설치 후 `--version`과 `capabilities`로 필요한 명령과 버전을 확인하세요. 세션을 연결하기 전에 표시된 API 주소가 staging 서버인지 확인하세요. 기본 주소는 https://monolith.api.riido.io입니다.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_CHANNEL=staging sh
 riido-staging --version
 riido-staging capabilities
+riido-staging config get api_origin --profile staging
 ```
 
 외부 세션 쓰기는 production에서 제공하지 않습니다. 아래 예제는 기능이 활성화된 staging 환경에서만 사용하세요. staging에서 로그인한 뒤 staging의 워크스페이스와 작업 ID를 사용하세요.
@@ -208,24 +209,24 @@ riido-staging capabilities
 세션 요약은 본인이 요청했고 실행이 끝난 네이티브 세션에 보낼 수 있습니다. `thread list`에 작업 이력이 보여도 연결하려면 현재 계정이 해당 에이전트에 접근할 수 있어야 합니다. 접근 가능한 에이전트의 완료된 실행을 고르고, `session link`가 반환한 lease ID를 `session push`에 사용하세요. staging에서 처음 연결할 때 해당 워크스페이스의 세션 권한을 승인하세요.
 
 ```sh
-riido-staging thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID"
+riido-staging thread list --work "$WORK_ID" --workspace "$WORKSPACE_ID" --profile staging
 ```
 
 내가 요청해 실행이 끝난 스레드 ID를 선택하세요.
 
 ```sh
 THREAD_ID='대상 스레드 ID'
-riido-staging session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --idempotency-key link-1
+riido-staging session link --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --idempotency-key link-1 --profile staging
 ```
 
 연결 결과의 lease ID를 넣고 전송할 내용을 확인하세요.
 
 ```sh
 LEASE_ID='연결 결과의 lease ID'
-riido-staging session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1
+riido-staging session push --work "$WORK_ID" --workspace "$WORKSPACE_ID" --thread-id "$THREAD_ID" --lease-id "$LEASE_ID" --summary '검토 결과를 세션에 공유합니다.' --idempotency-key summary-1 --profile staging
 ```
 
-push가 돌려준 작업 ID로 riido-staging job status <JOB-ID> 또는 riido-staging job wait <JOB-ID>를 실행하세요. 대기 중에는 riido-staging job cancel <JOB-ID>로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido-staging run --help에서 확인하세요.
+push가 돌려준 작업 ID를 JOB_ID에 넣으세요. `riido-staging job status "$JOB_ID" --profile staging` 또는 `riido-staging job wait "$JOB_ID" --profile staging`를 실행하세요. 대기 중에는 `riido-staging job cancel "$JOB_ID" --profile staging`로 취소할 수 있습니다. 실행 단계와 출처별 요약은 riido-staging run --help에서 확인하세요.
 
 `session link`에서 대상 스레드를 찾을 수 없으면 로그인한 계정과 작업·스레드 ID를 확인하세요. 웹에서 사용할 수 있는 에이전트에 직접 새 실행을 요청하고, 실행이 끝나면 해당 스레드 ID로 연결할 수 있습니다.
 
@@ -253,9 +254,13 @@ riido setup --check claude
 
 ## 개발 빌드 · staging에서 검증 중인 기능
 
-이 아래는 개발 빌드의 예제입니다. 공개된 `riido`와 `riido-staging`에서 지원하지 않는 명령과 옵션이 포함됩니다. 개발 빌드를 실행하는 터미널에서 `riido --version`과 `riido capabilities`를 확인하고 staging 계정과 팀의 ID를 사용하세요. 예제의 `--profile staging`은 해당 명령에만 적용됩니다.
+이 아래는 개발 빌드의 예제입니다. 공개된 `riido`와 `riido-staging`에서 지원하지 않는 명령과 옵션이 포함됩니다. 개발 빌드를 실행하는 터미널에서 `riido --version`과 `riido capabilities`를 확인하고 staging 계정과 팀의 ID를 사용하세요. 예제의 `--profile staging`은 해당 명령에만 적용됩니다. 먼저 아래 명령으로 접속할 서버를 확인하세요. staging의 기본 주소는 https://monolith.api.riido.io입니다. 다른 주소가 표시되면 계속하기 전에 이 터미널의 RIIDO_CLI_API_URL과 staging 프로필의 api_origin 설정을 확인하세요.
 
-터미널의 첫 화면과 도움말은 설치 채널에 맞춰 명령을 표시합니다. 운영 설치본은 `riido`, staging 설치본은 `riido-staging`입니다. 공개 staging v0.1.43이나 파일로 저장한 도움말에는 `riido`로 나올 수 있습니다. staging에서 로그인할 때는 `riido-staging auth login --browser`를 실행하세요. 프로필을 따로 지정했다면 첫 화면의 서버와 프로필도 확인하세요. 셸 자동완성 스크립트는 운영 명령 `riido`용입니다.
+```sh
+riido config get api_origin --profile staging
+```
+
+터미널의 첫 화면과 도움말은 설치 채널에 맞춰 명령을 표시합니다. 운영 설치본은 `riido`, staging 설치본은 `riido-staging`입니다. 공개 staging v0.1.43이나 파일로 저장한 도움말에는 `riido`로 나올 수 있습니다. staging에서 로그인할 때는 `riido-staging auth login --browser --profile staging`를 실행하세요. 프로필을 따로 지정했다면 첫 화면의 서버와 프로필도 확인하세요. 셸 자동완성 스크립트는 운영 명령 `riido`용입니다.
 
 로그인 직후에는 안내된 명령으로 같은 환경의 워크스페이스를 확인하세요. `auth status`는 로그인 정보가 있으면 계정을 확인하는 `whoami` 명령을, 없으면 직접 실행할 로그인 명령을 보여 줍니다. 조회에는 `--auth-origin desktop` 또는 `--auth-origin browser`를, 로그인에는 `--desktop` 또는 `--browser`를 씁니다. 로그인하려면 개인 터미널에서 `--no-input` 없이 실행하세요. 일회성 `--profile`을 사용해도 기본 프로필은 바뀌지 않습니다.
 
@@ -265,15 +270,15 @@ riido setup --check claude
 
 ## 저장소의 기본 팀과 프로젝트 연결
 
-Git 저장소에서 `riido config link --workspace <워크스페이스 ID> --team-id <팀 ID> --project-id <프로젝트 ID>`를 실행하면 하위 폴더에서도 같은 대상을 사용합니다. 프로젝트 ID는 생략할 수 있습니다. `riido config target`으로 연결을 확인하고 `riido config unlink`로 해제하세요. 현재 계정이 연결된 팀과 프로젝트에 여전히 접근할 수 있는지는 `riido config target --verify`로 확인하세요. 이 설정은 사용하는 기기에 저장됩니다.
+Git 저장소에서 `riido config link --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging`을 실행하면 하위 폴더에서도 같은 팀을 사용합니다. 프로젝트도 연결하려면 `--project-id "$PROJECT_ID"`를 추가하세요. 연결한 대상은 `riido config target --profile staging`으로 확인하세요. 현재 계정으로 접근할 수 있는지는 `riido config target --verify --profile staging`으로 확인하고, 연결을 해제할 때는 `riido config unlink --profile staging`을 사용하세요. 연결 정보는 사용하는 기기에 저장됩니다.
 
 ## 파일이나 파이프로 작업 본문 입력
 
 작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
 
 ```sh
-riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회의 정리" --description-file notes.md --dry-run --json
-cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회의 정리" --description-file notes.md --dry-run --json --profile staging
+cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json --profile staging
 ```
 
 ## 공개 후보 · 작업 간 관계 연결과 해제
@@ -281,8 +286,8 @@ cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-i
 첫 번째 작업에서 본 관계를 --type으로 지정하세요. related-to는 관련 작업, blocking은 첫 작업이 둘째 작업의 선행 작업, blocked-by는 첫 작업이 후행 작업이라는 뜻입니다. has-duplicate는 둘째 작업을, duplicated-of는 첫 작업을 중복으로 처리합니다. 웹과 동일하게 중복 작업은 취소되거나 보관될 수 있고, 대기 중인 요청은 거절될 수 있습니다. 관계를 해제해도 이전 상태가 자동 복구되지는 않습니다. 다른 팀의 작업은 --target-team-id로 팀을 지정하세요. 각 작업의 키, ID 또는 웹 주소를 사용할 수 있습니다.
 
 ```sh
-riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
-riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
+riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 ```
 
 ## 공개 후보 · 이름으로 작업 참여자와 라벨 바꾸기
@@ -290,8 +295,8 @@ riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPAC
 공개 후보의 work update에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 라벨은 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
 
 ```sh
-riido work update "$WORK_ID" --add-member "김유래" --remove-label "검토 필요" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
-riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+riido work update "$WORK_ID" --add-member "김유래" --remove-label "검토 필요" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
+riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
 ```
 
 ## 공개 후보 · 하위 작업 만들기와 상위 작업 변경
@@ -299,8 +304,8 @@ riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 --parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
 
 ```sh
-riido work create --title "설치 안내 검토" --parent RIID-123 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
-riido work update "$WORK_ID" --parent RIID-456 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run
+riido work create --title "설치 안내 검토" --parent RIID-123 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
+riido work update "$WORK_ID" --parent RIID-456 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 ```
 
 ## 공개 후보 · 시작일과 마감일 지정·해제
@@ -308,8 +313,8 @@ riido work update "$WORK_ID" --parent RIID-456 --workspace "$WORKSPACE_ID" --tea
 작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 기존 작업의 날짜를 처음 변경할 때 해당 워크스페이스에서 날짜를 바꿀 권한에 동의하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요.
 
 ```sh
-riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "출시 점검" --start-date 2026-12-10 --end-date 2026-12-12 --timezone Asia/Seoul --dry-run
-riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-end-date --dry-run
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "출시 점검" --start-date 2026-12-10 --end-date 2026-12-12 --timezone Asia/Seoul --dry-run --profile staging
+riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --clear-end-date --dry-run --profile staging
 ```
 
 ## 개발 빌드 · 작업과 하위 작업의 추정치 편집
