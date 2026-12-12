@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 func TestProjectCreationPreviewAndSelection(t *testing.T) {
@@ -130,5 +132,34 @@ func TestProjectArchiveRestorePreview(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestProjectChangeError(t *testing.T) {
+	for _, tc := range []struct {
+		code string
+		want contextcli.ErrorCode
+		exit contextcli.ExitCode
+		hint string
+	}{
+		{"WORK_CHANGE_DENIED", contextcli.CodePermissionDenied, contextcli.ExitPermission, "워크스페이스 관리자"},
+		{"WORK_CHANGE_CONFLICT", contextcli.CodeConflict, contextcli.ExitConflict, "수정 시각"},
+		{"WORK_CHANGE_INVALID", contextcli.CodeUsage, contextcli.ExitUsage, "riido milestone edit"},
+		{"WORK_CHANGE_UNCONFIRMED", contextcli.CodeUnavailable, contextcli.ExitUnavailable, "--idempotency-key"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			err := fmt.Errorf("private-workspace: %w", &userauth.Error{Code: tc.code})
+			got := projectChangeError(contextcli.Args{}, err, projectEditUsage("milestone"))
+			msg := got.Message + " " + got.NextAction
+			if got.Code != tc.want || got.ExitCode() != tc.exit || got.Retryable() || !strings.Contains(msg, tc.hint) || strings.Contains(msg, "private-workspace") {
+				t.Fatalf("unexpected response %#v", got)
+			}
+		})
+	}
+	args := contextcli.Args{}
+	got := projectChangeError(args, standalonecli.ErrWriteConsentRequired, projectCreateUsage("project"))
+	want := userAuthErrorFor(args, standalonecli.ErrWriteConsentRequired)
+	if got.Code != contextcli.CodeAuthRequired || got.NextAction != want.NextAction || got.Message != want.Message {
+		t.Fatalf("consent guidance changed %#v", got)
 	}
 }

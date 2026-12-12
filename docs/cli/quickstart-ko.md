@@ -71,7 +71,7 @@ riido work comments "$WORK_ID" --team-id "$TEAM_ID"
 riido work activity "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
-작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
+프로젝트와 목표를 만들거나 수정, 보관, 복원하려면 워크스페이스 관리자 권한이 필요합니다. 작업 키가 없는 프로젝트나 목표는 워크스페이스 ID와 같은 조회 버전을 검색·상세 양쪽에 사용하세요.
 
 ```sh
 riido work search --workspace "$WORKSPACE_ID" --locator-version 2 --query '내 프로젝트나 목표의 제목'
