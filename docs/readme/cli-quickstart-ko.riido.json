@@ -164,6 +164,10 @@
     },
     {
       "kind": "paragraph",
+      "text": "내 PC에서 에이전트를 처음 연결한다면 먼저 AI 도구의 설치·로그인 상태를 확인하세요. [공개 후보의 AI 도구 설치 안내](#공개-후보에서-ai-도구-설치하고-로그인하기)"
+    },
+    {
+      "kind": "paragraph",
       "text": "개인 터미널에서 실행한 CLI는 로그인한 계정의 권한을 사용합니다. 외부 코딩 도구가 같은 터미널에서 명령을 실행하는 경우도 여기에 해당할 수 있습니다. riido capabilities --json의 modes에서 명령별 지원 모드를 확인하세요. --json은 출력 형식이고 --no-input은 사용자 입력 여부를 정합니다."
     },
     {
@@ -332,6 +336,36 @@
     {
       "kind": "paragraph",
       "text": "Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 5단계 웹 에이전트 경로를 사용하세요."
+    },
+    {
+      "kind": "heading",
+      "text": "공개 후보에서 AI 도구 설치하고 로그인하기"
+    },
+    {
+      "kind": "paragraph",
+      "text": "Riido CLI를 설치한 PC에서 진행하세요. Windows에서는 시작 메뉴에 PowerShell을 입력해 열고, macOS에서는 터미널을 여세요. `riido setup --help`로 설치 안내가 있는 버전인지 확인하세요. Windows에서는 위에 안내한 조직 서명 패키지를 사용하세요. PowerShell에서 패키지 폴더를 열었다면 아래 명령의 `riido` 대신 `.\\riido.exe`를 입력하세요."
+    },
+    {
+      "kind": "paragraph",
+      "text": "아래 명령을 입력하고 Enter를 누른 뒤 목록에서 사용할 도구의 번호를 입력하세요. Claude Code가 없으면 Riido가 설치 방법을 표시합니다. Windows에서 WinGet을 사용할 수 있으면 실행할 명령이 표시됩니다. 설치하려면 `y`를 입력하고 Enter를 누르세요. Enter만 누르면 설치를 취소합니다."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido setup"
+    },
+    {
+      "kind": "paragraph",
+      "text": "Claude Code에 “설치됨 · 도구에서 로그인하세요”가 표시되면 터미널에서 `claude`를 실행하고 화면 안내에 따라 Claude 계정에 로그인하세요. Windows에서 방금 설치한 `claude` 명령을 찾지 못하면 PowerShell을 닫고 다시 여세요. 로그인한 뒤 터미널로 돌아와 아래 명령으로 확인하세요."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido setup --check claude"
+    },
+    {
+      "kind": "paragraph",
+      "text": "“설치됨 · 사용 가능”이 표시되면 이 PC에서 Claude Code를 사용할 준비가 됐습니다. Riido와의 연결은 웹에서 해당 에이전트가 참여한 작업에 댓글로 요청을 보내 답변이 도착하는지 확인하세요. 설치 후에도 실행 파일을 찾지 못하면 새 터미널을 열어 같은 확인 명령을 실행하세요."
     },
     {
       "kind": "heading",
