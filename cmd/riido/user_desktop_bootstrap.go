@@ -58,7 +58,7 @@ func (c contextIO) runDesktopBootstrap(raw []string) error {
 		}
 		signer, e := nativeBootstrapSigner()
 		if e != nil {
-			return c.fail(true, id, userLinkError(e))
+			return c.fail(true, id, userLinkError(args, e))
 		}
 		out, err = s.DesktopSameDeviceRecovery(ctx, raw[0], payload, signer)
 	} else {

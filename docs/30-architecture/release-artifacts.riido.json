@@ -41,6 +41,7 @@
     "channel_env": "RIIDO_DAEMON_CHANNEL",
     "channels": ["staging", "latest"],
     "channel_notes": [
+      "Before public rollout, exercise the macOS desktop installer with a checksum-verified prior release in both flat and managed layouts. Interrupt activation, retry the upgrade, and restore the prior signed package. For account continuity, separately verify the same staging account, existing device link and selected workspace before and after updating through the supported entry point.",
       "Channels read the active CDN feeds the desktop app uses: `latest` reads `releases/safe/ai-agent` and `staging` reads `releases/staging-safe/ai-agent`. The legacy `releases/latest` and `releases/staging` prefixes stay frozen.",
       "A Linux package with native custody installs the verified CLI, systemd socket and worker, polkit policy and portal launcher together. The user command links to the root-owned image for its release channel. Install the documented system packages first; machines without a user desktop can explicitly select daemon-only installation.",
       "The user installer and macOS self-update share an exclusive installation lock. A failed replacement restores the previous package. If recovery itself fails, preserve the recovery directory for manual repair. Use a published GitHub release tag with the installer to return to a previous production version. Reinstall the staging channel to restore the current staging package.",
