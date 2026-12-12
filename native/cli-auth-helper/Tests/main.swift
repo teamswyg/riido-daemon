@@ -244,6 +244,7 @@ runDeviceTransferTests()
 runBootSessionTests()
 runInstallationRepairTests()
 runInstallationTransferRepairTests()
+runSameDeviceRecoveryTests()
 runInstallationRegistrationTests()
 runInstallationLockTests()
 if failures > 0 { exit(1) }

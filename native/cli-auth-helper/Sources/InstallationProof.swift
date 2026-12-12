@@ -145,6 +145,7 @@ protocol InstallationKeyStore {
     func signDeviceTransferProof(_ proof: DeviceTransferProof) throws -> Data
     func signDeviceBootstrapProof(_ proof: DeviceBootstrapProof) throws -> DeviceBootstrapSignature
     func signRepairProof(_ proof: InstallationRepairProof) throws -> Data
+    func signSameDeviceRecovery(_ proof: SameDeviceRecoveryProof) throws -> Data
     func signTransferRepairProof(_ proof: InstallationTransferRepairProof) throws -> Data
 }
 

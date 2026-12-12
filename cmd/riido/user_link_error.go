@@ -23,6 +23,12 @@ func userLinkError(err error) *contextcli.CLIError {
 		code = local.Code
 	}
 	switch code {
+	case "LINK_DEVICE_NOT_READY":
+		result := contextcli.Fail(contextcli.CodeConflict, "이 기기의 실행 상태를 확인할 수 없어 새 CLI 연결을 시작할 수 없습니다", "기존 CLI 로그인을 계속 사용하세요. 기기 연결이 필요하면 Riido 지원팀에 문의하세요")
+		result.NoRetry = true
+		return result
+	case "LINK_READINESS_UNSUPPORTED":
+		return contextcli.Fail(contextcli.CodeConflict, "현재 Riido Desktop에서 새 CLI 연결 가능 여부를 확인할 수 없습니다", "기존 CLI 로그인을 계속 사용하고 Riido Desktop 업데이트를 확인하세요")
 	case "LINK_ALREADY_LINKED":
 		result := contextcli.Fail(contextcli.CodeConflict, "이미 기기에 연결된 CLI 설치입니다", "재로그인이나 repair로 연결 기기가 바뀌지 않습니다. 기존 기기 연결을 확인하세요")
 		result.NoRetry = true
