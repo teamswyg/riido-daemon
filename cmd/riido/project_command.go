@@ -186,7 +186,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, true))
 	defer cancel()
 	saved, err := s.ChangeProject(ctx, q)
 	if err != nil {

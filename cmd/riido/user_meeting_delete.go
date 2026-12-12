@@ -44,7 +44,7 @@ func (c contextIO) runMeetingDelete(raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, confirm))
 	defer cancel()
 	if !confirm {
 		p, err := s.TeamMeetings(ctx, userapi.TeamMeetingRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), MeetingID: &m, Page: 1, Limit: 1})

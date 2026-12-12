@@ -104,7 +104,7 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	if err != nil {
 		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(a, true))
 	defer cancel()
 	if _, err = svc.ChangeDocument(ctx, q); err != nil {
 		return c.fail(a.JSON, id, documentChangeError(a, err))
