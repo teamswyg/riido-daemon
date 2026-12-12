@@ -69,6 +69,12 @@ struct ProtectedInstallationKeyStore: InstallationKeyStore {
                         validate: { try proof.validate() })
     }
 
+    func signSameDeviceRecovery(_ proof: SameDeviceRecoveryProof) throws -> Data {
+        try proof.validate()
+        return try sign(scope: proof.scope, message: { try proof.message(publicKey: $0) },
+                        validate: { try proof.validate() })
+    }
+
     func signTransferRepairProof(_ proof: InstallationTransferRepairProof) throws -> Data {
         try proof.validate()
         return try sign(scope: proof.scope, message: { try proof.message(publicKey: $0) },
