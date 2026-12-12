@@ -621,11 +621,13 @@ work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 �
 riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
 ```
 
-첫 명령의 data.confirmation 값을 CONFIRMATION에 넣으세요. 대상이나 버전이 달라지면 실행 전에 중단됩니다. 일부만 성공하거나 쓰기 인증이 만료되면 같은 대상·요청 키로 미리보기를 다시 실행하세요. 쓰기 인증 만료 시 CLI는 남은 항목을 보내기 전에 멈춥니다. 새 확인 값으로 실행하면 기존 동의로 쓰기 권한을 갱신하고 이미 저장한 항목(already_saved)은 건너뜁니다. 로그인 자체가 만료됐다면 터미널에 표시된 명령으로 같은 환경에 다시 로그인한 뒤 저장 결과를 먼저 확인하세요. 동의가 만료되거나 철회된 경우에는 다시 승인해야 합니다. 결과가 불확실한 항목(unconfirmed)은 항목별 idempotencyKey를 work receipt에 넣어 확인할 수 있습니다. 새 변경에는 새 요청 키를 사용하세요.
+미리보기에 나온 팀, 작업, 건수를 확인한 뒤 `data.confirmation` 값을 `CONFIRMATION`에 넣으세요. 이 워크스페이스에서 처음 보관할 때는 개인 터미널에서 아래 명령을 실행하고 브라우저에서 보관 권한을 승인하세요. 미리보기 이후 대상이나 버전이 달라지면 변경 전에 멈춥니다.
 
 ```sh
-riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --confirm "$CONFIRMATION" --no-input --json --profile staging
+riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --confirm "$CONFIRMATION" --json --profile staging
 ```
+
+같은 워크스페이스에서 보관·복구 권한을 이미 승인했고 기기 확인 없이 실행할 수 있다면 `--no-input`을 추가할 수 있습니다. 쓰기 인증이 만료되면 CLI는 남은 항목을 보내기 전에 멈춥니다. 일부만 저장됐다면 같은 대상과 요청 키로 미리보기를 다시 실행하세요. 새 확인 값으로 실행하면 기존 동의로 쓰기 권한을 갱신하고 이미 저장한 항목(`already_saved`)은 건너뜁니다. 결과가 불확실한 항목(`unconfirmed`)은 항목별 `idempotencyKey`로 `work receipt`를 실행해 확인하세요. 로그인이 만료됐다면 같은 환경에 다시 로그인하고, 동의가 만료되거나 철회됐다면 터미널에서 다시 승인하세요. 새 변경에는 새 요청 키를 사용하세요.
 
 영구 삭제는 work delete-preview로 휴지통 대상과 하위 항목을 확인하고 work delete로 건별 승인합니다. 휴지통 밖 하위 항목은 먼저 정리하세요.
 
