@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -190,7 +191,24 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	defer cancel()
 	saved, err := s.ChangeProject(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+		return c.fail(args.JSON, id, projectChangeError(args, err, usage))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}), func(w io.Writer, _ any) { fmt.Fprintf(w, "저장 완료 · %s\n", saved) })
+}
+
+func projectChangeError(args contextcli.Args, err error, usage string) *contextcli.CLIError {
+	var apiErr *userauth.Error
+	if errors.As(err, &apiErr) {
+		switch apiErr.Code {
+		case "WORK_CHANGE_DENIED":
+			return contextcli.Fail(contextcli.CodePermissionDenied, "프로젝트와 목표를 관리하려면 워크스페이스 관리자 권한이 필요합니다.", "로그인 계정과 워크스페이스를 확인하세요. 관리자라면 대상 ID와 접근 권한도 확인하세요.")
+		case "WORK_CHANGE_CONFLICT":
+			return contextcli.Fail(contextcli.CodeConflict, "프로젝트나 목표가 변경됐거나 요청 키가 다른 내용에 사용됐습니다.", "최신 수정 시각과 본문 버전, 요청 키를 확인한 뒤 변경 내용을 다시 검토하세요.")
+		case "WORK_CHANGE_INVALID":
+			return contextcli.Fail(contextcli.CodeUsage, "프로젝트 또는 목표 변경 요청이 올바르지 않습니다.", usage)
+		case "WORK_CHANGE_UNCONFIRMED":
+			return unconfirmedChange("프로젝트 또는 목표 저장 결과를 확인할 수 없습니다.", "먼저 변경 결과를 조회하세요. 다시 시도할 때는 같은 입력과 같은 --idempotency-key를 사용하세요.")
+		}
+	}
+	return userAuthErrorFor(args, err)
 }
