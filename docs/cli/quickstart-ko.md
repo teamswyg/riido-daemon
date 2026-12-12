@@ -88,14 +88,6 @@ riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 riido work branch "$WORK_ID" --team-id "$TEAM_ID"
 ```
 
-공개 후보에서는 이번 주에 마감하는 내 작업을 프로젝트별로 볼 수 있습니다. --due-from과 --due-through는 양 끝 날짜를 포함합니다. 시작일은 --start-from과 --start-through로 거를 수 있습니다. --timezone을 생략하면 기기의 시간대를 사용합니다.
-
-```sh
-riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --project-id "$PROJECT_ID" --due-from 2026-12-07 --due-through 2026-12-13 --timezone Asia/Seoul --sort due-asc
-```
-
-기본 순서는 작업 ID 순입니다. --sort에 due-asc, due-desc, start-asc, start-desc를 지정하면 해당 날짜로 정렬합니다. 날짜가 없는 작업은 마지막에 표시하고 날짜가 같으면 ID 순으로 표시합니다. 다음 페이지는 같은 조건으로 --cursor를 전달하세요.
-
 ## 4. 미팅과 연결 자료 읽기
 
 ```sh
@@ -307,6 +299,23 @@ riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --pr
 riido work create --title "설치 안내 검토" --parent RIID-123 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 riido work update "$WORK_ID" --parent RIID-456 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 ```
+
+## 개발 빌드 · 프로젝트와 마감일로 내 작업 찾기
+
+staging 워크스페이스에서 볼 수 있는 프로젝트 목록을 조회하세요.
+
+```sh
+riido work options projects --workspace "$WORKSPACE_ID" --profile staging
+```
+
+목록에서 프로젝트 ID를 복사하고 조회할 기간을 입력하세요. 아래 예제는 서울 시간으로 2026년 12월 7일부터 13일까지 마감하는 내 작업을 마감일순으로 보여 줍니다. 양 끝 날짜도 포함합니다. 시작일로 찾으려면 `--start-from`과 `--start-through`를 사용하세요. `--timezone`을 생략하면 기기의 시간대를 사용합니다.
+
+```sh
+PROJECT_ID='선택한 staging 프로젝트 ID'
+riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --project-id "$PROJECT_ID" --due-from 2026-12-07 --due-through 2026-12-13 --timezone Asia/Seoul --sort due-asc --profile staging
+```
+
+기본 순서는 작업 ID 순입니다. --sort에 due-asc, due-desc, start-asc, start-desc를 지정하면 해당 날짜로 정렬합니다. 날짜가 없는 작업은 마지막에 표시하고 날짜가 같으면 ID 순으로 표시합니다. 다음 페이지는 같은 조건으로 --cursor를 전달하세요.
 
 ## 공개 후보 · 시작일과 마감일 지정·해제
 
