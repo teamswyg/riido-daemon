@@ -272,7 +272,7 @@
       "name": "backlog",
       "root_help": "public",
       "owner": "cmd/riido, internal/userapi",
-      "boundary": "A personal read session lists active backlog sections in their team order after membership is checked. The personal read session also pages through a selected section in web order. Converting an open backlog to a task uses the workspace planning grant and keeps the original work ID, content, members, labels and links. Retrying the same request returns that work ID. The workspace planning grant authorizes item and section changes. Removing a populated section requires explicit inclusion of its items.",
+      "boundary": "A personal read session lists active backlog sections in their team order after membership is checked. The personal read session also pages through a selected section in web order. Converting an open backlog to a task uses the workspace planning grant and keeps the original work ID, content, members, labels and links. Retrying the same request returns that work ID. The workspace planning grant authorizes item and section changes. Removing a populated section requires explicit inclusion of its items. The offline text preview identifies the selected removal behavior, workspace, team and section, and gives a read-only command to list the section's current backlog using the same profile and authentication origin.",
       "subcommands": [
         "sections",
         "list",
