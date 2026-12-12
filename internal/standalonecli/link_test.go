@@ -17,8 +17,16 @@ import (
 
 type linkDaemonFixture struct {
 	device          LinkDevice
+	readinessErr    error
 	infos, confirms int
 	confirm         func() error
+}
+
+func (d *linkDaemonFixture) NewLinkDevice(ctx context.Context) (LinkDevice, error) {
+	if d.readinessErr != nil {
+		return LinkDevice{}, d.readinessErr
+	}
+	return d.Info(ctx)
 }
 
 func (d *linkDaemonFixture) Info(context.Context) (LinkDevice, error) {
@@ -202,5 +210,23 @@ func TestLinkRecoveryFailuresNeverRecreateOrDelete(t *testing.T) {
 				t.Fatal("recovery depended on device/key")
 			}
 		})
+	}
+}
+
+func TestNewLinkStopsBeforeSavingOrRequestingApprovalWhenDeviceNotReady(t *testing.T) {
+	hits := 0
+	f := newLinkFixture(t, func(w http.ResponseWriter, r *http.Request) { hits++; w.WriteHeader(http.StatusInternalServerError) })
+	f.daemon.readinessErr = errors.New("device not ready")
+	_, err := f.service.Link(t.Context(), f.daemon, true)
+	if !errors.Is(err, f.daemon.readinessErr) {
+		t.Fatalf("link error = %v", err)
+	}
+	pending, err := f.store.LoadPendingLink(t.Context(), f.binding.SessionID)
+	if err != nil || pending != nil || hits != 0 {
+		t.Fatalf("pending = %v, error = %v, requests = %d", pending != nil, err, hits)
+	}
+	cred, err := f.store.Load(t.Context())
+	if err != nil || cred.SessionID != f.binding.SessionID {
+		t.Fatal("original login unavailable", err)
 	}
 }
