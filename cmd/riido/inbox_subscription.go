@@ -25,7 +25,7 @@ func runInboxSubscription(c contextIO, cmd string, args contextcli.Args, id stri
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, cmd != "subscription"))
 	defer cancel()
 	var desired *bool
 	if cmd != "subscription" {

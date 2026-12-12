@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
 	"github.com/teamswyg/riido-daemon/internal/cliui"
@@ -14,6 +15,15 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
+
+// Personal writes can spend most of their time waiting for the person at the
+// browser. Explicit flag, environment and profile timeouts all take precedence.
+func userWriteTimeout(args contextcli.Args, needsApproval bool) time.Duration {
+	if needsApproval && !args.NoInput && !args.HasValue("--timeout") {
+		return userauth.DefaultAuthorizationTimeout
+	}
+	return args.Timeout
+}
 
 const cliAPIOriginEnv = "RIIDO_CLI_API_URL"
 

@@ -142,7 +142,7 @@ riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --idempotency-key release-review-1 --dry-run
 ```
 
-입력이 맞으면 다음 명령으로 저장하세요. 처음 저장할 때 브라우저에서 해당 워크스페이스의 작업 변경 권한을 승인합니다. 응답이 중간에 끊기면 같은 키와 같은 입력으로 재시도하세요. 새 작업에는 새 키를 쓰세요.
+입력이 맞으면 다음 명령으로 저장하세요. 처음 저장할 때 브라우저에서 해당 워크스페이스의 작업 변경 권한을 승인합니다. 터미널에서 공개 후보로 미팅·프로젝트·문서를 편집하거나 알림을 변경하면 첫 브라우저 승인을 포함해 기본 5분을 기다립니다. `--timeout`으로 직접 지정하거나 환경·프로필에서 설정한 제한 시간이 우선합니다. 응답이 중간에 끊기면 같은 키와 같은 입력으로 재시도하세요. 새 작업에는 새 키를 쓰세요.
 
 ```sh
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --idempotency-key release-review-1

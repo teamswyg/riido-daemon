@@ -80,7 +80,7 @@ func runInbox(c contextIO, raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, cmd == "read"))
 	defer cancel()
 	if cmd == "read" {
 		n, err := s.MarkInboxRead(ctx, q.Workspace, args.Positionals[0])
