@@ -86,7 +86,7 @@ func runRecordCommand(c contextIO, raw []string) error {
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	duration := args.Timeout
 	if write && !dry && !args.HasValue("--timeout") {
@@ -125,7 +125,7 @@ func runRecordCommand(c contextIO, raw []string) error {
 				return fail(contextcli.Fail(contextcli.CodeUnavailable, "실행 기록을 확인할 수 없습니다", "같은 요청과 중복 방지 키로 재시도하세요"))
 			}
 		}
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
 		if result.DryRun {

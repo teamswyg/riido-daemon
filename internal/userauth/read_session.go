@@ -103,6 +103,19 @@ func (s *sessionReadClient) DoRead(ctx context.Context, request *http.Request) (
 		return nil, err
 	}
 	response, err := s.send(ctx, request, credential.AccessToken, false)
+	if err == nil && request.Method == http.MethodPost {
+		retry, err := waitForReadRetry(ctx, response)
+		if err != nil {
+			return nil, err
+		}
+		if retry {
+			credential, err = m.accessCredentialLocked(ctx, "", s.sessionID, s.generation)
+			if err != nil {
+				return nil, err
+			}
+			return s.send(ctx, request, credential.AccessToken, true)
+		}
+	}
 	if err != nil || response.StatusCode != http.StatusUnauthorized {
 		return response, err
 	}

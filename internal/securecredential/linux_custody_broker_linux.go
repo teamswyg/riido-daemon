@@ -227,6 +227,34 @@ func handleLinuxRequest(ctx context.Context, peer custodyPeer, fd int, dir strin
 		switch proof.Scope {
 		case "comment:write":
 			action += ".comment-write"
+		case "agent:execute":
+			action += ".agent-execute"
+		case "notification:manage":
+			action += ".notification-manage"
+		case "document:manage":
+			action += ".document-manage"
+		case "meeting:schedule":
+			action += ".meeting-schedule"
+		case "project:manage":
+			action += ".project-manage"
+		case "meeting:edit":
+			action += ".meeting-edit"
+		case "meeting:organize":
+			action += ".meeting-organize"
+		case "meeting:trash":
+			action += ".meeting-trash"
+		case "reaction:write":
+			action += ".reaction-write"
+		case "planning:manage":
+			action += ".planning-manage"
+		case "work:materials":
+			action += ".work-materials"
+		case "work:relations":
+			action += ".work-relations"
+		case "work:hierarchy":
+			action += ".work-hierarchy"
+		case "work:dates":
+			action += ".work-dates"
 		case "work:manage":
 			action += ".work-manage"
 		case "comment:manage":

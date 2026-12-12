@@ -20,6 +20,9 @@ func pathExecutableCandidates(name string) []string {
 		}
 		addExecutableCandidatesFromDir(&collector, dir, name)
 	}
+	if len(collector.values) == 0 {
+		collector.add(registeredWinGetExecutable(name))
+	}
 	return standaloneBeforeDesktopApps(name, collector.values)
 }
 

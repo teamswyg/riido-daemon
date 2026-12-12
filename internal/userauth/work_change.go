@@ -9,30 +9,58 @@ import (
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
-	PriorityID    *string   `json:"priorityId,omitempty"`
-	PriorityScore *float64  `json:"priorityScore,omitempty"`
-	Title         *string   `json:"title,omitempty"`
-	Description   *string   `json:"description,omitempty"`
-	StatusID      *string   `json:"statusId,omitempty"`
-	MemberIDs     *[]string `json:"memberIds,omitempty"`
-	LabelIDs      *[]string `json:"labelIds,omitempty"`
+	StartDate      *string   `json:"startDate,omitempty"`
+	EndDate        *string   `json:"endDate,omitempty"`
+	ClearStartDate bool      `json:"clearStartDate,omitempty"`
+	ClearEndDate   bool      `json:"clearEndDate,omitempty"`
+	Estimate       *int      `json:"estimate,omitempty"`
+	ClearEstimate  bool      `json:"clearEstimate,omitempty"`
+	PriorityID     *string   `json:"priorityId,omitempty"`
+	PriorityScore  *float64  `json:"priorityScore,omitempty"`
+	Title          *string   `json:"title,omitempty"`
+	Description    *string   `json:"description,omitempty"`
+	StatusID       *string   `json:"statusId,omitempty"`
+	AddMember      *string   `json:"addMember,omitempty"`
+	RemoveMember   *string   `json:"removeMember,omitempty"`
+	AddLabel       *string   `json:"addLabel,omitempty"`
+	RemoveLabel    *string   `json:"removeLabel,omitempty"`
+	MemberIDs      *[]string `json:"memberIds,omitempty"`
+	LabelIDs       *[]string `json:"labelIds,omitempty"`
+}
+
+func (fields WorkFields) HasAssignments() bool {
+	return fields.MemberIDs != nil || fields.LabelIDs != nil || fields.AddMember != nil || fields.RemoveMember != nil || fields.AddLabel != nil || fields.RemoveLabel != nil
+}
+
+func (fields WorkFields) HasDates() bool {
+	return fields.StartDate != nil || fields.EndDate != nil || fields.ClearStartDate || fields.ClearEndDate
 }
 
 type WorkChange struct {
 	WorkFields
-	Action               string `json:"action"`
-	WorkspaceID          string `json:"workspaceId"`
-	TeamID               string `json:"teamId"`
-	ExpectedUserID       string `json:"expectedUserId"`
-	ParentGrantID        string `json:"parentGrantId"`
-	ComponentID          string `json:"componentId,omitempty"`
-	ExpectedBodyRevision string `json:"expectedBodyRevision,omitempty"`
-	ExpectedUpdatedAt    string `json:"expectedUpdatedAt,omitempty"`
-	Key                  string `json:"idempotencyKey"`
+	ParentTaskID         *string `json:"parentTaskId,omitempty"`
+	Action               string  `json:"action"`
+	WorkspaceID          string  `json:"workspaceId"`
+	TeamID               string  `json:"teamId"`
+	ExpectedUserID       string  `json:"expectedUserId"`
+	ParentGrantID        string  `json:"parentGrantId"`
+	ComponentID          string  `json:"componentId,omitempty"`
+	ExpectedBodyRevision string  `json:"expectedBodyRevision,omitempty"`
+	ExpectedUpdatedAt    string  `json:"expectedUpdatedAt,omitempty"`
+	Key                  string  `json:"idempotencyKey"`
 }
 
 func (change WorkChange) Scope() string {
-	if change.Action == "UPDATE" && (change.Description != nil || change.MemberIDs != nil || change.LabelIDs != nil || change.PriorityID != nil) {
+	if change.ParentTaskID != nil {
+		return WorkHierarchyScope
+	}
+	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
+		return PlanningManageScope
+	}
+	if change.Action == "UPDATE" && change.HasDates() {
+		return WorkDatesScope
+	}
+	if change.Action == "UPDATE" && (change.Description != nil || change.HasAssignments() || change.PriorityID != nil) {
 		return WorkManageScope
 	}
 	switch change.Action {
@@ -44,15 +72,33 @@ func (change WorkChange) Scope() string {
 }
 
 func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
-	if len(c.config.Scopes) != 1 || c.config.Scopes[0] != input.Scope() || grant.Scope != input.Scope() || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
+	const op = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"
+	expected := &input.ComponentID
+	if input.Action == "CREATE" {
+		expected = nil
+	}
+	return c.submitPlanningOrWorkChange(ctx, grant, input.Scope(), op, "applyCLIWorkChange", input, expected)
+}
+
+// A nil expectedID is reserved for operations that return a newly assigned ID.
+// A mismatched response cannot confirm a write, even if it contains a valid ID.
+func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any, expectedID *string) (string, error) {
+	if !c.validChangeGrant(grant, scope) {
 		return "", failure("UNSAFE_REQUEST")
 	}
-	const operation = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"
-	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]WorkChange{"input": input}})
+	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]any{"input": input}})
 	if err != nil {
 		return "", err
 	}
 	raw, status, err := c.postSessionWrite(ctx, c.config.Resource+"/graphql", grant.AccessToken, body)
+	return changeResult(raw, status, err, field, expectedID)
+}
+
+func (c *Client) validChangeGrant(grant Credential, scope string) bool {
+	return len(c.config.Scopes) == 1 && c.config.Scopes[0] == scope && grant.Scope == scope && grant.TokenType == "Bearer" && grant.AccessToken != "" && grant.RefreshToken == ""
+}
+
+func changeResult(raw []byte, status int, err error, field string, expectedID *string) (string, error) {
 	if err != nil {
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
@@ -63,9 +109,7 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 		return "", failure("WORK_CHANGE_DENIED")
 	}
 	var out struct {
-		Data struct {
-			ID string `json:"applyCLIWorkChange"`
-		} `json:"data"`
+		Data   map[string]string `json:"data"`
 		Errors []struct {
 			Extensions struct {
 				Code string `json:"code"`
@@ -76,8 +120,13 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
 	if len(out.Errors) > 0 {
+		for _, issue := range out.Errors {
+			if issue.Extensions.Code == "authentication_required" {
+				return "", ErrReauthRequired
+			}
+		}
 		switch out.Errors[0].Extensions.Code {
-		case "authentication_required", "permission_denied", "not_found":
+		case "permission_denied", "not_found":
 			return "", failure("WORK_CHANGE_DENIED")
 		case "conflict":
 			return "", failure("WORK_CHANGE_CONFLICT")
@@ -87,8 +136,9 @@ func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input W
 			return "", failure("WORK_CHANGE_UNCONFIRMED")
 		}
 	}
-	if !threadReadID(out.Data.ID) {
+	id := out.Data[field]
+	if !threadReadID(id) || expectedID != nil && id != *expectedID {
 		return "", failure("WORK_CHANGE_UNCONFIRMED")
 	}
-	return out.Data.ID, nil
+	return id, nil
 }

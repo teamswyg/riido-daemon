@@ -41,14 +41,14 @@ func (c contextIO) runUserScopeComments(sub workCommand, raw []string) error {
 func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q userapi.ReadScopeCommentsRequest) error {
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if version, _ := userLocatorVersion(args); version == 2 {
 		page, err := session.ScopeCommentsV2(ctx, userV2Reference(args, q.ResourceID, q.TeamID), q)
 		if err != nil {
-			return c.fail(args.JSON, id, userAuthError(err))
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
 		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
 		if page.ContentPage != nil {
@@ -58,7 +58,7 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 	}
 	page, err := session.ScopeComments(ctx, q, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthError(err))
+		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
 	if page.ContentPage != nil {

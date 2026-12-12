@@ -86,3 +86,28 @@ func TestCLILinkIPCDoesNotUseDisplayURLOrDefaultResource(t *testing.T) {
 		t.Fatal("missing explicit resource did not close only the new linking surface")
 	}
 }
+
+func TestNewLinkReadinessUsesEnrolledGeneration(t *testing.T) {
+	const legacyID = "dev_0123456789abcdef0123456789abcdef"
+	for _, tc := range []struct {
+		name, id, generation string
+		ready                bool
+	}{
+		{"legacy", legacyID, "", false},
+		{"converted", legacyID, "covb_" + strings.Repeat("a", 64), true},
+		{"covered", "dcov_0123456789abcdef0123456789abcdef", "native-generation", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := daemonSettings{SaaSURL: "https://cp.test", CLIAPIResource: "https://resource.test", DeviceID: tc.id, DeviceSecret: "synthetic-secret", ExecutionCoverageGeneration: tc.generation}
+			reply := cliLinkIPCFixture(t, settings, `{"method":"cli_installation_link_ready","schema_version":"riido-cli-device-link-ipc.v1"}`)
+			data, err := contextcli.DecodeCLIInstallationLinkReply(reply, contextcli.IPCMethodCLIInstallationLinkReady)
+			if tc.ready {
+				if err != nil || data.DeviceID != tc.id || data.Resource != settings.CLIAPIResource {
+					t.Fatalf("registered device rejected: %v", err)
+				}
+			} else if err == nil || err.Error() != "LINK_DEVICE_NOT_READY" {
+				t.Fatalf("legacy readiness error = %v", err)
+			}
+		})
+	}
+}

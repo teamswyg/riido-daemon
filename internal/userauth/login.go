@@ -36,6 +36,12 @@ func (m *Manager) Login(ctx context.Context, credential Credential) error {
 	if err := m.store.Save(ctx, credential); err != nil {
 		return storageError(err)
 	}
+	if usage := activeUsage.Load(); usage != nil {
+		usage.Login.Store(true)
+		if loadErr == nil {
+			usage.Reauthenticated.Store(true)
+		}
+	}
 	if loadErr == nil && !sharesToken(previous, credential) {
 		if err := m.client.Revoke(ctx, revocationToken(previous)); err != nil {
 			return ErrPreviousGrantRevocationFailed

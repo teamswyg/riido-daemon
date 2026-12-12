@@ -13,6 +13,7 @@ type LinkDevice struct{ Resource, DeviceID string }
 
 // LinkDaemon accepts neither OAuth credentials nor recovery custody.
 type LinkDaemon interface {
+	NewLinkDevice(context.Context) (LinkDevice, error)
 	Info(context.Context) (LinkDevice, error)
 	Confirm(context.Context, userauth.DeviceLinkProof, string) error
 }
@@ -97,7 +98,7 @@ func (s *Service) prepareLink(ctx context.Context, store linkStore, daemon LinkD
 	if daemon == nil {
 		return nil, linkError("LINK_DAEMON_UNAVAILABLE")
 	}
-	device, err := daemon.Info(ctx)
+	device, err := daemon.NewLinkDevice(ctx)
 	if err != nil {
 		return nil, err
 	}

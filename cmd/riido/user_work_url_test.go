@@ -116,3 +116,37 @@ func TestUserWorkURLChecksResolvedKindAndID(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkChangeParentPreview(t *testing.T) {
+	const link = "https://app.riido.io/workspace-one/teams/QA/tasks/parent-one"
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		parent string
+	}{
+		{"create under a key", []string{"create", "--title", "Child", "--parent", "rd-22"}, "RD-22"},
+		{"move under a copied link", []string{"update", "RD-20", "--parent", link + "?view=board"}, "parent-one"},
+		{"move using IDs", []string{"update", "child-one", "--parent", "parent-one"}, "parent-one"},
+		{"same task", []string{"update", link, "--parent", "parent-one"}, ""},
+		{"different workspace", []string{"update", "RD-20", "--parent", strings.Replace(link, "workspace-one", "workspace-two", 1)}, ""},
+		{"different environment", []string{"update", "RD-20", "--parent", strings.Replace(link, "app.riido.io", "staging.v2.app.riido.io", 1)}, ""},
+		{"project URL", []string{"update", "RD-20", "--parent", "https://app.riido.io/workspace-one/projects/parent-one"}, ""},
+		{"additional change", []string{"update", "RD-20", "--parent", "RD-22", "--title", "Other"}, ""},
+		{"duplicate parents", []string{"update", "RD-20", "--parent", "RD-22", "--parent", "RD-23"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newContextHarness(t, nil)
+			err := runWork(h.io, append(tc.args, "--workspace", "workspace-one", "--team-id", "team-one", "--profile", "production", "--json", "--dry-run"))
+			if tc.parent == "" {
+				if err == nil || !strings.Contains(h.stdout.String()+h.stderr.String(), "USAGE") {
+					t.Fatal("expected usage error")
+				}
+				return
+			}
+			var out struct{ Data struct{ Parent string } }
+			if err != nil || json.Unmarshal(h.stdout.Bytes(), &out) != nil || out.Data.Parent != tc.parent {
+				t.Fatalf("expected %s, got %s (%v)", tc.parent, h.stdout.String(), err)
+			}
+		})
+	}
+}

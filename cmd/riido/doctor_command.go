@@ -44,7 +44,7 @@ type doctorData struct {
 // authenticated user API read. Agent diagnosis never opens user storage.
 func runDoctor(c contextIO, raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, settings, cliErr := c.parseSettings(raw, contextcli.ArgSpec{Bools: []string{"--check-api"}})
+	args, settings, cliErr := c.parseSettings(raw, contextcli.ArgSpec{Bools: []string{"--check-api", "--usage"}, Values: []string{"--request-id"}})
 	if cliErr != nil && settings == nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -53,6 +53,12 @@ func runDoctor(c contextIO, raw []string) error {
 		return nil
 	}
 	env := c.environment()
+	if args.Bool("--usage") || args.HasValue("--request-id") {
+		if cliErr != nil {
+			return c.fail(args.JSON, requestID, cliErr)
+		}
+		return c.usageReport(args, requestID, env.Mode)
+	}
 	if env.Mode == contextcli.ModeUser && args.Bool("--check-api") {
 		if cliErr := checkUserOptions(args); cliErr != nil {
 			return c.fail(args.JSON, requestID, cliErr)
@@ -69,7 +75,7 @@ func runDoctor(c contextIO, raw []string) error {
 	} else if env.Mode == contextcli.ModeUser {
 		origin, source, originErr := c.userAPIOrigin(args)
 		if originErr != nil {
-			apiErr = userAuthError(originErr)
+			apiErr = userAuthErrorFor(args, originErr)
 			checks = append(checks, doctorErrorCheck("api_origin", apiErr))
 		} else {
 			data.APIOrigin, data.APIOriginSource = origin, source

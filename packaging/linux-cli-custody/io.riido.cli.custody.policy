@@ -53,10 +53,150 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.riido.cli.custody.work-dates">
+    <description>Allow Riido CLI to change task start dates and due dates (work:dates)</description>
+    <message>Authenticate to allow Riido CLI to set or clear task dates in this workspace (work:dates).</message>
+    <message xml:lang="ko">이 워크스페이스에서 CLI가 작업 시작일·마감일을 지정하거나 지울 수 있도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.work-hierarchy">
+    <description>Allow Riido CLI to create subtasks and change their parent (work:hierarchy)</description>
+    <message>Authenticate to allow Riido CLI to create and move subtasks and reopen their parents when needed in this workspace (work:hierarchy).</message>
+    <message xml:lang="ko">이 워크스페이스에서 CLI가 하위 작업을 만들거나 옮기고 필요하면 상위 항목을 다시 열 수 있도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.work-materials">
+    <description>Allow Riido CLI to change task links and attach files (work:materials)</description>
+    <message>Authenticate to add or remove reference links and attach files to tasks in this workspace.</message>
+    <message xml:lang="ko">이 워크스페이스의 작업에 참고 링크를 추가하거나 제거하고 파일을 첨부하도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.work-relations">
+    <description>Allow Riido CLI to add and remove task relations (work:relations)</description>
+    <message>Authenticate to link or unlink tasks and apply duplicate status changes in this workspace.</message>
+    <message xml:lang="ko">이 워크스페이스에서 작업 관계를 연결·해제하고 중복으로 지정한 작업의 상태를 변경하도록 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
   <action id="io.riido.cli.custody.work-manage">
     <description>Authorize Riido CLI to manage task details and archive or restore workspace tasks (work:manage)</description>
     <message>Authenticate as yourself to allow Riido CLI to manage task details and archive or restore workspace tasks (work:manage).</message>
     <message xml:lang="ko">Riido CLI의 작업 상세 편집 및 보관·복구를 승인합니다 (work:manage). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.planning-manage">
+    <description>Authorize Riido CLI to manage estimates, intakes, backlogs, and sprints in the workspace (planning:manage)</description>
+    <message>Authenticate as yourself to allow Riido CLI to manage estimates, intakes, backlogs, and sprints in the workspace (planning:manage).</message>
+    <message xml:lang="ko">Riido CLI의 워크스페이스의 추정치·대기함·백로그·스프린트 관리를 승인합니다 (planning:manage). 본인 인증을 해 주세요.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.agent-execute">
+    <description>Authorize controlling your Riido agent runs</description>
+    <message>Authenticate to start agent runs and send messages to or stop your own runs in the selected workspace (agent:execute).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 에이전트를 시작하고 내 실행에 메시지를 보내거나 중지하려면 본인 인증을 해 주세요 (agent:execute).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.notification-manage">
+    <description>Authorize managing your Riido notifications</description>
+    <message>Authenticate to mark your notifications as read and manage your subscriptions in the selected workspace (notification:manage).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 내 알림을 읽음으로 표시하고 내 알림 구독을 변경하도록 본인 인증을 해 주세요 (notification:manage).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.document-manage">
+    <description>Authorize editing and restoring Riido documents</description>
+    <message>Authenticate to edit backlog and intake descriptions and restore document versions in the selected workspace (document:manage).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 백로그와 대기 본문을 편집하고 문서 버전을 복원하도록 본인 인증을 해 주세요 (document:manage).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.meeting-schedule">
+    <description>Authorize scheduling Riido meetings from templates</description>
+    <message>Authenticate to create meetings from templates and change recurring team schedules in the selected workspace (meeting:schedule).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 템플릿으로 미팅을 만들고 팀 반복 일정을 설정하도록 본인 인증을 해 주세요 (meeting:schedule).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.project-manage">
+    <description>Authorize Riido project and goal management</description>
+    <message>Authenticate to manage projects and goals and move tasks in the selected Riido workspace (project:manage).</message>
+    <message xml:lang="ko">선택한 워크스페이스의 프로젝트와 목표를 관리하고 작업을 옮기도록 본인 인증을 해 주세요 (project:manage).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.meeting-edit">
+    <description>Authorize editing Riido meetings</description>
+    <message>Authenticate to create meetings, edit meeting notes and agenda items, and link or unlink existing tasks in the same team (meeting:edit).</message>
+    <message xml:lang="ko">미팅을 만들고 본문과 안건을 편집하며 같은 팀의 기존 작업을 연결하거나 연결을 해제하도록 본인 인증을 해 주세요 (meeting:edit).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.meeting-organize">
+    <description>Authorize editing Riido meeting links and board items</description>
+    <message>Authenticate to edit and remove meeting links, delete cards or convert them to tasks in the selected workspace (meeting:organize).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 미팅 링크 변경과 보드 항목 삭제·작업 전환을 허용하도록 본인 인증을 해 주세요 (meeting:organize).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.meeting-trash">
+    <description>Authorize moving a Riido meeting to trash</description>
+    <message>Authenticate to move regular meetings to the trash in the selected workspace (meeting:trash).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 일반 미팅을 휴지통으로 옮기도록 본인 인증을 해 주세요 (meeting:trash).</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+  <action id="io.riido.cli.custody.reaction-write">
+    <description>Authorize Riido CLI comment reactions</description>
+    <message>Authenticate to add emoji reactions to task comments and replies in the selected workspace (reaction:write).</message>
+    <message xml:lang="ko">선택한 워크스페이스에서 작업 댓글과 답글에 반응을 남기도록 본인 인증을 해 주세요 (reaction:write).</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

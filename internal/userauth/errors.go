@@ -3,6 +3,7 @@ package userauth
 import (
 	"context"
 	"errors"
+	"fmt"
 )
 
 var (
@@ -10,6 +11,7 @@ var (
 	ErrNotAuthenticated              = errors.New("CLI authentication is required")
 	ErrReauthRequired                = errors.New("CLI authentication must be renewed")
 	ErrStoreLocked                   = errors.New("credential storage requires user confirmation")
+	ErrConfirmationCancelled         = fmt.Errorf("device confirmation cancelled: %w", ErrStoreLocked)
 	ErrLoggedOut                     = errors.New("CLI authentication changed during the request")
 	ErrLocalRequestCleanupFailed     = errors.New("protected local authentication requests could not be cleared")
 )
@@ -64,6 +66,10 @@ func storageError(err error) error {
 	}
 	if errors.Is(err, ErrNotAuthenticated) {
 		return ErrNotAuthenticated
+	}
+	// Retain only the trusted reason, never a wrapped helper message.
+	if errors.Is(err, ErrConfirmationCancelled) {
+		return ErrConfirmationCancelled
 	}
 	if errors.Is(err, ErrStoreLocked) {
 		return ErrStoreLocked

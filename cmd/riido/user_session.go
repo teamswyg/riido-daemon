@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
 	"github.com/teamswyg/riido-daemon/internal/cliui"
@@ -15,7 +16,40 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
+// Personal writes can spend most of their time waiting for the person at the
+// browser. Explicit flag, environment and profile timeouts all take precedence.
+func userWriteTimeout(args contextcli.Args, needsApproval bool) time.Duration {
+	if needsApproval && !args.NoInput && !args.HasValue("--timeout") {
+		return userauth.DefaultAuthorizationTimeout
+	}
+	return args.Timeout
+}
+
 const cliAPIOriginEnv = "RIIDO_CLI_API_URL"
+
+// A body pipe supplies data. Only an explicit prompt request can use the
+// foreground controlling terminal separately for the usual device approval.
+func canPromptForUserSession(args contextcli.Args, stdin, stderr *os.File) bool {
+	if args.NoInput || !cliui.ForegroundTerminal(stderr) {
+		return false
+	}
+	if cliui.ForegroundTerminal(stdin) {
+		return true
+	}
+	if !args.Bool("--prompt") || args.Value("--description-file") != "-" {
+		return false
+	}
+	terminalPath := "/dev/tty"
+	if runtime.GOOS == "windows" {
+		terminalPath = "CONIN$"
+	}
+	terminal, err := os.Open(terminalPath)
+	if err != nil {
+		return false
+	}
+	defer terminal.Close()
+	return cliui.ForegroundTerminal(terminal)
+}
 
 func (c contextIO) openUserSession(args contextcli.Args) (*standalonecli.Service, error) {
 	s, err := c.newUserSession(args)
@@ -69,15 +103,23 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	}
 	stdin, _ := c.stdin.(*os.File)
 	stderr, _ := c.stderr.(*os.File)
-	interactive := !args.NoInput && cliui.ForegroundTerminal(stdin) && cliui.ForegroundTerminal(stderr)
+	interactive := canPromptForUserSession(args, stdin, stderr)
 	native := securecredential.NewPlatformStore(helper, locks, interactive)
+	obs := observedUsage.Load()
+	if obs != nil {
+		native.ProtectedRequest = &obs.protected
+	}
 	store, err := standalonecli.NewProtectedStore(native, origin, authOrigin)
 	if err != nil {
 		return nil, err
 	}
 	config := standalonecli.Config{APIOrigin: origin, AuthOrigin: authOrigin, Store: store}
+	if obs != nil {
+		config.ApprovalUsage = &obs.handoffs
+	}
 	if interactive {
-		config.OpenBrowser = c.announcingBrowser(args.JSON, openUserBrowser)
+		config.OpenBrowser = openUserBrowser
+		config.OnApprovalWait = c.approvalWaitNotice(args.JSON)
 		config.OpenDesktop = openUserDesktop
 	}
 	return standalonecli.New(config)

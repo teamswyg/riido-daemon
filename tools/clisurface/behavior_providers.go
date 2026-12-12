@@ -13,8 +13,8 @@ type bridgeProvidersOutput struct {
 }
 
 func checkBridgeProviders(repo string, manifest Manifest) CheckResult {
-	out, err := runGoCommand(repo, "run", "./cmd/riido", "bridge", "providers")
-	result := CheckResult{Name: "bridge-providers", Command: "go run ./cmd/riido bridge providers", Pass: err == nil}
+	out, command, err := runCLICommand(repo, "bridge", "providers")
+	result := CheckResult{Name: "bridge-providers", Command: command, Pass: err == nil}
 	if err != nil {
 		result.Detail = err.Error()
 		return result

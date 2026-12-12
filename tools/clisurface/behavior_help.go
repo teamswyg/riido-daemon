@@ -3,8 +3,8 @@ package main
 import "strings"
 
 func checkHelpOutput(repo string, manifest Manifest) CheckResult {
-	out, err := runGoCommand(repo, "run", "./cmd/riido", "--help")
-	result := CheckResult{Name: "help-output", Command: "go run ./cmd/riido --help", Pass: err == nil}
+	out, command, err := runCLICommand(repo, "--help")
+	result := CheckResult{Name: "help-output", Command: command, Pass: err == nil}
 	if err != nil {
 		result.Detail = err.Error()
 		return result
@@ -36,8 +36,8 @@ func checkRootHelpTokens(out string, groups []CommandGroup) string {
 }
 
 func checkInternalHelpOutput(repo string, manifest Manifest) CheckResult {
-	out, err := runGoCommand(repo, "run", "./cmd/riido", "daemon", "--help")
-	result := CheckResult{Name: "internal-help-output", Command: "go run ./cmd/riido daemon --help", Pass: err == nil}
+	out, command, err := runCLICommand(repo, "daemon", "--help")
+	result := CheckResult{Name: "internal-help-output", Command: command, Pass: err == nil}
 	if err != nil {
 		result.Detail = err.Error()
 		return result

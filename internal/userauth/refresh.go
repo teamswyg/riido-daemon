@@ -28,9 +28,16 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 	if m.generation.Load() != generation {
 		return Credential{}, ErrLoggedOut
 	}
+	var rejectedSession string
 	if rejected == "" {
-		if credential, ok := m.cachedAccess(ctx, expectedSession, generation); ok {
-			return credential, nil
+		if grant, ok := m.cachedAccess(ctx, expectedSession, generation); ok {
+			if !grant.Rejected {
+				if usage := activeUsage.Load(); usage != nil {
+					usage.AccessReused.Store(true)
+				}
+				return grant.credential(), nil
+			}
+			rejected, rejectedSession = grant.AccessToken, grant.SessionID
 		}
 	}
 	credential, err := m.store.Load(ctx)
@@ -53,10 +60,13 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		return Credential{}, ErrNotAuthenticated
 	}
 	mustRefresh := credential.RefreshRecoverySecret != "" || !credential.ExpiresAt.After(time.Now().Add(15*time.Second))
-	if rejected != "" && rejected == credential.AccessToken {
+	if rejected != "" && rejected == credential.AccessToken && (rejectedSession == "" || rejectedSession == credential.SessionID) {
 		mustRefresh = true
 	}
 	if !mustRefresh {
+		if usage := activeUsage.Load(); usage != nil {
+			usage.AccessReused.Store(true)
+		}
 		m.rememberAccess(ctx, credential)
 		return credential, nil
 	}
@@ -103,6 +113,9 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		// The atomic store contains either the old pending pair or the fresh
 		// credential. Both can recover; revoking here would destroy both.
 		return Credential{}, storageError(err)
+	}
+	if usage := activeUsage.Load(); usage != nil {
+		usage.Refreshed.Store(true)
 	}
 	return fresh, nil
 }

@@ -8,7 +8,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, team, key string, fields userauth.WorkFields) (string, error) {
+func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key string, targetRef, parentRef userapi.WorkReferenceRequest, fields userauth.WorkFields) (string, error) {
 	change := userauth.WorkChange{WorkFields: fields, Action: action, WorkspaceID: workspace, TeamID: team, Key: key}
 	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
 		reader := userapi.Reader{Endpoint: s.origin + "/graphql", Client: client}
@@ -16,16 +16,11 @@ func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, 
 		if err != nil {
 			return err
 		}
+
 		if action != "CREATE" {
-			target, err := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: reference, WorkspaceID: workspace, TeamID: team, LocatorVersion: 2, IncludeVersion: true})
+			target, err := resolveWorkChangeTarget(ctx, reader, targetRef, workspace, team, true)
 			if err != nil {
 				return err
-			}
-			if target.TeamID == nil || *target.TeamID != team || (target.ComponentType != "task" && target.ComponentType != "subtask") {
-				return userapi.ErrInvalidRequest
-			}
-			if _, err := time.Parse(time.RFC3339Nano, target.UpdatedAt); err != nil {
-				return userapi.ErrInvalidResponse
 			}
 			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
 			if fields.Description != nil && action == "UPDATE" {
@@ -34,6 +29,19 @@ func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, 
 					return err
 				}
 			}
+		}
+		if err := resolveWorkSelections(ctx, reader, workspace, team, &change.WorkFields); err != nil {
+			return err
+		}
+		if parentRef.Reference != "" {
+			item, err := resolveWorkChangeTarget(ctx, reader, parentRef, workspace, team, false)
+			if err != nil {
+				return err
+			}
+			if item.ID == change.ComponentID {
+				return userapi.ErrInvalidRequest
+			}
+			change.ParentTaskID = &item.ID
 		}
 		change.ExpectedUserID = person.ID
 		change.ParentGrantID, err = client.ReadGrantID()
@@ -49,4 +57,21 @@ func (s *Service) ChangeWork(ctx context.Context, action, reference, workspace, 
 		return e
 	})
 	return savedID, err
+}
+
+func resolveWorkChangeTarget(ctx context.Context, reader userapi.Reader, ref userapi.WorkReferenceRequest, workspace, team string, version bool) (userapi.ResolvedWorkReference, error) {
+	ref.WorkspaceID, ref.TeamID, ref.LocatorVersion, ref.IncludeVersion = workspace, team, 2, version
+	item, err := reader.ResolveWorkReference(ctx, ref)
+	if err != nil {
+		return item, err
+	}
+	if item.TeamID == nil || *item.TeamID != team || item.ComponentType != "task" && item.ComponentType != "subtask" {
+		return userapi.ResolvedWorkReference{}, userapi.ErrInvalidRequest
+	}
+	if version {
+		if _, err = time.Parse(time.RFC3339Nano, item.UpdatedAt); err != nil {
+			return userapi.ResolvedWorkReference{}, userapi.ErrInvalidResponse
+		}
+	}
+	return item, nil
 }

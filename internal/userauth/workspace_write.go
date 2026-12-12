@@ -33,7 +33,8 @@ func (m *Manager) WorkspaceWriteAccess(ctx context.Context, scope string, author
 			return Credential{}, err
 		}
 	}
-	if !present || err != nil {
+	reuse := present && err == nil
+	if !reuse {
 		grant, err = authorize()
 		if err != nil {
 			return Credential{}, err
@@ -50,30 +51,59 @@ func (m *Manager) WorkspaceWriteAccess(ctx context.Context, scope string, author
 	if grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" {
 		return Credential{}, failure("INVALID_RESPONSE")
 	}
+	if usage := activeUsage.Load(); usage != nil {
+		if reuse {
+			usage.ApprovalReused.Store(true)
+		} else {
+			usage.NewApproval.Store(true)
+		}
+	}
 	return grant.AccessGrant().credential(), nil
 }
 
-// A rejected bearer must not remove a concurrently renewed or replaced credential.
-func (m *Manager) ForgetRejectedWrite(ctx context.Context, rejected Credential) error {
+// RejectWorkspaceWrite marks only the bearer that failed. Keep the approval
+// until the server checks its refresh grant on the next explicit write.
+// No browser, protected read or write replay is needed on a cache hit.
+func (m *Manager) RejectWorkspaceWrite(ctx context.Context, rejected Credential) error {
+	if rejected.SessionID == "" || rejected.AccessToken == "" || !IsWriteScope(rejected.Scope) ||
+		len(m.client.config.Scopes) != 1 || m.client.config.Scopes[0] != rejected.Scope {
+		return failure("INVALID_CONFIG")
+	}
 	unlock, err := m.lock(ctx)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	var current Credential
-	if cached, ok := m.cachedAccess(ctx, "", m.generation.Load()); ok {
-		current = cached
-	} else {
-		current, err = m.store.Load(ctx)
-		if errors.Is(err, ErrNotAuthenticated) {
+	matches := func(c Credential) bool {
+		return c.SessionID == rejected.SessionID && c.AccessToken == rejected.AccessToken && c.Scope == rejected.Scope && m.acceptsBinding(c)
+	}
+	if cache, ok := m.store.(AccessCache); ok {
+		if grant, err := cache.LoadAccess(ctx); err == nil {
+			if !matches(grant.credential()) || grant.Rejected {
+				return nil
+			}
+			grant.Rejected = true
+			if err := cache.SaveAccess(ctx, grant); err != nil {
+				return storageError(err)
+			}
 			return nil
 		}
-		if err != nil {
-			return storageError(err)
-		}
 	}
-	if current.SessionID != rejected.SessionID || current.AccessToken != rejected.AccessToken {
+	// Older helpers may have no access cache. Expire just the access
+	// credential, preserving any in-flight refresh recovery secret.
+	current, err := m.store.Load(ctx)
+	if errors.Is(err, ErrNotAuthenticated) {
 		return nil
 	}
-	return m.store.Delete(ctx)
+	if err != nil {
+		return storageError(err)
+	}
+	if !matches(current) || !current.ExpiresAt.After(time.Now()) {
+		return nil
+	}
+	current.ExpiresAt = time.Now()
+	if err := m.store.Save(ctx, current); err != nil {
+		return storageError(err)
+	}
+	return nil
 }

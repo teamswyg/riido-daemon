@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"sync/atomic"
 )
 
 const (
@@ -25,10 +26,13 @@ var (
 )
 
 type Store struct {
-	HelperPath  string
-	Key         string
-	Interactive bool
-	LockDir     string
+	// ProtectedRequest is an optional per-command flag shared by bound copies.
+	// It records an interactive dispatch, never whether the OS showed a prompt.
+	ProtectedRequest *atomic.Bool
+	HelperPath       string
+	Key              string
+	Interactive      bool
+	LockDir          string
 	// SharedSession lets an interactive command reuse one verified helper
 	// process, so the OS asks for user confirmation once per command.
 	SharedSession   bool
@@ -137,6 +141,19 @@ func (s *Store) call(ctx context.Context, op string, value []byte) (response, er
 	return r, ErrUnavailable
 }
 
+func (s *Store) observeProtectedRequest(op string) {
+	if s.ProtectedRequest == nil || !s.Interactive {
+		return
+	}
+	// Status and cached access operations never require user presence.
+	switch op {
+	case "load", "save", "delete", "confirm", "installation-key", "installation-existing-key", "installation-proof",
+		"installation-device-link-proof", "installation-device-transfer-proof", "installation-device-bootstrap-proof",
+		"installation-repair-proof", "installation-transfer-repair-proof":
+		s.ProtectedRequest.Store(true)
+	}
+}
+
 // invoke preserves the same verified, unreaped helper-process boundary for
 // credential operations and typed installation proofs.
 func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, error) {
@@ -148,6 +165,7 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 		return nil, ErrUnavailable
 	}
 	if s.systemTransport != nil {
+		s.observeProtectedRequest(op)
 		return s.systemTransport(ctx, body)
 	}
 	verify := s.verify
@@ -163,6 +181,7 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 		if err != nil {
 			return nil, ErrUnavailable
 		}
+		s.observeProtectedRequest(op)
 		output, err := conn.roundTrip(ctx, body)
 		if err != nil || len(output) > maxMessageBytes {
 			dropSession(s.HelperPath, conn)
@@ -173,6 +192,7 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 	if run == nil {
 		run = runHelper
 	}
+	s.observeProtectedRequest(op)
 	output, err := run(ctx, s.HelperPath, body)
 	if err != nil || len(output) > maxMessageBytes {
 		return nil, helperInvocationError(err)
