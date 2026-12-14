@@ -29,8 +29,12 @@ func TestSilentToolWaitRequiresBoundedCorrelatedForegroundCall(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, _ := NewProtocolDriver(agentbridge.StartRequest{ResumeSessionID: "session"})
-			d.OnRaw(t.Context(), mustParseRaw(t, `{"type":"system","subtype":"init","session_id":"session"}`), nil)
-			d.OnRaw(t.Context(), mustParseRaw(t, fmt.Sprintf(`{"type":"assistant","session_id":%q,"message":{"content":[{"type":"tool_use","id":"wait","name":%q,"input":%s}]}}`, tc.sid, tc.tool, tc.input)), nil)
+			if _, _, err := d.OnRaw(t.Context(), mustParseRaw(t, `{"type":"system","subtype":"init","session_id":"session"}`), nil); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := d.OnRaw(t.Context(), mustParseRaw(t, fmt.Sprintf(`{"type":"assistant","session_id":%q,"message":{"content":[{"type":"tool_use","id":"wait","name":%q,"input":%s}]}}`, tc.sid, tc.tool, tc.input)), nil); err != nil {
+				t.Fatal(err)
+			}
 			if got := d.(agentbridge.ProtocolIdleGrace).ConsumeIdleGrace(); got != tc.want {
 				t.Fatalf("allowance=%v want=%v", got, tc.want)
 			}
