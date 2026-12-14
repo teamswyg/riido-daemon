@@ -26,3 +26,11 @@ func (s *Service) OrganizationChange(ctx context.Context, i userapi.Organization
 func (s *Service) OrganizationStatus(ctx context.Context, id string) (*userapi.OrganizationChange, error) {
 	return s.reader.OrganizationStatus(ctx, id)
 }
+
+// OpenOrganizationDecision opens only the URL of a freshly prepared proposal.
+func (s *Service) OpenOrganizationDecision(ctx context.Context, change *userapi.OrganizationChange) {
+	origin, err := s.confirmationOrigin()
+	if err == nil && change != nil && userapi.ValidOrgRequestID(change.RequestID) && change.ApprovalURL == origin+"/oauth/cli/organization?request="+change.RequestID && s.openBrowser != nil {
+		_ = s.openDecision(ctx, change.ApprovalURL)
+	}
+}

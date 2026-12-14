@@ -108,3 +108,21 @@ func (a *Authorization) waitContext() (context.Context, context.CancelFunc) {
 	}
 	return context.WithCancel(a.ctx)
 }
+
+// CompleteOneTimeApproval accepts only the state for this pending request.
+// Use the ordinary installation proof and PKCE exchange, including its expiry.
+func (a *Authorization) CompleteOneTimeApproval(ctx context.Context, code, state string) (Credential, error) {
+	a.mu.Lock()
+	if a.used || a.installation == nil || a.desktop != nil || len(a.offered) != 0 || state == "" || state != a.state ||
+		(a.installation.proof.Scope != CommentWriteScope && a.installation.proof.Scope != SessionWriteScope) {
+		a.mu.Unlock()
+		return Credential{}, failure("AUTH_CALLBACK")
+	}
+	a.used = true
+	a.mu.Unlock()
+	defer a.Close()
+	if err := a.ctx.Err(); err != nil {
+		return Credential{}, err
+	}
+	return a.exchange(ctx, code)
+}

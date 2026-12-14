@@ -42,23 +42,26 @@ type Config struct {
 	OpenBrowser   func(context.Context, string) error
 	// OnApprovalWait is called after a successful browser launch only when
 	// the CLI waits for OAuth or device authorization.
-	OnApprovalWait func()
-	OpenDesktop    func(context.Context, userauth.DesktopAuthorizationRequest) error
-	HTTPClient     *http.Client
+	OnApprovalWait      func()
+	OnPermissionRequest func(scope string, bundled bool)
+	OpenDesktop         func(context.Context, userauth.DesktopAuthorizationRequest) error
+	HTTPClient          *http.Client
 }
 type Service struct {
-	approvalUsage  *ApprovalUsage
-	workURL        *contextcli.WorkURL
-	client         *userauth.Client
-	manager        *userauth.Manager
-	reader         userapi.Reader
-	store          Store
-	origin         string
-	authOrigin     string
-	httpClient     *http.Client
-	openBrowser    func(context.Context, string) error
-	onApprovalWait func()
-	openDesktop    func(context.Context, userauth.DesktopAuthorizationRequest) error
+	approvalUsage         *ApprovalUsage
+	workURL               *contextcli.WorkURL
+	client                *userauth.Client
+	manager               *userauth.Manager
+	reader                userapi.Reader
+	store                 Store
+	origin                string
+	authOrigin            string
+	httpClient            *http.Client
+	openBrowser           func(context.Context, string) error
+	onApprovalWait        func()
+	onPermissionRequest   func(string, bool)
+	singleUseConfirmation func() error
+	openDesktop           func(context.Context, userauth.DesktopAuthorizationRequest) error
 }
 
 func New(config Config) (*Service, error) {
@@ -77,7 +80,7 @@ func New(config Config) (*Service, error) {
 		return nil, userauth.ErrStoreLocked
 	}
 	manager := userauth.NewManager(client, config.Store)
-	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, onApprovalWait: config.OnApprovalWait, openDesktop: config.OpenDesktop, approvalUsage: config.ApprovalUsage}, nil
+	return &Service{httpClient: config.HTTPClient, client: client, manager: manager, reader: userapi.Reader{Endpoint: origin + "/graphql", Client: manager}, store: config.Store, origin: origin, authOrigin: config.AuthOrigin, openBrowser: config.OpenBrowser, onApprovalWait: config.OnApprovalWait, onPermissionRequest: config.OnPermissionRequest, openDesktop: config.OpenDesktop, approvalUsage: config.ApprovalUsage}, nil
 }
 
 // Settings use openBrowser directly. One-off decisions have their own

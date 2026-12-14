@@ -3,6 +3,7 @@ package standalonecli
 import (
 	"context"
 	"net/url"
+	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
@@ -47,4 +48,31 @@ func (s *Service) confirmationOrigin() (string, error) {
 	}
 
 	return origin, nil
+}
+
+// DeletionReviewURL contains no authorization. An agent can only hand the
+// user a fixed web URL for a pinned preview. The browser loads it as the
+// signed-in person and checks the full impact before an explicit decision.
+func DeletionReviewURL(origin string, t TerminalTarget) (string, error) {
+	web, err := (&Service{origin: origin}).confirmationOrigin()
+	if err != nil || !userapi.ValidThreadReadID(t.Component) || len(t.Version) != 64 || strings.Trim(t.Version, "0123456789abcdef") != "" {
+		return "", userapi.ErrInvalidRequest
+	}
+	q := url.Values{"component": {t.Component}, "version": {t.Version}}
+	switch t.Action {
+	case "trash-delete":
+		if !userapi.ValidThreadReadID(t.Workspace) {
+			return "", userapi.ErrInvalidRequest
+		}
+		q.Set("workspace", t.Workspace)
+	case "attachment-delete":
+		if !userapi.ValidThreadReadID(t.Team) || !userapi.ValidThreadReadID(t.File) {
+			return "", userapi.ErrInvalidRequest
+		}
+		q.Set("team", t.Team)
+		q.Set("file", t.File)
+	default:
+		return "", userapi.ErrInvalidRequest
+	}
+	return web + "/oauth/cli/permanent-deletion?" + q.Encode(), nil
 }

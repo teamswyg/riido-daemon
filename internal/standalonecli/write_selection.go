@@ -17,7 +17,7 @@ type presence interface {
 }
 
 // Status checks existence only. Never unlock or renew another scope to
-// construct the list. If presence is unknown, don't offer that permission.
+// construct the list. Only the first request offers a bundle. Never reselect declined scopes.
 func missingScopes(ctx context.Context, slots writeSlots, workspace, parent, required string) []string {
 	all := userauth.EverydayWriteScopes()
 	if !slices.Contains(all, required) {
@@ -31,11 +31,13 @@ func missingScopes(ctx context.Context, slots writeSlots, workspace, parent, req
 		slot, err := slots.workspaceWriteStore(workspace, parent, s)
 		status, ok := slot.(presence)
 		if err != nil || !ok {
-			continue
+			return nil
 		}
-		if present, err := status.Status(ctx); err == nil && !present {
-			missing = append(missing, s)
+		present, err := status.Status(ctx)
+		if err != nil || present {
+			return nil
 		}
+		missing = append(missing, s)
 	}
 	return missing
 }

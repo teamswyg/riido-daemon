@@ -149,7 +149,7 @@ func (s *Store) observeProtectedRequest(op string) {
 	switch op {
 	case "load", "save", "delete", "confirm", "installation-key", "installation-existing-key", "installation-proof",
 		"installation-device-link-proof", "installation-device-transfer-proof", "installation-device-bootstrap-proof",
-		"installation-repair-proof", "installation-transfer-repair-proof":
+		"installation-repair-proof", "installation-transfer-repair-proof", "installation-terminal-decision-proof":
 		s.ProtectedRequest.Store(true)
 	}
 }

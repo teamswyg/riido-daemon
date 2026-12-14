@@ -17,6 +17,9 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 	if !userauth.IsWriteScope(scope) || submit == nil {
 		return userapi.ErrInvalidRequest
 	}
+	if s.singleUseConfirmation != nil {
+		return s.withOneTimeApproval(ctx, scope, submit)
+	}
 	slots, ok := s.store.(writeSlots)
 	if !ok {
 		return userauth.ErrStoreLocked
@@ -47,6 +50,9 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 			return userauth.Credential{}, err
 		}
 		defer flow.Close()
+		if s.onPermissionRequest != nil {
+			s.onPermissionRequest(scope, len(optional) > 0)
+		}
 		if err := s.openApproval(ctx, flow.URL); err != nil {
 			return userauth.Credential{}, ErrBrowserUnavailable
 		}

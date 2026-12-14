@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
@@ -17,7 +18,7 @@ const orgChangeUsage = `riido workspace admin-change <동작> --workspace <관�
   team-delete  --team-id <ID>
   member-invite  --email <이메일> --role <admin|manager|member>
   member-role  --member-id <워크스페이스 멤버 ID> --role <admin|manager|member>
-5분 안에 같은 계정으로 브라우저에서 한 건씩 승인하세요.`
+생성과 이름 변경은 터미널에서 확인합니다. 삭제와 멤버 변경은 5분 안에 브라우저에서 승인하세요.`
 const orgStatusUsage = "riido workspace admin-status --request-id <요청 ID> [--json]"
 
 func runOrganizationCommand(c contextIO, raw []string, status bool) error {
@@ -65,13 +66,35 @@ func runOrganizationCommand(c contextIO, raw []string, status bool) error {
 	if err != nil {
 		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), a.Timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(a, c.canDecide(a)))
 	defer cancel()
 	var result *userapi.OrganizationChange
 	if status {
 		result, err = s.OrganizationStatus(ctx, a.Value("--request-id"))
 	} else {
-		result, err = s.OrganizationChange(ctx, input, !a.NoInput && !a.JSON)
+		result, err = s.OrganizationChange(ctx, input, false)
+		if err == nil && result != nil && result.State == "pending" && !a.NoInput && !a.JSON {
+			question := c.organizationPreview(input)
+			target := standalonecli.TerminalTarget{Action: input.Action, Request: result.RequestID}
+			var done bool
+			var e error
+			if c.canDecide(a) {
+				done, e = s.TryTerminalDecision(ctx, target, c.confirmDecision(ctx, question+" (y/N)", false))
+			}
+			if e != nil {
+				return c.decisionError(e)
+			}
+			if done {
+				result, err = s.OrganizationStatus(ctx, target.Request)
+				if err != nil || result == nil || result.State != "applied" {
+					return c.decisionError(standalonecli.ErrDecisionUnknown)
+				}
+				c.signal("done", "변경을 완료했습니다.")
+			} else {
+				c.signal("next", "브라우저에서 같은 계정으로 승인하세요.")
+				s.OpenOrganizationDecision(ctx, result)
+			}
+		}
 	}
 	if err != nil {
 		return c.fail(a.JSON, id, userAuthErrorFor(a, err))

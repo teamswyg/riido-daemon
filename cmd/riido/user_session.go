@@ -120,6 +120,9 @@ func (c contextIO) newUserSession(args contextcli.Args) (*standalonecli.Service,
 	if interactive {
 		config.OpenBrowser = openUserBrowser
 		config.OnApprovalWait = c.approvalWaitNotice(args.JSON)
+		if !args.JSON {
+			config.OnPermissionRequest = c.permissionRequest
+		}
 		config.OpenDesktop = openUserDesktop
 	}
 	return standalonecli.New(config)
