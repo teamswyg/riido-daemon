@@ -24,24 +24,30 @@ type decisionFixture struct {
 func (f *decisionFixture) Do(ctx context.Context, r *http.Request) (*http.Response, error) {
 	f.posts++
 	var q terminalRequest
-	if r.Method != "POST" || r.URL.Path != "/oauth/cli/terminal-decisions" || r.GetBody != nil || json.NewDecoder(r.Body).Decode(&q) != nil || q.Target != f.target {
+	if r.Method != http.MethodPost || r.URL.Path != "/oauth/cli/terminal-decisions" || r.GetBody != nil || json.NewDecoder(r.Body).Decode(&q) != nil || q.Target != f.target {
 		f.t.Fatal("invalid preview")
 	}
-	resp := &http.Response{StatusCode: 200, Body: http.NoBody}
+	resp := &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}
 	if f.posts == 1 {
 		if q.Challenge != "" || q.Signature != "" {
 			f.t.Fatal("premature signature")
 		}
 		if f.scenario == "browser" {
-			resp.StatusCode = 404
+			resp.StatusCode = http.StatusNotFound
 			return resp, nil
 		}
-		raw, _ := json.Marshal(q.Target)
+		raw, err := json.Marshal(q.Target)
+		if err != nil {
+			f.t.Fatal(err)
+		}
 		h := sha256.Sum256(raw)
 		if f.scenario == "different" {
 			h[0] ^= 1
 		}
-		offer, _ := json.Marshal(terminalOffer{InstallationPublicKey: securecredential.InstallationPublicKey{Algorithm: securecredential.InstallationKeyAlgorithm, KeyFingerprint: strings.Repeat("a", 64), PublicKey: "fixture"}, TargetHash: hex.EncodeToString(h[:]), Challenge: strings.Repeat("a", 43)})
+		offer, err := json.Marshal(terminalOffer{InstallationPublicKey: securecredential.InstallationPublicKey{Algorithm: securecredential.InstallationKeyAlgorithm, KeyFingerprint: strings.Repeat("a", 64), PublicKey: "fixture"}, TargetHash: hex.EncodeToString(h[:]), Challenge: strings.Repeat("a", 43)})
+		if err != nil {
+			f.t.Fatal(err)
+		}
 		resp.Body = io.NopCloser(strings.NewReader(string(offer)))
 		return resp, nil
 	}
@@ -51,9 +57,18 @@ func (f *decisionFixture) Do(ctx context.Context, r *http.Request) (*http.Respon
 	if f.scenario == "lost" {
 		return nil, io.EOF
 	}
+	if f.scenario == "once" || f.scenario == "incomplete" {
+		body := "{\"code\":\"fixture\",\"state\":\"approved\"}"
+		if f.scenario == "incomplete" {
+			body = "{}"
+		}
+		resp.Body = io.NopCloser(strings.NewReader(body))
+		return resp, nil
+	}
 	resp.StatusCode = http.StatusNoContent
 	return resp, nil
 }
+
 func (f *decisionFixture) SignTerminalDecision(_ context.Context, _ securecredential.InstallationPublicKey, p securecredential.TerminalDecisionProof) (string, error) {
 	f.signs++
 	if f.prompts != 1 || p.Action != f.target.Action || p.ClientID != "riido-cli" {
@@ -64,6 +79,7 @@ func (f *decisionFixture) SignTerminalDecision(_ context.Context, _ securecreden
 	}
 	return "fixture", nil
 }
+
 func TestTerminalDecisionSequence(t *testing.T) {
 	for _, tc := range []struct {
 		name                  string
@@ -90,6 +106,7 @@ func TestTerminalDecisionSequence(t *testing.T) {
 		})
 	}
 }
+
 func TestNeverReofferDeclinedEverydayPermissions(t *testing.T) {
 	store := &workspaceTestStore{&testStore{}, map[[3]string]*testStore{}}
 	if n := len(missingScopes(t.Context(), store, "workspace", "parent", "work:write")); n != 4 {
@@ -105,6 +122,7 @@ func TestNeverReofferDeclinedEverydayPermissions(t *testing.T) {
 		}
 	}
 }
+
 func TestAgentReviewRequiresFixedOriginAndPinnedPreview(t *testing.T) {
 	v := TerminalTarget{Action: "trash-delete", Workspace: "ws", Component: "task", Version: strings.Repeat("b", 64)}
 	u, err := DeletionReviewURL("https://monolith.api.riido.io", v)
@@ -117,5 +135,25 @@ func TestAgentReviewRequiresFixedOriginAndPinnedPreview(t *testing.T) {
 	v.Version = ""
 	if _, err = DeletionReviewURL("https://monolith.riido.io", v); err == nil {
 		t.Fatal("unversioned handoff")
+	}
+}
+
+func TestOneTimeDecisionRequiresApprovalResponse(t *testing.T) {
+	for _, action := range []string{"session-once", "comment-once"} {
+		for _, scenario := range []string{"once", "incomplete"} {
+			f := &decisionFixture{t: t, scenario: scenario, target: TerminalTarget{Action: action, Request: strings.Repeat("a", 43)}}
+			var result approvalCode
+			ok, err := runTerminalDecision(t.Context(), f, f, "https://example.invalid", f.target, func() error { f.prompts++; return nil }, &result)
+			if f.prompts != 1 || f.posts != 2 || f.signs != 1 {
+				t.Fatal("unexpected number of decisions")
+			}
+			if scenario == "once" {
+				if err != nil || !ok || result.Code != "fixture" || result.State != "approved" {
+					t.Fatal("missing one-time approval")
+				}
+			} else if ok || !errors.Is(err, ErrDecisionFailed) {
+				t.Fatal("accepted incomplete approval")
+			}
+		}
 	}
 }

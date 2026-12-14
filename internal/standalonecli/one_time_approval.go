@@ -2,8 +2,9 @@ package standalonecli
 
 import (
 	"context"
-	"github.com/teamswyg/riido-daemon/internal/userauth"
 	"net/url"
+
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 // The one-use mode is opt-in. Never save its credential or modify a previously
@@ -13,6 +14,7 @@ func (s *Service) WithOneTimeConfirmation(confirm func() error) *Service {
 	clone.singleUseConfirmation = confirm
 	return &clone
 }
+
 func (s *Service) withOneTimeApproval(ctx context.Context, scope string, submit func(*userauth.Client, userauth.Credential) error) error {
 	action := map[string]string{userauth.CommentWriteScope: "comment-once", userauth.SessionWriteScope: "session-once"}[scope]
 	if action == "" || s.openBrowser == nil || s.singleUseConfirmation == nil {

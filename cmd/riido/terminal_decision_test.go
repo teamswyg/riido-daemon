@@ -3,11 +3,12 @@ package main
 import (
 	"bytes"
 	"errors"
+	"strings"
+	"testing"
+
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
-	"strings"
-	"testing"
 )
 
 func TestTerminalDecisionInput(t *testing.T) {
@@ -25,6 +26,7 @@ func TestTerminalDecisionInput(t *testing.T) {
 		}
 	}
 }
+
 func TestTerminalDeletionPreviewPinned(t *testing.T) {
 	root := userapi.DeletionItem{ID: "a", InTrash: true}
 	first := &userapi.DeletionPreview{TargetID: "a", Version: "version", Total: 2, Items: []userapi.DeletionItem{root}}

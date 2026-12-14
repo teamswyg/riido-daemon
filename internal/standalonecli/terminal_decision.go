@@ -87,7 +87,7 @@ func runTerminalDecision(ctx context.Context, transport decisionTransport, signe
 		if err != nil {
 			return nil, err
 		}
-		req, err := http.NewRequestWithContext(ctx, "POST", origin+"/oauth/cli/terminal-decisions", bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, origin+"/oauth/cli/terminal-decisions", bytes.NewReader(body))
 		if err != nil {
 			return nil, err
 		}
@@ -101,15 +101,18 @@ func runTerminalDecision(ctx context.Context, transport decisionTransport, signe
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
-	case 404, 405, 409, 501:
+	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusConflict, http.StatusNotImplemented:
 		return false, nil
-	case 200:
+	case http.StatusOK:
 	default:
 		return false, ErrDecisionFailed
 	}
 	var offer terminalOffer
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
-	raw, _ := json.Marshal(t)
+	raw, marshalErr := json.Marshal(t)
+	if marshalErr != nil {
+		return false, ErrDecisionFailed
+	}
 	hash := sha256.Sum256(raw)
 	if err != nil || len(data) > 4096 || json.Unmarshal(data, &offer) != nil || offer.Algorithm != securecredential.InstallationKeyAlgorithm || offer.TargetHash != hex.EncodeToString(hash[:]) || len(offer.Challenge) != 43 || len(offer.KeyFingerprint) != 64 || offer.PublicKey == "" {
 		return false, ErrDecisionFailed
@@ -131,7 +134,7 @@ func runTerminalDecision(ctx context.Context, transport decisionTransport, signe
 	}
 	defer result.Body.Close()
 	if code != nil {
-		if result.StatusCode != 200 {
+		if result.StatusCode != http.StatusOK {
 			return false, ErrDecisionFailed
 		}
 		b, err := io.ReadAll(io.LimitReader(result.Body, 2049))
