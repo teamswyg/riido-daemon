@@ -38,13 +38,13 @@ func TestEverydayWriteApprovalCount(t *testing.T) {
 			service, opened := testLoginService(t, store.testStore, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/oauth/token" {
 					t.Errorf("unexpected endpoint %s", r.URL.Path)
-					w.WriteHeader(400)
+					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
 				result := grant(required)
 				if scenario.name != "legacy" {
 					var extras []map[string]any
-					for _, scope := range strings.Fields(offers[len(offers)-1]) {
+					for scope := range strings.FieldsSeq(offers[len(offers)-1]) {
 						if scenario.name == "partial" && scope == "comment:write" {
 							continue
 						}

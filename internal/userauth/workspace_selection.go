@@ -10,6 +10,7 @@ import (
 func EverydayWriteScopes() []string {
 	return []string{WorkWriteScope, WorkManageScope, WorkDatesScope, CommentWriteScope, ReactionWriteScope}
 }
+
 func validOffer(required string, scopes []string) bool {
 	if len(scopes) == 0 {
 		return true

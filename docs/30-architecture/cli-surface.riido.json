@@ -1528,6 +1528,14 @@
         {
           "kind": "paragraph",
           "text": "RIID-8961 requests read access at login and adds comment or session writes separately for each workspace. Native storage isolates each grant by installation login, origin, workspace and scope. The server checks the login and workspace on each mutation. Background commands only use non-interactive credentials. Short-lived access items use the macOS Keychain, current-user Windows DPAPI, or the trusted Linux broker and TPM2. Refresh and signing remain protected by the existing OS user-presence policy. Task changes use an independent work:write proof bound to the selected workspace and login. The user command `riido work create` submits a team task after workspace approval. A repeated request with the same input and idempotency key returns the original ID. Use --dry-run to inspect inputs locally. RIID-8983 work archive and restore request workspace-bound work:manage approval for task lifecycle changes. A previously issued work:write grant continues to cover task creation and title or status changes."
+        },
+        {
+          "kind": "paragraph",
+          "text": "RIID-9215 Login stays read-only. An interactive first write in a workspace can offer missing work:write, work:manage (including archive and restore), work:dates, comment:write and reaction:write permissions together. The initiating permission is required. All extras start unchecked. The CLI sends only absent slots for the same API, login, origin and workspace. A previous server can ignore the offer header and return its normal single permission. No new login is needed for existing approved users."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The browser confirms the actual subset. One installation proof covers the decision through its authorization code. Each selected permission receives a separately refreshable and revocable single-scope grant with its original protected store namespace. Do not replace a concurrent approval. No write runs until validation and storage finish. Agent execution, session access, projects, meetings, documents, organization changes, permanent deletion and device operations are outside this group. No retry of a submitted write or change to OS presence policy."
         }
       ]
     }

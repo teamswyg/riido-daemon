@@ -16,9 +16,14 @@ func TestResumeLoginRequiresLiveMatchingAccount(t *testing.T) {
 		wantErr, reused bool
 		calls           int
 	}{
-		{"match", false, true, 1}, {"account changed", true, false, 1}, {"temporary failure", true, false, 1},
-		{"origin changed", true, false, 0}, {"legacy", false, false, 0}, {"logged out", false, false, 0},
-		{"canceled", true, false, 0}, {"session changed", true, false, 1},
+		{"match", false, true, 1},
+		{"account changed", true, false, 1},
+		{"temporary failure", true, false, 1},
+		{"origin changed", true, false, 0},
+		{"legacy", false, false, 0},
+		{"logged out", false, false, 0},
+		{"canceled", true, false, 0},
+		{"session changed", true, false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &testStore{present: tc.name != "logged out"}
@@ -27,7 +32,7 @@ func TestResumeLoginRequiresLiveMatchingAccount(t *testing.T) {
 				calls++
 				if r.URL.Path != "/graphql" {
 					t.Errorf("unexpected request %s", r.URL.Path)
-					w.WriteHeader(400)
+					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
 				if tc.name == "temporary failure" {
