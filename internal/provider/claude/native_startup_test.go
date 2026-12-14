@@ -27,17 +27,21 @@ func TestClaudeStartupNativeCLI(t *testing.T) {
 		t.Skip("set RIIDO_TEST_CLAUDE_EXECUTABLE to a native Claude binary")
 	}
 	for _, mode := range []PermissionMode{PermissionModeApproval, PermissionModeBypassDangerous} {
-		t.Run(string(mode), func(t *testing.T) { testClaudeNativeStartup(t, executable, mode, "Reply with OK only.", false, false) })
+		t.Run(string(mode), func(t *testing.T) {
+			testClaudeNativeStartup(t, executable, mode, "Reply with OK only.", nativeStartupOptions{})
+		})
 	}
 	t.Run("large-input", func(t *testing.T) {
-		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, "Reply with OK only.\n"+strings.Repeat("x", 2*1024*1024), false, false)
+		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, "Reply with OK only.\n"+strings.Repeat("x", 2*1024*1024), nativeStartupOptions{})
 	})
 	t.Run("rejected-launch", func(t *testing.T) {
-		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, strings.Repeat("x", 2*1024*1024), true, false)
+		testClaudeNativeStartup(t, executable, PermissionModeBypassDangerous, strings.Repeat("x", 2*1024*1024), nativeStartupOptions{invalid: true})
 	})
 }
 
-func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMode, prompt string, invalid, resumeBackground bool) {
+type nativeStartupOptions struct{ invalid, resumeBackground, silentWait, disableGrace bool }
+
+func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMode, prompt string, opts nativeStartupOptions) {
 	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +58,11 @@ func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMod
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		body, err := os.ReadFile("testdata/native-startup.sse")
+		fixture := "testdata/native-startup.sse"
+		if opts.silentWait && calls.Load() == 1 {
+			fixture = "testdata/native-silent-tool.sse"
+		}
+		body, err := os.ReadFile(fixture)
 		if err != nil {
 			t.Error(err)
 			return
@@ -90,10 +98,10 @@ func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMod
 			"CLAUDECODE":                               "", "CLAUDE_CODE_OAUTH_TOKEN": "",
 		},
 	}
-	if resumeBackground {
+	if opts.resumeBackground {
 		req.ResumeSessionID = writeNativeBackgroundFixture(t, config, workspace.Workdir)
 	}
-	if invalid {
+	if opts.invalid {
 		req.CustomArgs = []string{"--riido-invalid-startup-fixture"}
 	}
 	spawn, err := BuildStart(req, StartOptions{PermissionMode: mode, BetaFullAccessAllowed: true, MCPConfigPath: mcp})
@@ -104,11 +112,18 @@ func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMod
 	if err != nil {
 		t.Fatal(err)
 	}
+	var idle time.Duration
+	if opts.silentWait {
+		idle = 2 * time.Second
+	}
+	if opts.disableGrace {
+		driver = struct{ agentbridge.ProtocolDriver }{driver}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	sess, err := session.Start(ctx, session.Config{
 		Adapter: integrationAdapter{}, Process: processexec.New(),
-		Spawn: claudeIntegrationSpawn(spawn), ProtocolDriver: driver,
+		Spawn: claudeIntegrationSpawn(spawn), ProtocolDriver: driver, SemanticIdle: idle,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -120,13 +135,22 @@ func testClaudeNativeStartup(t *testing.T, executable string, mode PermissionMod
 		}
 	}
 	result := <-sess.Result()
-	if invalid {
+	if opts.disableGrace {
+		if result.Status != agentbridge.ResultTimeout || result.Error != "semantic idle timeout" || calls.Load() != 1 {
+			t.Fatalf("silent-tool regression not reproduced: result=%+v calls=%d", result, calls.Load())
+		}
+		return
+	}
+	if opts.silentWait && calls.Load() != 2 {
+		t.Fatalf("expected one tool and one answer request, got %d", calls.Load())
+	}
+	if opts.invalid {
 		if result.Status != agentbridge.ResultFailed || !strings.Contains(result.Error, "unknown option") || calls.Load() != 0 {
 			t.Fatalf("native startup error was lost: status=%s error=%q calls=%d logs=%v", result.Status, result.Error, calls.Load(), logs)
 		}
 		return
 	}
-	if resumeBackground && (result.SessionID != req.ResumeSessionID || calls.Load() != 1) {
+	if opts.resumeBackground && (result.SessionID != req.ResumeSessionID || calls.Load() != 1) {
 		t.Fatalf("resume must answer once in the same session: session=%q calls=%d", result.SessionID, calls.Load())
 	}
 	if result.Status != agentbridge.ResultCompleted || strings.TrimSpace(result.Output) != "OK" || calls.Load() == 0 {

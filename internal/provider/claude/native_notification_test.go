@@ -16,7 +16,7 @@ func TestClaudeResumeBackgroundNotificationNativeCLI(t *testing.T) {
 	if executable == "" {
 		t.Skip("set RIIDO_TEST_CLAUDE_EXECUTABLE to a native Claude binary")
 	}
-	testClaudeNativeStartup(t, executable, PermissionModeApproval, "Reply with OK only. Do not run tools.", false, true)
+	testClaudeNativeStartup(t, executable, PermissionModeApproval, "Reply with OK only. Do not run tools.", nativeStartupOptions{resumeBackground: true})
 }
 
 func writeNativeBackgroundFixture(t *testing.T, config, cwd string) string {

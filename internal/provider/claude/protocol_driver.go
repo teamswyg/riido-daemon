@@ -3,6 +3,8 @@ package claude
 import (
 	"context"
 	"fmt"
+	"maps"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"github.com/teamswyg/riido-daemon/internal/provider/history"
@@ -18,6 +20,7 @@ type protocolDriver struct {
 	historyEvents   []agentbridge.Event
 	progressSession string
 	activeTools     map[string]float64
+	silentTools     map[string]time.Time
 }
 
 // NewProtocolDriver writes one Claude user-message frame when the session
@@ -77,7 +80,8 @@ func (d *protocolDriver) OnRaw(
 			}
 			filtered = append(filtered, item)
 		}
-		raw.Payload = map[string]any{"message": map[string]any{"content": filtered}}
+		raw.Payload = maps.Clone(raw.Payload)
+		raw.Payload["message"] = map[string]any{"content": filtered}
 		d.streamedBlocks = nil
 	}
 	events, commands, err := Translate(raw)
@@ -102,6 +106,8 @@ func (d *protocolDriver) OnProcessExit(
 
 func (d *protocolDriver) OnClose(_ context.Context, _ agentbridge.ProtocolIO) error {
 	d.pendingInputs = nil
+	d.activeTools = nil
+	d.silentTools = nil
 	return nil
 }
 
