@@ -66,6 +66,15 @@ A Codex wait correlated to the owned turn can receive idle-watchdog activity
 from its named delegated threads. The session consumes the activity before
 publication. The owned turn remains the source of assistant output and completion.
 
+A current-session foreground Claude Bash call with an explicit finite timeout may
+wait silently within that bounded tool deadline. It does not prove external
+deployment progress or permit a retry. Tool termination revokes the allowance;
+foreign sessions, background calls, duplicate starts and missing timeouts cannot
+extend it. The [session lifecycle contract](../20-domain/provider-runtime/adapter-draft-fields/session-lifecycle.md)
+owns the bounds. `silent_tool_session_test.go` covers cancellation, hard timeout,
+expiry and completion; `native_silent_wait_test.go` compares the prior timeout
+with successful same-process waiting using the real CLI and a harmless fixture.
+
 Claude can complete an internal background notification before processing the
 queued user request on resume. Such notification results cannot pin or finish
 the user execution. The process continues with its original request and workspace;

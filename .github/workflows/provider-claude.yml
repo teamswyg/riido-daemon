@@ -75,8 +75,8 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a") as env:
               env.write("RIIDO_TEST_CLAUDE_EXECUTABLE=" + str(binary) + "\n")
           PYTHON
-      - name: Verify resumed background notification and user result stay separate
-        run: go test ./internal/provider/claude -run "TestClaudeResumeBackgroundNotificationNativeCLI|TestClaudeStartupNativeCLI" -count=3 -v
+      - name: Verify native startup, resumed notifications and bounded silent waits
+        run: go test ./internal/provider/claude -run "TestClaudeResumeBackgroundNotificationNativeCLI|TestClaudeStartupNativeCLI|TestClaudeSilentToolWaitNativeCLI" -count=3 -v
 
   claude-adapter-gate:
     runs-on: ubuntu-latest
