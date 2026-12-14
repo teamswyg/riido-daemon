@@ -14,6 +14,12 @@ import (
 
 const sessionUsage = "riido session <link|heartbeat|release|push> --work <KEY|ID> [--workspace <ID>] [--thread-id <ID>] [--lease-id <ID>] [--summary <TEXT>] [--wait] [--once] [--idempotency-key <KEY>] [--dry-run] [--json]"
 
+// Background renewals must stay silent. An explicit one-time extension is
+// interactive only when the caller can confirm at a foreground terminal.
+func sessionRequiresNoInput(args contextcli.Args, action string) bool {
+	return args.NoInput || args.JSON || action == "heartbeat" && (!args.Bool("--once") || args.Bool("--dry-run"))
+}
+
 func runExternalSession(c contextIO, raw []string) error {
 	id := contextcli.NewRequestID()
 	fail := func(e *contextcli.CLIError) error { return c.fail(wantsJSON(raw), id, e) }
@@ -53,8 +59,10 @@ func runExternalSession(c contextIO, raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "외부 세션 변경은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
 	}
-	if action == "heartbeat" {
-		args.NoInput = true
+	args.NoInput = sessionRequiresNoInput(args, action)
+	once := args.Bool("--once") && !dry
+	if once && !c.canDecide(args) {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "개인 터미널에서 외부 세션 작업을 확인하세요.", sessionUsage))
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
@@ -66,10 +74,7 @@ func runExternalSession(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	if args.Bool("--once") && !dry {
-		if !c.canDecide(args) {
-			return fail(contextcli.Fail(contextcli.CodeUsage, "개인 터미널에서 외부 세션 작업을 확인하세요.", sessionUsage))
-		}
+	if once {
 		label := map[string]string{"link": "세션 연결", "heartbeat": "연결 연장", "release": "연결 해제", "push": "실행 정보 전송"}[raw[0]]
 		if label == "" {
 			return fail(contextcli.Fail(contextcli.CodeUsage, "세션 작업을 확인하세요.", sessionUsage))

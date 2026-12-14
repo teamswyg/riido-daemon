@@ -1547,7 +1547,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "Comment creation, replies and external session commands reuse valid workspace permissions by default. With --once, use a single-operation approval valid for up to two minutes. Never persist it or replace a reusable grant."
+          "text": "Comment creation, replies and external session commands reuse valid workspace permissions by default. With --once, use a single-operation approval valid for up to two minutes. Automatic session heartbeat never prompts. Only a person explicitly running heartbeat with --once in the foreground may be asked to confirm. Always honor --no-input and --json. Never persist it or replace a reusable grant."
         }
       ]
     }

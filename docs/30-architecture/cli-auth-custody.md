@@ -59,4 +59,4 @@ RIID-9215 Terminal confirmation is available for a single attachment, the comple
 
 On a linked Mac the signed helper requires fresh user presence. The two-minute challenge covers the personal grant, installation revision, action and target. Unsupported devices or servers can use the browser before prompting. Do not fall back or retry a submitted decision after denial, cancellation or an uncertain result.
 
-Comment creation, replies and external session commands reuse valid workspace permissions by default. With --once, use a single-operation approval valid for up to two minutes. Never persist it or replace a reusable grant.
+Comment creation, replies and external session commands reuse valid workspace permissions by default. With --once, use a single-operation approval valid for up to two minutes. Automatic session heartbeat never prompts. Only a person explicitly running heartbeat with --once in the foreground may be asked to confirm. Always honor --no-input and --json. Never persist it or replace a reusable grant.
