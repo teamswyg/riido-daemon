@@ -44,7 +44,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		usage: "riido auth <명령> [옵션]",
 		notes: []string{"로그인 정보는 macOS 키체인 같은 OS 보호 저장소에만 보관해요."},
 		subs: []subHelp{
-			{"login", "브라우저로 로그인합니다.", "riido auth login [--browser | --desktop]", []helpEntry{{"--browser", "브라우저에서 로그인 (기본)"}, {"--desktop", "Riido 앱에 로그인된 계정으로 로그인"}}, "riido auth login"},
+			{"login", "현재 계정을 확인하거나 로그인합니다.", "riido auth login [--browser | --desktop] [--reauth]", []helpEntry{{"--reauth", "기존 승인을 쓰지 않고 새로 로그인"}, {"--browser", "브라우저에서 로그인 (기본)"}, {"--desktop", "Riido 앱에 로그인된 계정으로 로그인"}}, "riido auth login"},
 			{"status", "로그인 상태를 확인합니다.", "riido auth status", nil, "riido auth status"},
 			{"logout", "로그아웃하고 저장된 로그인을 지웁니다.", "riido auth logout", nil, "riido auth logout"},
 			{"link", "이 CLI를 Riido 앱(이 기기)과 연결합니다.", "riido auth link [--restart] [--no-input]", []helpEntry{{"--restart", "만료된 미승인 요청을 새 승인 요청으로 교체"}, {"--no-input", "확인 창 없이 이전 승인만 이어받기"}}, "riido auth link"},

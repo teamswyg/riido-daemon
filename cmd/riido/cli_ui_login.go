@@ -51,7 +51,13 @@ func renderLoginResult(w io.Writer, term cliui.Terminal, result standalonecli.Lo
 	if account == "" {
 		account = result.Identity.ID
 	}
-	fmt.Fprintf(w, "%s 로그인했어요: %s\n", term.Symbol("ok"), term.Bold(cliui.Safe(account)))
+	args := contextcli.Args{Options: contextcli.Options{Profile: result.Profile, AuthOrigin: result.AuthOrigin}}
+	if result.Reused {
+		fmt.Fprintf(w, "%s %s 계정으로 이미 로그인되어 있어요.\n", term.Symbol("ok"), term.Bold(cliui.Safe(account)))
+		fmt.Fprintf(w, "  계정을 바꾸려면 %s --reauth 를 실행하세요.\n", browserLoginFollowUp(args))
+	} else {
+		fmt.Fprintf(w, "%s 로그인했어요: %s\n", term.Symbol("ok"), term.Bold(cliui.Safe(account)))
+	}
 	server := apiHost(result.APIOrigin)
 	if result.Profile != "" {
 		server += " (" + result.Profile + ")"
@@ -61,7 +67,6 @@ func renderLoginResult(w io.Writer, term cliui.Terminal, result standalonecli.Lo
 	for _, warning := range result.Warnings {
 		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), loginWarningText(warning))
 	}
-	args := contextcli.Args{Options: contextcli.Options{Profile: result.Profile, AuthOrigin: result.AuthOrigin}}
 	if slices.Contains(result.Warnings, "auth_origin_selection_not_saved") {
 		fmt.Fprintf(w, "\n%s 로그인할 때와 같은 서버 설정으로 계정을 확인하세요.\n  %s\n", term.Accent("→"), userFollowUp(args, "whoami"))
 		return

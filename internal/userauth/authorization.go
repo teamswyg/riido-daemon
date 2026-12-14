@@ -20,6 +20,8 @@ type callbackResult struct {
 }
 
 type Authorization struct {
+	offered               []string
+	additional            []Credential
 	URL                   string
 	RedirectURI           string
 	client                *Client

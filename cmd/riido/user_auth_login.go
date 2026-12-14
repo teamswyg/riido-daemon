@@ -8,12 +8,13 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 func (c contextIO) runAuthLogin(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, settings, cliErr := c.parseSettings(raw, contextcli.ArgSpec{Bools: []string{"--desktop", "--browser", "--with-token"}})
+	args, settings, cliErr := c.parseSettings(raw, contextcli.ArgSpec{Bools: []string{"--desktop", "--browser", "--with-token", "--reauth"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -62,8 +63,14 @@ func (c contextIO) runAuthLogin(raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	c.loginNotice(args.JSON, "이 기기 확인 창(Touch ID 또는 암호)이 뜨면 승인해 주세요")
-	result, err := session.Login(ctx)
+	var result standalonecli.LoginResult
+	if args.AuthOrigin == userauth.AuthOriginBrowser && !args.Bool("--reauth") {
+		result, err = session.ResumeBrowserLogin(ctx)
+	}
+	if err == nil && !result.Reused {
+		c.loginNotice(args.JSON, "이 기기 확인 창(Touch ID 또는 암호)이 뜨면 승인해 주세요")
+		result, err = session.Login(ctx)
+	}
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}

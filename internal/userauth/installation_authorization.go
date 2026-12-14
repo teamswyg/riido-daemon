@@ -20,14 +20,17 @@ func (c *Client) BeginInstallationAuthorization(ctx context.Context, key Install
 	return c.beginInstallation(ctx, key, sign, "", "")
 }
 
-func (c *Client) BeginWorkspaceWriteAuthorization(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string) (*Authorization, error) {
+func (c *Client) BeginWorkspaceWriteAuthorization(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string, optional ...string) (*Authorization, error) {
 	if len(c.config.Scopes) != 1 || !IsWriteScope(c.config.Scopes[0]) || !threadReadID(workspace) || !threadReadID(parent) {
 		return nil, failure("INVALID_CONFIG")
 	}
-	return c.beginInstallation(ctx, key, sign, workspace, parent)
+	if !validOffer(c.config.Scopes[0], optional) {
+		return nil, failure("INVALID_CONFIG")
+	}
+	return c.beginInstallation(ctx, key, sign, workspace, parent, optional...)
 }
 
-func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string) (*Authorization, error) {
+func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string, optional ...string) (*Authorization, error) {
 	if err := c.validateInstallationConfiguration(key, sign); err != nil {
 		return nil, err
 	}
@@ -37,7 +40,7 @@ func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sig
 	}
 	address, _ := url.Parse(a.URL)
 	query := address.Query()
-	intent, err := c.createBoundInstallationIntent(a.ctx, key, query, workspace, parent)
+	intent, err := c.createBoundInstallationIntent(a.ctx, key, query, workspace, parent, optional)
 	if err != nil {
 		a.Close()
 		return nil, err
@@ -48,6 +51,7 @@ func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sig
 	}
 	challenge, _ := base64.RawURLEncoding.DecodeString(intent.Challenge)
 	digest := sha256.Sum256(challenge)
+	a.offered = append([]string(nil), optional...)
 	a.installation = &installationAuthorization{sign: sign, proof: InstallationProof{
 		Resource: c.config.Resource, ClientID: c.config.ClientID, Intent: intent.ID,
 		ChallengeHash: hex.EncodeToString(digest[:]), KeyFingerprint: key.KeyFingerprint,

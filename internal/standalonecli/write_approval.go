@@ -17,9 +17,7 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 	if !userauth.IsWriteScope(scope) || submit == nil {
 		return userapi.ErrInvalidRequest
 	}
-	slots, ok := s.store.(interface {
-		workspaceWriteStore(string, string, string) (userauth.CredentialStore, error)
-	})
+	slots, ok := s.store.(writeSlots)
 	if !ok {
 		return userauth.ErrStoreLocked
 	}
@@ -32,6 +30,7 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 		return err
 	}
 	manager := userauth.NewManager(writer, slot)
+	var selected []userauth.Credential
 	grant, err := manager.WorkspaceWriteAccess(ctx, scope, func() (userauth.Credential, error) {
 		if s.openBrowser == nil {
 			return userauth.Credential{}, ErrWriteConsentRequired
@@ -40,9 +39,10 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 		if err != nil {
 			return userauth.Credential{}, err
 		}
+		optional := missingScopes(ctx, slots, workspace, parent, scope)
 		flow, err := writer.BeginWorkspaceWriteAuthorization(ctx, installKey, func(ctx context.Context, proof userauth.InstallationProof) (string, error) {
 			return s.store.SignInstallationProof(ctx, installKey, proof)
-		}, workspace, parent)
+		}, workspace, parent, optional...)
 		if err != nil {
 			return userauth.Credential{}, err
 		}
@@ -50,9 +50,16 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 		if err := s.openApproval(ctx, flow.URL); err != nil {
 			return userauth.Credential{}, ErrBrowserUnavailable
 		}
-		return flow.Wait(ctx)
+		first, others, err := flow.WaitWorkspaceSelection(ctx)
+		selected = others
+		return first, err
 	})
+	// Never hold two write-slot locks at once. Save only still-empty slots.
 	if err != nil {
+		discardSelection(ctx, writer, selected)
+		return err
+	}
+	if err = saveSelection(ctx, writer, slots, workspace, parent, selected); err != nil {
 		return err
 	}
 	if grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
