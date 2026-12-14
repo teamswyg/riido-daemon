@@ -1539,7 +1539,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "RIID-9215 Terminal confirmation is available for a single attachment, the complete versioned trash tree, and workspace or team creation and renaming. Show the target first. Require the exact word 삭제 for a trash tree and y or Y for other actions. Enter without confirmation cancels. Workspace and team deletion, invitations and role changes require a browser decision. Agents can only hand off a pinned deletion target for manual review."
+          "text": "RIID-9215 Terminal confirmation is available for a single attachment, the complete versioned trash tree, and workspace or team creation and renaming. Show the target first. Require the exact word 삭제 for a trash tree and y or Y for other actions. Enter without confirmation cancels. A foreground prompt must show the target and irreversible deletion warning even in plain mode or TERM=dumb. If the preview cannot be printed, stop before requesting confirmation. Report cancellation once and retain the unsuccessful exit code. Workspace and team deletion, invitations and role changes require a browser decision. Agents can only hand off a pinned deletion target for manual review."
         },
         {
           "kind": "paragraph",
