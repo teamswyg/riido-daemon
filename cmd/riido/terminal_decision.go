@@ -20,13 +20,22 @@ import (
 func (c contextIO) canDecide(a contextcli.Args) bool {
 	in, _ := c.stdin.(*os.File)
 	out, _ := c.stderr.(*os.File)
-	return !a.NoInput && !a.JSON && c.environment().Mode != contextcli.ModeAgent && in != nil && out != nil && cliui.ForegroundTerminal(in) && cliui.ForegroundTerminal(out)
+	return !a.NoInput && !a.JSON && in != nil && out != nil && cliui.ForegroundTerminal(in) && cliui.ForegroundTerminal(out) && c.environment().Mode != contextcli.ModeAgent
+}
+
+// A foreground decision needs its target and warning even when styling is off.
+// Callers gate the prompt with canDecide, independently of color support.
+func (c contextIO) decisionLine(kind, message string) error {
+	if c.stderr == nil {
+		return io.ErrClosedPipe
+	}
+	_, err := fmt.Fprintln(c.stderr, humanTerminal(c.stderr).ApprovalSignal(kind), message)
+	return err
 }
 
 func (c contextIO) signal(kind, message string) {
-	t := humanTerminal(c.stderr)
-	if t.Interactive {
-		fmt.Fprintln(c.stderr, t.ApprovalSignal(kind), message)
+	if humanTerminal(c.stderr).Interactive || c.canDecide(contextcli.Args{}) {
+		_ = c.decisionLine(kind, message)
 	}
 }
 
@@ -78,16 +87,20 @@ func askDecision(ctx context.Context, in io.Reader, out io.Writer, term cliui.Te
 }
 
 func (c contextIO) decisionError(err error) error {
-	if errors.Is(err, standalonecli.ErrDecisionCancelled) {
-		c.signal("cancelled", "요청을 취소했습니다.")
+	kind, message := "failed", "확인을 완료하지 못해 요청을 중단했습니다."
+	switch {
+	case errors.Is(err, standalonecli.ErrDecisionCancelled):
+		kind, message = "cancelled", "요청을 취소했습니다."
+	case errors.Is(err, standalonecli.ErrDecisionUnknown):
+		message = "처리 결과를 확인하지 못했습니다. 다시 요청하기 전에 결과를 확인하세요."
+	default:
+		err = standalonecli.ErrDecisionFailed
+	}
+	if c.decisionLine(kind, message) != nil {
 		return err
 	}
-	if errors.Is(err, standalonecli.ErrDecisionUnknown) {
-		c.signal("failed", "처리 결과를 확인하지 못했습니다. 다시 요청하기 전에 결과를 확인하세요.")
-		return err
-	}
-	c.signal("failed", "확인을 완료하지 못해 요청을 중단했습니다.")
-	return standalonecli.ErrDecisionFailed
+	// main must not print a second, untranslated error after the user-facing line.
+	return errors.Join(reportedExit{code: 1}, err)
 }
 
 // Fetch every page against the same immutable preview before asking for input.

@@ -74,13 +74,17 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 			if err != nil {
 				return c.decisionError(err)
 			}
-			c.signal("info", fmt.Sprintf("워크스페이스 %s에서 하위 작업을 포함해 총 %d개를 삭제합니다.", args.Workspace, len(items)))
+			if err := c.decisionLine("info", fmt.Sprintf("워크스페이스 %s에서 하위 작업을 포함해 총 %d개를 삭제합니다.", args.Workspace, len(items))); err != nil {
+				return c.decisionError(err)
+			}
 			for _, v := range items {
 				if _, err := fmt.Fprintf(c.stderr, "  %s  %q\n", v.ID, v.Title); err != nil {
 					return c.decisionError(err)
 				}
 			}
-			c.signal("destructive", "영구 삭제하면 복구할 수 없습니다.")
+			if err := c.decisionLine("destructive", "영구 삭제하면 복구할 수 없습니다."); err != nil {
+				return c.decisionError(err)
+			}
 			target := standalonecli.TerminalTarget{Action: "trash-delete", Workspace: args.Workspace, Component: id, Version: version}
 			completed, e = session.TryTerminalDecision(ctx, target, c.confirmDecision(ctx, "계속하려면 ‘삭제’를 입력하세요. 취소하려면 Enter를 누르세요.", true))
 			if e != nil {

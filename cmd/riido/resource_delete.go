@@ -55,8 +55,12 @@ func (c contextIO) runResourceDelete(raw []string) error {
 	if !p.Completed && confirm {
 		interactive := c.canDecide(a)
 		if interactive {
-			c.signal("info", fmt.Sprintf("작업 %q (%s)\n  첨부 파일 %q (%d바이트)", p.Title, p.Work, p.Name, p.Size))
-			c.signal("destructive", "영구 삭제하면 복구할 수 없습니다.")
+			if err := c.decisionLine("info", fmt.Sprintf("작업 %q (%s)\n  첨부 파일 %q (%d바이트)", p.Title, p.Work, p.Name, p.Size)); err != nil {
+				return c.decisionError(err)
+			}
+			if err := c.decisionLine("destructive", "영구 삭제하면 복구할 수 없습니다."); err != nil {
+				return c.decisionError(err)
+			}
 			target := standalonecli.TerminalTarget{Action: "attachment-delete", Team: p.Team, Component: p.Work, File: p.ID, Version: p.Version}
 			p.Completed, err = session.TryTerminalDecision(ctx, target, c.confirmDecision(ctx, "첨부 파일을 영구 삭제할까요? (y/N)", false))
 			if err != nil {
