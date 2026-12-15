@@ -18,6 +18,7 @@ type WorkFields struct {
 	PriorityID     *string   `json:"priorityId,omitempty"`
 	PriorityScore  *float64  `json:"priorityScore,omitempty"`
 	Title          *string   `json:"title,omitempty"`
+	TemplateID     *string   `json:"templateId,omitempty"`
 	Description    *string   `json:"description,omitempty"`
 	StatusID       *string   `json:"statusId,omitempty"`
 	AddMember      *string   `json:"addMember,omitempty"`

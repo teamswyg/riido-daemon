@@ -114,6 +114,8 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		userOnly("meeting link-delete", "미팅에서 링크를 삭제합니다."),
 		userOnly("meeting card-delete", "미팅 보드에서 항목을 삭제합니다."),
 		userOnly("meeting card-convert", "보드 항목을 같은 팀의 작업으로 전환합니다."),
+		userOnly("work templates", "팀의 문서 템플릿 목록을 조회합니다."),
+		userOnly("work template get", "ID로 팀 문서 템플릿 본문을 조회합니다."),
 		userOnly("meeting templates", "팀 미팅 템플릿과 반복 일정을 조회합니다."),
 		userOnly("meeting from-template", "템플릿으로 미팅 한 건을 만듭니다."),
 		userOnly("meeting repeat", "템플릿의 반복 일정을 설정합니다."),
@@ -222,7 +224,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 	for _, sub := range []string{"get", "tree", "relations", "comments", "activity", "search"} {
 		commands = append(commands, agentRead("work "+sub))
 	}
-	commands = append(commands, CommandCapability{Name: "work create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스별 작업 변경 승인으로 팀에 작업을 생성합니다."})
+	commands = append(commands, CommandCapability{Name: "work create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "팀에 작업을 만들고 --template-id로 문서 템플릿을 적용할 수 있습니다."})
 	commands = append(commands, CommandCapability{Name: "work update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "제목·상태를 변경하거나 작업 관리 권한으로 본문·참여자·라벨·우선순위·추정치를 편집합니다."})
 	for _, sub := range []string{"work start", "work done"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스 작업 권한으로 제목이나 팀 상태를 변경합니다."})

@@ -46,6 +46,8 @@ func runWork(c contextIO, args []string) error {
 		return c.runContextRead(agentExplicitWorkCall(sub), args[1:])
 	}
 	switch sub {
+	case "templates", "template":
+		return c.runWorkTemplates(sub, args[1:])
 	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
 	case "move":
