@@ -63,7 +63,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 				note += "; user mode는 작업 ID와 --team-id만 지원합니다"
 			}
 			if name == "work comments" {
-				note += "; user mode는 작업 ID와 --team-id, --page/--limit을 사용하고 --kind 선택 시 source version으로 이어 읽습니다; agent mode의 구형 스냅샷은 고정 20개 --cursor, 새 맥락은 parts의 context part 명령으로 이어 읽습니다; 명시적 추가 조회는 현재 권한으로 --page/--limit/--version을 사용합니다"
+				note += "; 개인 모드에서 --locator-version 2와 --workspace로 프로젝트와 목표를 조회합니다. 작업과 하위 작업은 --team-id, 백로그와 대기는 --kind backlog 또는 --kind intake를 함께 사용합니다. --page/--limit으로 조회하고 --kind 선택 시 source version으로 이어 읽습니다; agent mode의 구형 스냅샷은 고정 20개 --cursor, 새 맥락은 parts의 context part 명령으로 이어 읽습니다; 명시적 추가 조회는 현재 권한으로 --page/--limit/--version을 사용합니다"
 			}
 			if name == "context get" {
 				note += "; agent mode는 data.snapshot_id/captured_at으로 서버 스냅샷을 식별합니다; 새로 조회한 자료 시각이나 권한을 뜻하지 않으며 changes 비교에는 새 서버 API가 필요합니다"
@@ -236,7 +236,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 팀에서 작업 키와 제목을 페이지 단위로 조회합니다."})
 	}
 	commands = append(commands, CommandCapability{Name: "work branch", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업에 저장된 Git 브랜치명을 출력합니다."})
-	commands = append(commands, CommandCapability{Name: "work replies", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업 ID, --team-id, --comment-id가 필요합니다; 기존 component 조회에는 페이지가 없고 --kind 선택 시 --page/--limit과 원 --version을 사용합니다; 서버 댓글 조회 계약 배포가 필요합니다"})
+	commands = append(commands, CommandCapability{Name: "work replies", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 원댓글의 --comment-id를 지정합니다. 프로젝트와 목표는 --locator-version 2와 --workspace를 사용하며 팀의 작업은 --team-id를 함께 사용합니다; 기존 component 조회에는 페이지가 없고 --kind 선택 시 --page/--limit과 원 --version을 사용합니다; 서버 댓글 조회 계약 배포가 필요합니다"})
 	commands = append(commands, CommandCapability{Name: "work body", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업 ID, --team-id, 원 version·byte offset으로 본문과 큰 typed 자료를 읽습니다; contentPage.selector는 댓글의 --comment-id/--page/--comments-limit 또는 미팅 보드의 --board-cursor/--board-limit으로 보존하세요; 서버 read-scope 계약 배포가 필요합니다; agent mode는 현재 권한의 live 부분 자료이며 work get의 version을 사용합니다"})
 	commands = append(commands, agentRead("agents list"), agentRead("agents show"))
 	commands = append(commands, agentRead("meeting list"), agentRead("meeting get"), CommandCapability{Name: "meeting delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "일반 미팅을 확인한 뒤 별도 워크스페이스 동의로 휴지통에 옮깁니다."})
