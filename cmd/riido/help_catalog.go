@@ -84,6 +84,8 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다.", workMoveUsage, nil, "riido work move RD-22 --workspace <ID> --team-id <ID> --milestone-id <ID> --dry-run"},
 			{"batch", "여러 작업의 시작·완료·보관·복구를 미리 확인하고 적용합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
 			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
+			{"templates", "팀의 문서 템플릿 목록을 봅니다.", workTemplatesUsage, nil, ""},
+			{"template get", "선택한 템플릿의 본문을 미리 봅니다.", workTemplateGetUsage, nil, ""},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
 			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"delete", "미리 본 휴지통 항목의 영구 삭제를 브라우저에서 승인합니다.", deletionConfirmationUsage, nil, ""},
