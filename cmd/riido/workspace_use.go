@@ -38,13 +38,13 @@ func (c contextIO) selectWorkspace(requestID string, args contextcli.Args, setti
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	item, err := session.Workspace(ctx, id)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	if err = settings.store.Set(ctx, settings.resolved, "workspace", item.ID); err != nil {
 		return c.fail(args.JSON, requestID, settingsError(err))

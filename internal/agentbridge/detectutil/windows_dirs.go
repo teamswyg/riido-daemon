@@ -17,6 +17,12 @@ func windowsWellKnownDirs() []string {
 	}
 	if localAppData := strings.TrimSpace(os.Getenv("LOCALAPPDATA")); localAppData != "" {
 		dirs = append(dirs, filepath.Join(localAppData, "Programs"))
+		if filepath.IsAbs(localAppData) {
+			dirs = append(dirs, filepath.Join(localAppData, "Microsoft", "WinGet", "Links"))
+		}
+	}
+	if programs := os.Getenv("ProgramFiles"); filepath.IsAbs(programs) {
+		dirs = append(dirs, filepath.Join(programs, "WinGet", "Links"))
 	}
 	return dirs
 }

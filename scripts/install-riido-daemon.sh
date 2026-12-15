@@ -97,25 +97,62 @@ copy_tree() {
     cp -R "$1" "$2"
   fi
 }
-install_package_files() {
-  src="$1"
+# Keep the previous user package on this filesystem until every replacement
+# succeeds. The macOS updater uses the same exclusive directory.
+install_lock=""
+replacing=""
+cleanup() {
+  result=$?
+  trap - EXIT HUP INT TERM
+  rm -rf "$tmp_dir" || echo "설치 임시 폴더 정리 실패" >&2
+  [ -n "$install_lock" ] || exit "$result"
+  if [ "$result" != 0 ]; then
+    failed=""
+    for name in $replacing; do
+      case "$name" in
+        riido) rm -f "$install_dir/riido" || failed=yes ;;
+        "$helper_bundle") rm -rf "$install_dir/$helper_bundle" || failed=yes ;;
+        *) rm -f "$install_dir/$name" || failed=yes ;;
+      esac
+    done
+    for name in riido VERSION "$helper_bundle" "$helper_manifest" "$channel_marker"; do
+      if [ -e "$install_lock/$name" ] || [ -L "$install_lock/$name" ]; then
+        mv "$install_lock/$name" "$install_dir/$name" || failed=yes
+      fi
+    done
+    if [ -n "$failed" ]; then
+      echo "이전 설치 파일을 복구하지 못했습니다. $install_lock 폴더를 보존하고 지원팀에 문의하세요." >&2
+      exit "$result"
+    fi
+  fi
+  rm -rf "$install_lock"
+  exit "$result"
+}
+
+install_user_package() {
+  src="$tmp_dir/package"
+  mkdir -m 700 "$install_dir/.riido-install.lock" || fail "다른 설치가 진행 중이거나 복구가 필요합니다. .riido-install.lock 폴더를 보존하세요."
+  install_lock="$install_dir/.riido-install.lock"
+  for file in riido VERSION "$helper_manifest" "$channel_marker"; do
+    if [ -d "$install_dir/$file" ] && [ ! -L "$install_dir/$file" ]; then
+      fail "설치 파일 위치에 폴더가 있습니다. $install_dir/$file"
+    fi
+  done
+  for name in VERSION "$helper_bundle" "$helper_manifest" "$channel_marker" riido; do
+    if [ -e "$install_dir/$name" ] || [ -L "$install_dir/$name" ]; then
+      mv "$install_dir/$name" "$install_lock/$name"
+    fi
+    replacing="$name $replacing"
+  done
   if [ -f "$src/VERSION" ]; then
     cp "$src/VERSION" "$install_dir/VERSION"
-  else
-    rm -f "$install_dir/VERSION"
   fi
-  rm -rf "$install_dir/$helper_bundle.new"
   if [ -d "$src/$helper_bundle" ]; then
-    copy_tree "$src/$helper_bundle" "$install_dir/$helper_bundle.new"
-    rm -rf "$install_dir/$helper_bundle"
-    mv "$install_dir/$helper_bundle.new" "$install_dir/$helper_bundle"
+    copy_tree "$src/$helper_bundle" "$install_dir/$helper_bundle"
     cp "$src/$helper_manifest" "$install_dir/$helper_manifest"
-    return
   fi
-  # A package without the helper must not leave an older helper beside the
-  # new binary; the CLI rejects a helper from another version.
-  rm -rf "$install_dir/$helper_bundle"
-  rm -f "$install_dir/$helper_manifest"
+  write_channel_marker
+  install -m 0755 "$src/riido" "$install_dir/riido"
 }
 install_linux_custody() {
   mode="${RIIDO_DAEMON_LINUX_CUSTODY:-auto}"
@@ -202,8 +239,21 @@ print_next_steps() {
 link_staging_command() {
   [ "$channel" = staging ] || return 0
   mkdir -p "$link_dir"
-  rm -f "$link_dir/$command_name"
-  ln -s "$install_dir/riido" "$link_dir/$command_name"
+  if [ -L "$link_dir/$command_name" ] && [ "$(readlink "$link_dir/$command_name")" = "$install_dir/riido" ]; then
+    return 0
+  fi
+  if [ ! -e "$link_dir/$command_name" ] && [ ! -L "$link_dir/$command_name" ]; then
+    ln -s "$install_dir/riido" "$link_dir/$command_name"
+    return 0
+  fi
+  link_stage="$(mktemp -d "$link_dir/.riido-link.XXXXXXXX")"
+  ln -s "$install_dir/riido" "$link_stage/$command_name"
+  if [ "$os" = darwin ]; then
+    mv -fh "$link_stage/$command_name" "$link_dir/$command_name"
+  else
+    mv -fT "$link_stage/$command_name" "$link_dir/$command_name"
+  fi
+  rmdir "$link_stage"
 }
 write_channel_marker() {
   if [ "$channel" = staging ]; then
@@ -235,7 +285,8 @@ main() {
     base_url="https://github.com/$repo/releases/download/$resolved_version"
   fi
   tmp_dir="$(mktemp -d)"
-  trap 'rm -rf "$tmp_dir"' EXIT
+  trap cleanup EXIT
+  trap 'exit 1' HUP INT TERM
   curl -fsSL "$base_url/$asset" -o "$tmp_dir/$asset"
   curl -fsSL "$base_url/SHA256SUMS" -o "$tmp_dir/SHA256SUMS"
   sha256_check "$tmp_dir/$asset" "$tmp_dir/SHA256SUMS"
@@ -261,15 +312,17 @@ main() {
       rmdir "$link_stage"
     fi
   else
-    rm -f "$install_dir/riido"
-    install -m 0755 "$tmp_dir/package/riido" "$install_dir/riido"
-    install_package_files "$tmp_dir/package"
-    write_channel_marker
+    install_user_package
     if [ "$os" = linux ] && [ -d "$tmp_dir/package/linux-custody" ]; then
       echo "사용자 전용 설치입니다. 개인 로그인 설치에는 systemd와 TPM 2.0이 필요합니다."
     fi
   fi
   link_staging_command
+  if [ -n "$install_lock" ]; then
+    completed_lock="$install_lock"
+    install_lock=""
+    rm -rf "$completed_lock"
+  fi
   echo "riido-daemon installed: $install_dir/riido"
   [ "$channel" != staging ] || echo "riido-staging command: $link_dir/$command_name"
   echo "riido-daemon version: $resolved_version"

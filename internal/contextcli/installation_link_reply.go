@@ -17,6 +17,9 @@ func DecodeCLIInstallationLinkReply(raw []byte, method string) (CLIInstallationL
 		if _, err := cliLinkIPCObject(fields["error"], "code"); err != nil {
 			return CLIInstallationLinkData{}, fail
 		}
+		if method == IPCMethodCLIInstallationLinkReady && reply.Error.Code == "LINK_DEVICE_NOT_READY" {
+			return CLIInstallationLinkData{}, &CLIInstallationLinkError{Code: "LINK_DEVICE_NOT_READY"}
+		}
 		// Never propagate arbitrary local process text to CLI diagnostics.
 		return CLIInstallationLinkData{}, &CLIInstallationLinkError{Code: "LINK_DAEMON_REJECTED"}
 	}
@@ -30,7 +33,7 @@ func DecodeCLIInstallationLinkReply(raw []byte, method string) (CLIInstallationL
 		if reply.Data.IntentID == "" || !reply.Data.Confirmed {
 			return CLIInstallationLinkData{}, fail
 		}
-	} else if method != IPCMethodCLIInstallationLinkInfo {
+	} else if method != IPCMethodCLIInstallationLinkInfo && method != IPCMethodCLIInstallationLinkReady {
 		return CLIInstallationLinkData{}, fail
 	}
 	if _, err := cliLinkIPCObject(fields["data"], keys...); err != nil {

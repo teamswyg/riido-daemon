@@ -96,7 +96,10 @@ func runUpdate(c contextIO, raw []string) error {
 		data.UpdateNeeded, data.NewerInstalled = false, true
 	}
 	if data.UpdateNeeded && !args.Bool("--check") {
-		if err = selfupdate.Install(staged, root); err != nil {
+		if err = selfupdate.Install(staged, root, current); err != nil {
+			if errors.Is(err, selfupdate.ErrRecovery) || errors.Is(err, selfupdate.ErrInstallLocked) {
+				return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnavailable, "다른 설치가 진행 중이거나 이전 설치를 복구해야 합니다", "진행 중인 설치가 끝난 후 다시 시도하세요. 계속 실패하면 설치 폴더의 .riido-install.lock을 보존하고 지원팀에 문의하세요"))
+			}
 			return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnavailable, "새 버전으로 바꾸지 못했습니다", "riido update 를 다시 실행하거나 설치 스크립트로 다시 설치하세요"))
 		}
 		data.Updated = true

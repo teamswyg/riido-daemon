@@ -15,11 +15,12 @@ import (
 const (
 	commentTarget      = " --work <KEY|ID> --workspace <WORKSPACE-ID>|--team-id <TEAM-ID>"
 	commentOptions     = " --idempotency-key <KEY> [--dry-run] [--json]"
-	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT>" + commentOptions
-	commentReplyUsage  = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT>" + commentOptions
+	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT> [--once]" + commentOptions
+	commentReplyUsage  = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT> [--once]" + commentOptions
 	commentUpdateUsage = "riido comment update" + commentTarget + " --comment-id <ID> --body <TEXT>" + commentOptions
 	commentDeleteUsage = "riido comment delete" + commentTarget + " --comment-id <ID>" + commentOptions
-	commentUsage       = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage
+	commentReactUsage  = "riido comment react" + commentTarget + " --comment-id <ID> --emoji <EMOJI>" + commentOptions
+	commentUsage       = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage + "\n" + commentReactUsage
 )
 
 func runComment(c contextIO, raw []string) error {
@@ -42,13 +43,16 @@ func runComment(c contextIO, raw []string) error {
 	case "update":
 		usage = commentUpdateUsage
 		values = append(values, "--comment-id", "--body")
+	case "react":
+		usage = commentReactUsage
+		values = append(values, "--comment-id", "--emoji")
 	case "delete":
 		usage = commentDeleteUsage
 		values = append(values, "--comment-id")
 	default:
 		return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 명령을 확인하세요", commentUsage))
 	}
-	args, err := c.parseUserWorkArgs(raw[1:], contextcli.ArgSpec{Values: values, Bools: []string{"--dry-run"}}, true)
+	args, err := c.parseUserWorkArgs(raw[1:], contextcli.ArgSpec{Values: values, Bools: []string{"--dry-run", "--once"}}, true)
 	if err != nil {
 		return fail(err)
 	}
@@ -66,12 +70,12 @@ func runComment(c contextIO, raw []string) error {
 		return fail(err)
 	}
 	body, key := args.Value("--body"), args.Value("--idempotency-key")
-	if (action != "delete" && strings.TrimSpace(body) == "") || key == "" || (action == "reply" && args.Value("--parent-id") == "") || ((action == "delete" || action == "update") && args.Value("--comment-id") == "") {
+	if (action != "delete" && action != "react" && strings.TrimSpace(body) == "") || (action == "react" && strings.TrimSpace(args.Value("--emoji")) == "") || key == "" || (action == "reply" && args.Value("--parent-id") == "") || ((action == "delete" || action == "update" || action == "react") && args.Value("--comment-id") == "") {
 		return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 변경에 필요한 입력을 확인하세요", usage))
 	}
 	service, openErr := c.openUserSession(args)
 	if openErr != nil {
-		return fail(userAuthError(openErr))
+		return fail(userAuthErrorFor(args, openErr))
 	}
 	timeout := args.Timeout
 	if !dryRun && !args.HasValue("--timeout") {
@@ -79,8 +83,17 @@ func runComment(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{Action: strings.ToUpper(action), Body: body, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
+	if args.Bool("--once") && !dryRun {
+		if (action != "add" && action != "reply") || !c.canDecide(args) {
+			return fail(contextcli.Fail(contextcli.CodeUsage, "한 번만 허용하려면 개인 터미널에서 댓글 또는 답글을 작성하세요.", usage))
+		}
+		service = service.WithOneTimeConfirmation(c.confirmDecision(ctx, fmt.Sprintf("작업 %q에 내 이름으로 댓글을 한 번 작성할까요? (y/N)", target), false))
+	}
+	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{Emoji: args.Value("--emoji"), Action: strings.ToUpper(action), Body: body, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
 	if writeErr != nil {
+		if isDecisionError(writeErr) {
+			return c.decisionError(writeErr)
+		}
 		var remote *userauth.Error
 		if errors.As(writeErr, &remote) {
 			switch remote.Code {
@@ -92,9 +105,17 @@ func runComment(c contextIO, raw []string) error {
 				return fail(contextcli.Fail(contextcli.CodeUnavailable, "댓글 변경 결과를 확인할 수 없습니다", "동일한 --idempotency-key와 본문으로 재시도하세요"))
 			}
 		}
-		return fail(userAuthError(writeErr))
+		return fail(userAuthErrorFor(args, writeErr))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, result), func(w io.Writer, _ any) {
+		if result.Emoji != "" {
+			if result.DryRun {
+				fmt.Fprintf(w, "반응 미리보기 · 작업 %q · 댓글 %q · %s\n", result.WorkID, result.TargetCommentID, result.Emoji)
+			} else {
+				fmt.Fprintf(w, "댓글 %q에 %s 반응을 남겼습니다.\n", result.CommentID, result.Emoji)
+			}
+			return
+		}
 		if result.DryRun {
 			if result.TargetCommentID != "" {
 				fmt.Fprintf(w, "%s · 댓글 %s\n", action, result.TargetCommentID)

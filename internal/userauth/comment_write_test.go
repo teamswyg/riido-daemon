@@ -96,10 +96,15 @@ func TestTransientCommentBrowserApprovalAndFixedMutation(t *testing.T) {
 }
 
 func TestWorkspaceCommentChangeUsesApprovedActionAndTarget(t *testing.T) {
-	for _, action := range []string{"REPLY", "UPDATE", "DELETE"} {
+	for _, action := range []string{"REPLY", "UPDATE", "DELETE", "REACT"} {
 		t.Run(action, func(t *testing.T) {
 			change := CommentWrite{Action: action, ExpectedUserID: "account", TeamID: "team", ComponentID: "task", WorkspaceID: "workspace", ParentGrantID: "login", Key: "retry"}
-			if action != "DELETE" {
+			if action == "REACT" {
+				change.Emoji = "👍"
+				if change.Scope() != ReactionWriteScope {
+					t.Fatal(change.Scope())
+				}
+			} else if action != "DELETE" {
 				change.Body = "text"
 			}
 			change.CommentID = "own_comment"

@@ -16,7 +16,7 @@ Proves provider executable discovery and child process PATH propagation without 
 | --- | --- | --- | --- |
 | 1 | process PATH | standalone executables preserve process PATH order before augmented directories; app-managed helpers remain fallbacks unless explicitly pinned | `process-path-first`, `lookpath-first` |
 | 2 | login-shell PATH | user login-shell PATH is read once per process and skipped safely when unavailable | `login-shell-read`, `login-shell-cache`, `login-shell-timeout` |
-| 3 | well-known install dirs | Windows native .local/bin, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS app-managed Codex/Claude executable directories are appended | `windows-native-user`, `well-known-homebrew`, `well-known-user`, `well-known-provider`, `node-version-manager`, `macos-app-resources`, `chatgpt-bundled-codex-test`, `desktop-app-only-test`, `claude-ready-runtime-test` |
+| 3 | well-known install dirs | Windows native .local/bin and WinGet command links, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS app-managed Codex/Claude executable directories are appended | `windows-native-user`, `windows-winget-links`, `well-known-homebrew`, `well-known-user`, `well-known-provider`, `node-version-manager`, `macos-app-resources`, `chatgpt-bundled-codex-test`, `desktop-app-only-test`, `claude-ready-runtime-test` |
 
 ## Rules
 
@@ -33,6 +33,7 @@ Proves provider executable discovery and child process PATH propagation without 
 
 - explicit provider executable overrides are pins and fail closed
 - minimal daemon PATH is widened for unset overrides
+- Windows Claude Code installed by WinGet is found in the same terminal through command links or the registered portable install location
 - Windows native Claude Code is found in .local/bin even when process PATH predates installation
 - macOS daemon discovery accepts app-managed Codex and ready native Claude helpers after standalone CLI candidates
 - app discovery preserves the native provider auth/config homes and does not install providers

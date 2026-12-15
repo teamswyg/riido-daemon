@@ -21,17 +21,18 @@ func TestTransferHostRejectsUntrustedStagingApps(t *testing.T) {
 				app := filepath.Join(dir, version+".app")
 				contents := filepath.Join(app, "Contents")
 				bin := filepath.Join(contents, "MacOS", "fixture")
-				if err := os.MkdirAll(filepath.Dir(bin), 0755); err != nil {
+				if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 					t.Fatal(err)
 				}
 				info := fmt.Sprintf(`<?xml version="1.0"?><plist version="1.0"><dict>
 <key>CFBundlePackageType</key><string>APPL</string><key>CFBundleExecutable</key><string>fixture</string>
 <key>CFBundleIdentifier</key><string>%s</string><key>CFBundleShortVersionString</key><string>%s</string></dict></plist>`, tc.id, version)
-				if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(info), 0644); err != nil {
+				if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(info), 0o644); err != nil {
 					t.Fatal(err)
 				}
 				for _, args := range [][]string{
-					{"/bin/cp", "/bin/echo", bin}, {"/usr/bin/codesign", "--force", "--sign", "-", app},
+					{"/bin/cp", "/bin/echo", bin},
+					{"/usr/bin/codesign", "--force", "--sign", "-", app},
 					{"/usr/bin/codesign", "--verify", "--deep", "--strict", app},
 				} {
 					if out, err := exec.Command(args[0], args[1:]...).CombinedOutput(); err != nil {

@@ -77,13 +77,19 @@ func (c *Client) SubmitSessionWrite(ctx context.Context, grant Credential, t Ses
 }
 
 func (c *Client) exchangeSessionTicket(ctx context.Context, grant Credential, t SessionWrite, actor, readGrantID string) (string, error) {
-	if c == nil || len(c.config.Scopes) != 1 || c.config.Scopes[0] != SessionWriteScope || grant.Scope != SessionWriteScope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" || !threadReadID(actor) || !threadReadID(t.WorkspaceID) || !threadReadID(t.TaskID) || !threadReadID(t.ThreadID) {
+	scope := SessionWriteScope
+	switch t.Action {
+	case "agent-start", "agent-send", "agent-stop":
+		scope = AgentExecuteScope
+	}
+	if c == nil || len(c.config.Scopes) != 1 || c.config.Scopes[0] != scope || grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" || !threadReadID(actor) || !threadReadID(t.WorkspaceID) || !threadReadID(t.TaskID) || !threadReadID(t.ThreadID) {
 		return "", failure("UNSAFE_REQUEST")
 	}
 	if taskControlPlaneOrigin(c.config.Resource) == "" {
 		return "", ErrThreadReadUnsupported
 	}
-	if t.Action == "push" && !threadReadID(readGrantID) || t.Action != "push" && readGrantID != "" {
+	needsParent := t.Action == "push" || scope == AgentExecuteScope
+	if needsParent && !threadReadID(readGrantID) || !needsParent && readGrantID != "" {
 		return "", failure("UNSAFE_REQUEST")
 	}
 	const mutation = `mutation CLISessionTicket($workspaceId:String!,$taskId:String!,$threadId:String!,$action:String!,$idempotencyKey:String!,$leaseId:String!,$expectedUserId:String!,$contentDigest:String,$readSessionId:String){
@@ -130,7 +136,12 @@ func (c *Client) postSessionWriteLimited(ctx context.Context, endpoint, token st
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
+	return c.doSessionWrite(req, limit, c.http.Timeout)
+}
+
+func (c *Client) doSessionWrite(req *http.Request, limit int64, timeout time.Duration) ([]byte, int, error) {
 	client := *c.http
+	client.Timeout = timeout
 	client.Jar = nil
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := client.Do(req)

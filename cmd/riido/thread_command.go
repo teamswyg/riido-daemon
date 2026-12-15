@@ -52,7 +52,7 @@ func runThread(c contextIO, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -63,7 +63,7 @@ func runThread(c contextIO, raw []string) error {
 		result, err = session.Thread(ctx, args.Workspace, work, args.Positionals[0], team)
 	}
 	if err != nil {
-		return c.fail(args.JSON, requestID, userCPReadError(err))
+		return c.fail(args.JSON, requestID, userCPReadError(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "history": result})
 	env.Warnings = append(env.Warnings, contextcli.Warning{Code: "RETAINED_HISTORY", Message: "현재 권한으로 볼 수 있는 서버 보관분입니다. 전체 과거 대화·메시지의 완전성은 보장하지 않습니다"})

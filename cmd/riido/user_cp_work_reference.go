@@ -49,9 +49,9 @@ func userCPWorkTarget(args contextcli.Args) (string, string, *contextcli.CLIErro
 	return ref.Value, "", nil
 }
 
-func userCPReadError(err error) *contextcli.CLIError {
+func userCPReadError(args contextcli.Args, err error) *contextcli.CLIError {
 	if errors.Is(err, userapi.ErrAmbiguousWorkReference) {
 		return contextcli.Fail(contextcli.CodeConflict, "표시 키에 해당하는 작업이 여러 개입니다", "표시 키와 --team-id로 범위를 좁히거나 --work <ID> --workspace <WORKSPACE-ID>를 지정하세요")
 	}
-	return userAuthError(err)
+	return userAuthErrorFor(args, err)
 }

@@ -21,7 +21,9 @@ func writeCLIInstallationLink(ctx context.Context, conn net.Conn, request *conte
 		switch {
 		case request == nil:
 			err = &contextcli.CLIInstallationLinkError{Code: "LINK_INVALID_REQUEST"}
-		case request.Method == contextcli.IPCMethodCLIInstallationLinkInfo:
+		case request.Method == contextcli.IPCMethodCLIInstallationLinkReady && settings.ExecutionCoverageGeneration == "":
+			err = &contextcli.CLIInstallationLinkError{Code: "LINK_DEVICE_NOT_READY"}
+		case request.Method == contextcli.IPCMethodCLIInstallationLinkReady || request.Method == contextcli.IPCMethodCLIInstallationLinkInfo:
 			data = client.Info()
 		case request.Method == contextcli.IPCMethodCLIInstallationLinkConfirm && request.Proof != nil:
 			data, err = client.Confirm(ctx, *request.Proof, request.Signature)

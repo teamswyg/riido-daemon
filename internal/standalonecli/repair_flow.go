@@ -157,7 +157,7 @@ func (f *repairFlow) advance(ctx context.Context, result userauth.DeviceLinkReco
 			return err
 		}
 		address := f.pending.Resource + "/oauth/cli/installation-repairs/" + f.pending.RequestID + "/authorize"
-		if err := f.service.openBrowser(ctx, address); err != nil {
+		if err := f.service.openApproval(ctx, address); err != nil {
 			return ErrBrowserUnavailable
 		}
 		f.opened = true

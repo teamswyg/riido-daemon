@@ -6,6 +6,8 @@
 
 Claude Code, Codex, OpenClaw, and Cursor Agent are not included in Riido package artifacts. Riido detects, registers, and verifies user-installed external CLIs, including macOS executables managed by an installed ChatGPT/Codex or Claude desktop app when no standalone CLI is found.
 
+Run `riido setup` to choose an AI tool, see whether Riido detects it, and install a missing tool with a supported package manager. Installation requires confirmation in a foreground terminal. `riido setup --check` only lists status. For a single tool use `riido setup claude` or `riido setup --check claude`. A detected executable may still need a separate provider login.
+
 | Provider | Default executable | Override env |
 | --- | --- | --- |
 | Claude Code | `claude` | `RIIDO_CLAUDE_PATH` |

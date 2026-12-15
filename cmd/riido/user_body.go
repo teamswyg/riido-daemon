@@ -39,20 +39,20 @@ func (c contextIO) runUserResourceBody(raw []string, kind string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if version, _ := userLocatorVersion(args); version == 2 {
 		page, err := session.BodyV2(ctx, userV2Reference(args, q.ComponentID, q.TeamID), q)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "body": page}), bodyPageView(c.stdout, page.ReadBodyPage))
 	}
 	page, err := session.Body(ctx, q, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "body": page}), bodyPageView(c.stdout, page))
 }
