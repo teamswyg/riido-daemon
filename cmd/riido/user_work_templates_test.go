@@ -87,6 +87,7 @@ func TestWorkCreateTemplateFlag(t *testing.T) {
 		ok   bool
 	}{
 		{"create --title Review --template-id t2", true},
+		{"create --title Review --template-id -abcdefghijklmnopqrst", true},
 		{"create --title Review", true},
 		{"create --title Review --description text", true},
 		{"create --title Review --template-id t2 --description text", false},
@@ -103,5 +104,56 @@ func TestWorkCreateTemplateFlag(t *testing.T) {
 		if tc.ok && strings.Contains(h.stdout.String(), "templateId") != strings.Contains(tc.args, "--template-id") {
 			t.Fatal(tc.args, h.stdout.String())
 		}
+	}
+}
+
+func TestWorkTemplateMetadataWhenBodyUnavailable(t *testing.T) {
+	const id = "-abcdefghijklmnopqrst"
+	for _, tc := range []struct {
+		name, code, returned string
+		visible, recheck     bool
+	}{
+		{"unavailable body", "conflict", id, true, true},
+		{"removed before reread", "conflict", "other", false, true},
+		{"denied", "permission_denied", id, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			service := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				var req struct{ Variables map[string]string }
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Fatal(err)
+				}
+				v := req.Variables
+				if v["workspace"] != "qa-workspace" || v["team"] != "qa-team" {
+					t.Fatal(v)
+				}
+				if calls == 1 {
+					if v["template"] != id {
+						t.Fatal("hyphenated ID lost")
+					}
+					fmt.Fprintf(w, `{"errors":[{"message":"private detail","extensions":{"code":%q}}]}`, tc.code)
+					return
+				}
+				if !tc.recheck || calls != 2 || v["template"] != "" {
+					t.Fatal("unexpected metadata query")
+				}
+				fmt.Fprintf(w, `{"data":{"getCLIWorkTemplates":[{"id":%q,"name":"요청","categoryId":"c2","categoryName":"개발","createdAt":"2026-12-15T00:00:00Z","updatedAt":"2026-12-15T00:00:00Z","categoryCreatedAt":"2026-12-14T00:00:00Z","categoryUpdatedAt":"2026-12-14T00:00:00Z","createdBy":"서윤"}]}}`, tc.returned)
+			})
+			h := newContextHarness(t, nil)
+			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
+			err := runWork(h.io, []string{"template", "get", id, "--workspace", "qa-workspace", "--team-id", "qa-team", "--json"})
+			if (err == nil) != tc.visible || calls == 0 || (calls == 2) != tc.recheck {
+				t.Fatalf("calls=%d err=%v %s", calls, err, h.stdout.String())
+			}
+			out := h.stdout.String()
+			if strings.Contains(out, "private detail") || strings.Contains(out, "서윤") != tc.visible || strings.Contains(out, `"content":`) {
+				t.Fatal(out)
+			}
+			if tc.visible && (!strings.Contains(out, "TEMPLATE_BODY_UNAVAILABLE") || !strings.Contains(out, "unavailable") || !strings.Contains(out, id)) {
+				t.Fatal(out)
+			}
+		})
 	}
 }

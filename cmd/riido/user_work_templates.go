@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -23,7 +24,7 @@ func (c contextIO) runWorkTemplates(sub workCommand, raw []string) error {
 	if get {
 		usage = workTemplateGetUsage
 	}
-	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 2, Values: []string{"--team-id"}, UniqueValues: []string{"--team-id"}})
+	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, AllowHyphenID: get, MaxPositionals: 2, Values: []string{"--team-id"}, UniqueValues: []string{"--team-id"}})
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}
@@ -48,6 +49,24 @@ func (c contextIO) runWorkTemplates(sub workCommand, raw []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	items, err := s.WorkTemplates(ctx, q)
+	bodyUnavailable := get && errors.Is(err, userapi.ErrConflict)
+	if bodyUnavailable {
+		// Confirm the template is still visible before returning metadata without a preview.
+		list, listErr := s.WorkTemplates(ctx, userapi.WorkTemplatesRequest{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID})
+		if listErr != nil {
+			return c.fail(args.JSON, id, userAuthErrorFor(args, listErr))
+		}
+		for _, item := range list {
+			if item.ID == q.TemplateID {
+				item.Content, item.Format = nil, ""
+				items, err = []userapi.WorkTemplate{item}, nil
+				break
+			}
+		}
+		if err != nil {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "템플릿을 찾을 수 없습니다", "팀의 템플릿 목록에서 현재 ID를 확인하세요"))
+		}
+	}
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
@@ -57,7 +76,15 @@ func (c contextIO) runWorkTemplates(sub workCommand, raw []string) error {
 	} else {
 		result["templates"] = items
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
+	env := contextcli.NewEnvelope(id, result)
+	if bodyUnavailable {
+		result["bodyStatus"] = "unavailable"
+		env.Warnings = append(env.Warnings, contextcli.Warning{
+			Code:    "TEMPLATE_BODY_UNAVAILABLE",
+			Message: "템플릿 본문을 불러올 수 없어 기본 정보만 표시합니다. Riido에서 본문을 확인한 뒤 다시 시도하세요.",
+		})
+	}
+	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 		if len(items) == 0 {
 			fmt.Fprintln(w, "이 팀에 문서 템플릿이 없습니다.")
 			return
@@ -67,7 +94,7 @@ func (c contextIO) runWorkTemplates(sub workCommand, raw []string) error {
 				fmt.Fprintln(w)
 			}
 			writeWorkTemplateInfo(w, item)
-			if get {
+			if get && !bodyUnavailable {
 				fmt.Fprintln(w, templatePreview(item.Content))
 			}
 		}
