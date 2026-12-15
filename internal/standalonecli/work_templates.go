@@ -2,6 +2,7 @@ package standalonecli
 
 import (
 	"context"
+
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 

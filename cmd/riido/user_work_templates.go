@@ -11,8 +11,10 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const workTemplatesUsage = "riido work templates --workspace <ID> --team-id <ID> [--json]"
-const workTemplateGetUsage = "riido work template get <ID> --workspace <ID> --team-id <ID> [--json]"
+const (
+	workTemplatesUsage   = "riido work templates --workspace <ID> --team-id <ID> [--json]"
+	workTemplateGetUsage = "riido work template get <ID> --workspace <ID> --team-id <ID> [--json]"
+)
 
 func (c contextIO) runWorkTemplates(sub workCommand, raw []string) error {
 	id := contextcli.NewRequestID()

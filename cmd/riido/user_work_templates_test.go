@@ -26,7 +26,7 @@ func TestPersonalWorkTemplates(t *testing.T) {
 		if !strings.Contains(req.Query, "getCLIWorkTemplates(") || v["workspace"] != "qa-workspace" || v["team"] != "qa-team" {
 			t.Fatal(req)
 		}
-		for _, field := range strings.Fields("templateContext templateOrder categoryOrder categoryIsDefault categoryCreatedAt categoryUpdatedAt createdAt createdBy createdById updatedAt lastUpdatedBy lastUpdatedById documentId") {
+		for field := range strings.FieldsSeq("templateContext templateOrder categoryOrder categoryIsDefault categoryCreatedAt categoryUpdatedAt createdAt createdBy createdById updatedAt lastUpdatedBy lastUpdatedById documentId") {
 			if !strings.Contains(req.Query, field) {
 				t.Fatal("missing field", field)
 			}
