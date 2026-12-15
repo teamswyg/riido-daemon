@@ -71,11 +71,12 @@ func nativeBootstrapSigner() (*securecredential.Store, error) {
 
 func (c contextIO) nativeSameDeviceAdmission(ctx context.Context, binding userauth.BootstrapRequest) (userauth.DeviceLinkApproval, error) {
 	var empty userauth.DeviceLinkApproval
-	if binding.Resource != "https://monolith.api.riido.io" {
+	profile := userauth.SameDeviceProfile(binding.Resource)
+	if profile == "" {
 		return empty, errors.New("invalid recovery resource")
 	}
-	args, e := c.parseArgs([]string{"--profile", "staging", "--json"}, contextcli.ArgSpec{})
-	if e != nil || args.APIOrigin != binding.Resource {
+	args, e := c.parseArgs([]string{"--profile", profile, "--json"}, contextcli.ArgSpec{})
+	if e != nil || args.Profile != profile || args.APIOrigin != binding.Resource {
 		return empty, errors.New("invalid recovery profile")
 	}
 	service, err := c.openUserSession(args)

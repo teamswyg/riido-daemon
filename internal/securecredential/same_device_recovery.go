@@ -24,7 +24,7 @@ func (p SameDeviceRecoveryProof) message(key InstallationPublicKey) ([]byte, err
 	if _, err := key.publicKey(); err != nil {
 		return nil, err
 	}
-	if p.Resource != "https://monolith.api.riido.io" || p.ClientID != "riido-cli" || !deviceLinkID(p.InstallationID) || !deviceLinkID(p.OwnerID) ||
+	if (p.Resource != "https://monolith.api.riido.io" && p.Resource != "https://monolith.riido.io") || p.ClientID != "riido-cli" || !deviceLinkID(p.InstallationID) || !deviceLinkID(p.OwnerID) ||
 		p.KeyFingerprint != key.KeyFingerprint || len(p.DeviceID) != 36 || !strings.HasPrefix(p.DeviceID, "dev_") || strings.Trim(p.DeviceID[4:], "0123456789abcdef") != "" {
 		return nil, ErrUnavailable
 	}

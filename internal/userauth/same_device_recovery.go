@@ -8,9 +8,22 @@ import (
 
 const sameDeviceRecoveryPath = transferPath + "/same-device-recoveries"
 
+// SameDeviceProfile binds the stored installation to exactly one managed profile.
+// A custom API endpoint cannot authorize recovery.
+func SameDeviceProfile(resource string) string {
+	switch resource {
+	case "https://monolith.api.riido.io":
+		return "staging"
+	case "https://monolith.riido.io":
+		return "production"
+	default:
+		return ""
+	}
+}
+
 func (c *Client) SameDeviceRecovery(ctx context.Context, r BootstrapRequest, signature string) (DeviceLinkApproval, bool, error) {
 	var zero DeviceLinkApproval
-	if !validDeviceLinkClient(c) || c.config.Resource != "https://monolith.api.riido.io" || r.Resource != c.config.Resource || r.ClientID != "riido-cli" ||
+	if !validDeviceLinkClient(c) || SameDeviceProfile(c.config.Resource) == "" || r.Resource != c.config.Resource || r.ClientID != "riido-cli" ||
 		!deviceLinkRandom(r.RequestID) || !deviceLinkRandom(r.RecoverySecret) {
 		return zero, false, linkFailure("BOOTSTRAP_INVALID_REQUEST")
 	}

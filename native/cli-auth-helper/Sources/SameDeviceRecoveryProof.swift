@@ -14,7 +14,8 @@ struct SameDeviceRecoveryProof: Decodable {
 
     func validate() throws {
         try scope.validate()
-        guard resource == "https://monolith.api.riido.io", deviceLinkID(installationID), deviceLinkID(ownerID),
+        guard resource == "https://monolith.api.riido.io" || resource == "https://monolith.riido.io",
+              deviceLinkID(installationID), deviceLinkID(ownerID),
               deviceID.utf8.count == 36, deviceID.hasPrefix("dev_"),
               deviceID.utf8.dropFirst(4).allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
         else { throw HelperFailure.invalid }

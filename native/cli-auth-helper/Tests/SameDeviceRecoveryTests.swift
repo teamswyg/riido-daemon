@@ -11,5 +11,10 @@ func runSameDeviceRecoveryTests() {
     let message = try! decode().message(publicKey:publicKey)
     check(installationHex(installationDigest(message))=="5477be7153066baf385906b5d112bf48e70fcb51950096a748bf7c6f998ce451","same-device proof matches server/CLI frame")
     payload["resource"]="https://monolith.riido.io"
-    check((try? decode()) == nil,"same-device recovery rejects production")
+    let production = try! decode().message(publicKey:publicKey)
+    check(installationHex(installationDigest(production))=="6852b41087e171dc9274335227195c2fec81c63c3301a7b49101d0f12ba22d4b","same-device production frame matches CLI")
+    for resource in ["https://monolith.riido.io/", "https://example.test"] {
+        payload["resource"]=resource
+        check((try? decode()) == nil,"same-device recovery rejects other resources")
+    }
 }

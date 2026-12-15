@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 // A private Desktop entry point. No request/credential material is accepted in argv.
@@ -53,8 +54,8 @@ func (c contextIO) runDesktopBootstrap(raw []string) error {
 	defer cancel()
 	var out any
 	if same {
-		if args.NoInput || args.APIOrigin != "https://monolith.api.riido.io" {
-			return c.fail(true, id, contextcli.Fail(contextcli.CodePermissionDenied, "staging 데스크톱에서 복구를 시작해 주세요", ""))
+		if profile := userauth.SameDeviceProfile(args.APIOrigin); args.NoInput || profile == "" || args.Profile != profile {
+			return c.fail(true, id, contextcli.Fail(contextcli.CodePermissionDenied, "같은 환경의 Riido 데스크톱에서 복구를 시작해 주세요", ""))
 		}
 		signer, e := nativeBootstrapSigner()
 		if e != nil {

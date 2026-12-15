@@ -17,7 +17,7 @@ type SameDeviceKey interface {
 // The protected helper signs only introduction of this device. Polls and native
 // admission use the journal's secret and cannot open a new consent.
 func (s *Service) DesktopSameDeviceRecovery(ctx context.Context, op string, raw []byte, signer SameDeviceKey) (any, error) {
-	if s.origin != "https://monolith.api.riido.io" || signer == nil {
+	if userauth.SameDeviceProfile(s.origin) == "" || signer == nil {
 		return nil, linkError("BOOTSTRAP_INVALID_REQUEST")
 	}
 	if op == "same-key" {
