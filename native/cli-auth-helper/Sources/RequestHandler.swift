@@ -104,6 +104,13 @@ struct RequestHandler {
                 let signature = try installationKeys.signTerminalDecision(proof)
                 guard !signature.isEmpty, signature.count <= 72 else { throw HelperFailure.unavailable }
                 data = HelperData(algorithm: installationAlgorithm, signature: installationBase64URL(signature))
+            case "installation-same-device-recovery-proof":
+                guard request.interactive else { throw HelperFailure.interactionRequired }
+                let proof = try SameDeviceRecoveryProof.decode(installationValue(request))
+                guard proof.scope.storageKey == request.key else { throw HelperFailure.invalid }
+                let signature = try installationKeys.signSameDeviceRecovery(proof)
+                guard !signature.isEmpty, signature.count <= 72 else { throw HelperFailure.unavailable }
+                data = HelperData(algorithm: installationAlgorithm, signature: installationBase64URL(signature))
             case "installation-transfer-repair-proof":
                 guard request.interactive else { throw HelperFailure.interactionRequired }
                 let proof = try InstallationTransferRepairProof.decode(installationValue(request))
@@ -146,6 +153,8 @@ struct RequestHandler {
                 guard try DeviceBootstrapProof.decode(bytes, now: now()).scope.storageKey == request.key else { throw HelperFailure.invalid }
             } else if request.operation == "installation-terminal-decision-proof" {
                 guard try TerminalDecisionProof.decode(bytes).scope.storageKey == request.key else { throw HelperFailure.invalid }
+            } else if request.operation == "installation-same-device-recovery-proof" {
+                guard try SameDeviceRecoveryProof.decode(bytes).scope.storageKey == request.key else { throw HelperFailure.invalid }
             } else if request.operation == "installation-transfer-repair-proof" {
                 guard try InstallationTransferRepairProof.decode(bytes).scope.storageKey == request.key else { throw HelperFailure.invalid }
             } else if request.operation == "installation-repair-proof" {
