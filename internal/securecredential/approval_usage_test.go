@@ -25,7 +25,7 @@ func TestUsageCountsOnlyDispatchedInteractiveProtection(t *testing.T) {
 		t.Fatalf("non-interactive: seen=%t err=%v", seen.Load(), err)
 	}
 	s.Interactive = true
-	for _, op := range []string{"load", "save", "delete", "confirm", "installation-key", "installation-existing-key", "installation-proof", "installation-device-link-proof", "installation-device-transfer-proof", "installation-device-bootstrap-proof", "installation-repair-proof", "installation-transfer-repair-proof"} {
+	for _, op := range []string{"load", "save", "delete", "confirm", "installation-key", "installation-existing-key", "installation-proof", "installation-device-link-proof", "installation-device-transfer-proof", "installation-device-bootstrap-proof", "installation-repair-proof", "installation-transfer-repair-proof", "installation-same-device-recovery-proof", "installation-terminal-decision-proof"} {
 		seen.Store(false)
 		if _, err := s.invoke(t.Context(), op, nil); err != nil || !seen.Load() {
 			t.Fatalf("%s: seen=%t err=%v", op, seen.Load(), err)

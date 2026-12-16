@@ -43,6 +43,6 @@ struct SameDeviceRecoveryProof: Decodable {
     }
 }
 
-extension InstallationKeyStore {
+extension UnavailableInstallationKeyStore {
     func signSameDeviceRecovery(_ proof: SameDeviceRecoveryProof) throws -> Data { throw HelperFailure.unavailable }
 }
