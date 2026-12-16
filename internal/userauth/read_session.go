@@ -25,6 +25,27 @@ func (m *Manager) WithReadSession(ctx context.Context, read func(SessionReadClie
 	if read == nil {
 		return failure("UNSAFE_REQUEST")
 	}
+	return m.withReadSession(ctx, func(client SessionReadClient, _ *CredentialBinding) error { return read(client) })
+}
+
+// WithLoginSession checks the account bound at sign-in under the same lock as
+// the live identity read. Legacy credentials need an interactive login.
+func (m *Manager) WithLoginSession(ctx context.Context, origin string, verify func(SessionReadClient, string) error) error {
+	if verify == nil {
+		return failure("UNSAFE_REQUEST")
+	}
+	return m.withReadSession(ctx, func(client SessionReadClient, binding *CredentialBinding) error {
+		if binding == nil {
+			return ErrReauthRequired
+		}
+		if binding.AuthOrigin != origin {
+			return failure("STORAGE_ERROR")
+		}
+		return verify(client, binding.AccountID)
+	})
+}
+
+func (m *Manager) withReadSession(ctx context.Context, read func(SessionReadClient, *CredentialBinding) error) error {
 	generation := m.generation.Load()
 	unlock, err := m.lock(ctx)
 	if err != nil {
@@ -37,7 +58,7 @@ func (m *Manager) WithReadSession(ctx context.Context, read func(SessionReadClie
 	}
 	session := &sessionReadClient{manager: m, generation: generation, sessionID: credential.SessionID, grantID: readGrantLocator(credential.AccessToken), active: true}
 	defer session.close()
-	if err := read(session); err != nil {
+	if err := read(session, credential.Binding); err != nil {
 		return err
 	}
 	return session.checkLogin(ctx)
@@ -103,6 +124,19 @@ func (s *sessionReadClient) DoRead(ctx context.Context, request *http.Request) (
 		return nil, err
 	}
 	response, err := s.send(ctx, request, credential.AccessToken, false)
+	if err == nil && request.Method == http.MethodPost {
+		retry, err := waitForReadRetry(ctx, response)
+		if err != nil {
+			return nil, err
+		}
+		if retry {
+			credential, err = m.accessCredentialLocked(ctx, "", s.sessionID, s.generation)
+			if err != nil {
+				return nil, err
+			}
+			return s.send(ctx, request, credential.AccessToken, true)
+		}
+	}
 	if err != nil || response.StatusCode != http.StatusUnauthorized {
 		return response, err
 	}

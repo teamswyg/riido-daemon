@@ -10,6 +10,7 @@ import (
 )
 
 type CommentResult struct {
+	Emoji           string `json:"emoji,omitempty"`
 	WorkID          string `json:"work_id"`
 	TeamID          string `json:"team_id"`
 	AccountID       string `json:"account_id"`
@@ -25,7 +26,11 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 	body, key := change.Body, change.Key
 	var result CommentResult
 	var parent string
-	if change.Scope() == "" || (change.Action != "DELETE" && strings.TrimSpace(body) == "") || (change.Action == "DELETE" && body != "") || len(body) > 128<<10 || key == "" || strings.TrimSpace(key) != key || len(key) > 128 {
+	writesBody := change.Action != "DELETE" && change.Action != "REACT"
+	if (change.Action == "REACT") != (change.Emoji != "") || len(change.Emoji) > 128 || strings.TrimSpace(change.Emoji) != change.Emoji {
+		return result, userapi.ErrInvalidRequest
+	}
+	if change.Scope() == "" || (writesBody && strings.TrimSpace(body) == "") || (!writesBody && body != "") || len(body) > 128<<10 || key == "" || strings.TrimSpace(key) != key || len(key) > 128 {
 		return result, userapi.ErrInvalidRequest
 	}
 	switch change.Action {
@@ -33,7 +38,7 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 		if !userapi.ValidThreadReadID(change.ParentID) || change.CommentID != "" {
 			return result, userapi.ErrInvalidRequest
 		}
-	case "UPDATE", "DELETE":
+	case "UPDATE", "DELETE", "REACT":
 		if !userapi.ValidThreadReadID(change.CommentID) || change.ParentID != "" {
 			return result, userapi.ErrInvalidRequest
 		}
@@ -91,7 +96,7 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 				return err
 			}
 		}
-		result = CommentResult{TargetCommentID: change.CommentID, ParentID: change.ParentID, Action: change.Action, AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
+		result = CommentResult{Emoji: change.Emoji, TargetCommentID: change.CommentID, ParentID: change.ParentID, Action: change.Action, AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
 		return nil
 	})
 	if err != nil {

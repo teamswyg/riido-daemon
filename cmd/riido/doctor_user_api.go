@@ -27,7 +27,7 @@ func (c contextIO) doctorAPI(args contextcli.Args, env contextcli.Environment, c
 		_, err = session.Whoami(ctx)
 	}
 	if err != nil {
-		cliErr := userAuthError(err)
+		cliErr := userAuthErrorFor(args, err)
 		return doctorErrorCheck("api", cliErr), false, cliErr
 	}
 	return doctorCheck{Name: "api", Status: doctorOK, Detail: "선택한 API에서 보호된 사용자 인증으로 Whoami 조회를 확인했습니다"}, true, nil

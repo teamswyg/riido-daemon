@@ -29,6 +29,7 @@ func wantsJSON(args []string) bool {
 }
 
 func (c contextIO) fail(jsonOut bool, requestID string, cliErr *contextcli.CLIError) error {
+	recordUsageRequest(requestID)
 	if jsonOut {
 		if err := writeEnvelope(c.stdout, contextcli.FailureEnvelope(requestID, cliErr)); err != nil {
 			return err
@@ -53,6 +54,7 @@ func (c contextIO) fail(jsonOut bool, requestID string, cliErr *contextcli.CLIEr
 }
 
 func (c contextIO) succeed(jsonOut bool, env contextcli.Envelope, render textRenderer) error {
+	recordUsageRequest(env.RequestID)
 	if replyErr := contextcli.ReplyError(env); replyErr != nil {
 		return c.fail(jsonOut, env.RequestID, replyErr)
 	}
@@ -75,6 +77,7 @@ func (c contextIO) succeed(jsonOut bool, env contextcli.Envelope, render textRen
 }
 
 func writeEnvelope(w io.Writer, env contextcli.Envelope) error {
+	recordUsageRequest(env.RequestID)
 	return writeIndentedJSON(w, env)
 }
 

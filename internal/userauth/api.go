@@ -25,6 +25,19 @@ func (m *Manager) do(ctx context.Context, request *http.Request, readPOST bool) 
 	if err != nil {
 		return nil, err
 	}
+	if readPOST {
+		retry, err := waitForReadRetry(ctx, response)
+		if err != nil {
+			return nil, err
+		}
+		if retry {
+			credential, err = m.accessCredential(ctx, "", credential.SessionID)
+			if err != nil {
+				return nil, err
+			}
+			return m.send(ctx, request, credential.AccessToken, true)
+		}
+	}
 	if response.StatusCode != http.StatusUnauthorized || (request.Method != http.MethodGet && request.Method != http.MethodHead && !readPOST) {
 		return response, nil
 	}

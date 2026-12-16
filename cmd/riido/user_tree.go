@@ -32,7 +32,7 @@ func (c contextIO) runUserTree(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -40,7 +40,7 @@ func (c contextIO) runUserTree(raw []string) error {
 	if version, _ := userLocatorVersion(args); version == 2 {
 		tree, err := session.TreeV2(ctx, userV2Reference(args, work, team))
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "tree": tree})
 		if tree.ContextStatus == "partial" {
@@ -59,7 +59,7 @@ func (c contextIO) runUserTree(raw []string) error {
 	}
 	tree, err := session.Tree(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "tree": tree})
 	if tree.ContextStatus == "partial" {

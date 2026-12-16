@@ -22,13 +22,13 @@ func (c contextIO) runUserWhoami(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	identity, err := session.Whoami(ctx)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	view := whoamiWorkspaces{}
 	if settings != nil {
@@ -64,20 +64,20 @@ func (c contextIO) runUserWork(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if version, _ := userLocatorVersion(args); version == 2 {
 		result, err := session.WorkV2(ctx, userV2Reference(args, work, team))
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "work": result}), workV2View(c.stdout, result))
 	}
 	result, err := session.Work(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "work": result}), workView(c.stdout, result))
 }

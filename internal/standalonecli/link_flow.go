@@ -120,7 +120,7 @@ func (f *linkFlow) advance(ctx context.Context, result userauth.DeviceLinkRecove
 		// Request IDs are validated canonical base64url; no server URL or secret
 		// is accepted here. Only a human browser session can approve the request.
 		address := f.pending.Resource + "/oauth/cli/installation-links/" + f.pending.RequestID + "/authorize"
-		if err := f.service.openBrowser(ctx, address); err != nil {
+		if err := f.service.openApproval(ctx, address); err != nil {
 			return ErrBrowserUnavailable
 		}
 		f.opened = true

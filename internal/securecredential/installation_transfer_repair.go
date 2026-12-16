@@ -62,7 +62,11 @@ func (s *Store) SignInstallationTransferRepairProof(ctx context.Context, key Ins
 	if err != nil {
 		return "", err
 	}
-	data, err := s.installationCall(ctx, proof.Resource, "installation-transfer-repair-proof", proof)
+	return s.signedInstallationMessage(ctx, key, proof.Resource, "installation-transfer-repair-proof", proof, message)
+}
+
+func (s *Store) signedInstallationMessage(ctx context.Context, key InstallationPublicKey, resource, operation string, proof any, message []byte) (string, error) {
+	data, err := s.installationCall(ctx, resource, operation, proof)
 	if err != nil {
 		return "", err
 	}

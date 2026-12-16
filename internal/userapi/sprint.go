@@ -1,0 +1,89 @@
+package userapi
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+)
+
+const sprintFields = "id sprintNumber title description startDate endDate"
+
+type Sprint struct {
+	ID          string `json:"id"`
+	Number      int    `json:"sprintNumber"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	StartDate   string `json:"startDate"`
+	EndDate     string `json:"endDate"`
+	State       string `json:"state,omitempty"`
+	Tasks       *int   `json:"tasksCount,omitempty"`
+	Projects    *int   `json:"projectsCount,omitempty"`
+	Completed   *int   `json:"completedTasksCount,omitempty"`
+}
+
+func (s Sprint) valid() bool {
+	start, e1 := time.Parse(time.RFC3339Nano, s.StartDate)
+	end, e2 := time.Parse(time.RFC3339Nano, s.EndDate)
+	return teamWorkID.MatchString(s.ID) && e1 == nil && e2 == nil && !end.Before(start)
+}
+
+type SprintPage struct {
+	Sprints []Sprint    `json:"sprints"`
+	Meta    *OffsetMeta `json:"meta"`
+}
+
+func (r Reader) SprintList(ctx context.Context, team string, page ActivityPagination) (*SprintPage, error) {
+	if !teamWorkID.MatchString(team) || !page.Valid() {
+		return nil, ErrInvalidRequest
+	}
+	const query = "query RiidoCLISprints($team:String!,$options:SprintP01OffsetInput!){getSprints(teamId:$team,offsetBasedPaginationDto:$options){sprints{" + sprintFields + " state tasksCount projectsCount completedTasksCount} meta{total currentPage nextPage prevPage lastPage}}}"
+	var data struct {
+		Page *SprintPage `json:"getSprints"`
+	}
+	if err := r.read(ctx, query, map[string]any{"team": team, "options": map[string]string{"page": page.Page, "limit": page.Limit}}, &data); err != nil {
+		return nil, err
+	}
+	p := data.Page
+	if p == nil || p.Sprints == nil || !validCommentMeta(p.Meta, CommentPagination(page)) {
+		return nil, ErrInvalidResponse
+	}
+	number, limit, _ := CommentPagination(page).valid()
+	if int64(len(p.Sprints)) != min(limit, max(int64(*p.Meta.Total)-(number-1)*limit, 0)) {
+		return nil, ErrInvalidResponse
+	}
+	seen := map[string]bool{}
+	for _, s := range p.Sprints {
+		if !s.valid() || seen[s.ID] {
+			return nil, ErrInvalidResponse
+		}
+		seen[s.ID] = true
+	}
+	return p, nil
+}
+
+// An empty sprint ID requests the team's current sprint, which may be absent.
+func (r Reader) SprintGet(ctx context.Context, team, id string) (*Sprint, error) {
+	if !teamWorkID.MatchString(team) || id != "" && !teamWorkID.MatchString(id) {
+		return nil, ErrInvalidRequest
+	}
+	vars := map[string]string{"team": team}
+	query := "query RiidoCLICurrentSprint($team:String!){item:getCurrentSprint(teamId:$team){" + sprintFields + "}}"
+	if id != "" {
+		vars["id"] = id
+		query = "query RiidoCLISprint($team:String!,$id:String!){item:getSprint(teamId:$team,sprintId:$id){" + sprintFields + " tasksCount projectsCount completedTasksCount}}"
+	}
+	var data struct {
+		Item json.RawMessage `json:"item"`
+	}
+	if err := r.read(ctx, query, vars, &data); err != nil {
+		return nil, err
+	}
+	if string(data.Item) == "null" && id == "" {
+		return nil, nil
+	}
+	var s Sprint
+	if json.Unmarshal(data.Item, &s) != nil || !s.valid() || id != "" && s.ID != id {
+		return nil, ErrInvalidResponse
+	}
+	return &s, nil
+}

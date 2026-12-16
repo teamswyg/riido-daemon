@@ -20,6 +20,20 @@ func runResource(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	switch raw[0] {
+	case "add-link":
+		return c.runResourceChange("ADD_LINK", raw[1:])
+	case "remove-link":
+		return c.runResourceChange("REMOVE_LINK", raw[1:])
+	case "upload":
+		return c.runResourceChange("UPLOAD", raw[1:])
+	}
+	if raw[0] == "delete" {
+		return c.runResourceDelete(raw[1:])
+	}
+	if raw[0] == "download" {
+		return c.runResourceDownload(raw[1:])
+	}
 	if raw[0] != "list" {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "지원하지 않는 resource 하위 명령입니다", "riido resource list --help"))
 	}
@@ -46,7 +60,7 @@ func runResource(c contextIO, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -56,7 +70,7 @@ func runResource(c contextIO, raw []string) error {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeIncomplete, "메타데이터가 자동 목록 조립 한도(16 MiB)를 넘었습니다", userWorkBodyHint(work, team, args.Workspace, limitErr.Version)))
 	}
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "resources": resources})
 	if !resources.Complete {
@@ -66,6 +80,11 @@ func runResource(c contextIO, raw []string) error {
 }
 
 func printResourceUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+resourceAddLinkUsage)
+	fmt.Fprintln(w, "  "+resourceRemoveLinkUsage)
+	fmt.Fprintln(w, "  "+resourceUploadUsage)
+	fmt.Fprintln(w, "  "+resourceDownloadUsage)
+	fmt.Fprintln(w, "  "+resourceDeleteUsage)
 	fmt.Fprintln(w, "  riido resource list --work <ID> --team-id <TEAM-ID> [--json]   (user stored links, attachments and Figma; no external content fetch)")
 	fmt.Fprintln(w, "  riido resource list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (configured scope defaults supported; both scopes intersect)")
 	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported, exit 8.")

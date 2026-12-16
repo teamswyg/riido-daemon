@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/provider-claude.yml"
+      - "scripts/test-windows-winget-setup.ps1"
       - "internal/provider/claude/**"
       - "internal/agentbridge/**"
       - "internal/policy/**"
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/provider-claude.yml"
+      - "scripts/test-windows-winget-setup.ps1"
       - "internal/provider/claude/**"
       - "internal/agentbridge/**"
       - "internal/policy/**"
@@ -47,6 +49,10 @@ jobs:
           & $binary --version
           if ($LASTEXITCODE -ne 0) { throw 'Claude failed to launch' }
           "RIIDO_TEST_CLAUDE_EXECUTABLE=$binary" >> $env:GITHUB_ENV
+      - name: Check freshly installed Claude from an existing Windows terminal
+        shell: pwsh
+        run: ./scripts/test-windows-winget-setup.ps1
+
       - name: Verify native Windows provider startup failures
         run: go test ./internal/provider/claude ./internal/agentbridge/session -run "TestClaudeStartup|TestStartupDiagnostic|TestSessionProtocolDriverOnStartError" -count=3 -v
 

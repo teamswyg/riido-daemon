@@ -1,0 +1,84 @@
+package userauth
+
+import (
+	"context"
+	"encoding/hex"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type MeetingEdit struct {
+	WorkspaceID       string  `json:"workspaceId"`
+	TeamID            string  `json:"teamId"`
+	ExpectedUserID    string  `json:"expectedUserId,omitempty"`
+	ParentGrantID     string  `json:"parentGrantId,omitempty"`
+	Key               string  `json:"idempotencyKey,omitempty"`
+	Action            string  `json:"action"`
+	MeetingID         string  `json:"meetingId,omitempty"`
+	TargetID          string  `json:"targetId,omitempty"`
+	Title             string  `json:"title,omitempty"`
+	StartTime         string  `json:"startTime,omitempty"`
+	EndTime           string  `json:"endTime,omitempty"`
+	ExpectedUpdatedAt string  `json:"expectedUpdatedAt,omitempty"`
+	Body              *string `json:"body,omitempty"`
+	ExpectedRevision  *string `json:"expectedRevision,omitempty"`
+}
+
+func (q MeetingEdit) Valid() bool {
+	if !threadReadID(q.WorkspaceID) || !threadReadID(q.TeamID) || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key || len(q.Title) > 4096 || !utf8.ValidString(q.Title) || strings.ContainsRune(q.Title, 0) {
+		return false
+	}
+	if q.TargetID != "" && (!threadReadID(q.TargetID) || len(q.TargetID) > 128) {
+		return false
+	}
+	for _, v := range []*string{q.Body, q.ExpectedRevision} {
+		if v != nil && (len(*v) > 65536 || !utf8.ValidString(*v) || strings.ContainsRune(*v, 0)) {
+			return false
+		}
+	}
+	if q.Action == "CREATE" {
+		start, e1 := time.Parse(time.RFC3339Nano, q.StartTime)
+		end, e2 := time.Parse(time.RFC3339Nano, q.EndTime)
+		return q.MeetingID == "" && q.TargetID == "" && strings.TrimSpace(q.Title) != "" && q.Body == nil && q.ExpectedRevision == nil && q.ExpectedUpdatedAt == "" && e1 == nil && e2 == nil && end.After(start)
+	}
+	if !threadReadID(q.MeetingID) || len(q.MeetingID) > 128 || q.StartTime != "" || q.EndTime != "" {
+		return false
+	}
+	if q.Action == "RENAME" {
+		_, err := time.Parse(time.RFC3339Nano, q.ExpectedUpdatedAt)
+		return err == nil && q.TargetID == "" && strings.TrimSpace(q.Title) != "" && q.Body == nil && q.ExpectedRevision == nil
+	}
+	if q.Title != "" || q.ExpectedUpdatedAt != "" {
+		return false
+	}
+	switch q.Action {
+	case "ADD_CARD":
+		return q.Body != nil && strings.TrimSpace(*q.Body) != "" && q.ExpectedRevision == nil
+	case "EDIT_CARD":
+		if q.TargetID == "" || q.Body == nil || q.ExpectedRevision == nil || len(*q.ExpectedRevision) != 64 || strings.ToLower(*q.ExpectedRevision) != *q.ExpectedRevision {
+			return false
+		}
+		_, err := hex.DecodeString(*q.ExpectedRevision)
+		return err == nil
+	case "LINK_WORK", "UNLINK_WORK":
+		return q.TargetID != "" && q.Body == nil && q.ExpectedRevision == nil
+	default:
+		return false
+	}
+}
+
+func (c *Client) EditMeeting(ctx context.Context, grant Credential, q MeetingEdit) (string, error) {
+	if !q.Valid() || q.Key == "" || q.ExpectedUserID == "" || q.ParentGrantID == "" {
+		return "", failure("UNSAFE_REQUEST")
+	}
+	var expected *string
+	switch q.Action {
+	case "RENAME":
+		expected = &q.MeetingID
+	case "EDIT_CARD", "LINK_WORK", "UNLINK_WORK":
+		expected = &q.TargetID
+	}
+	const op = "mutation CLIEditMeeting($input:CLIMeetingEditInput!){applyCLIMeetingEdit(change:$input)}"
+	return c.submitPlanningOrWorkChange(ctx, grant, MeetingEditScope, op, "applyCLIMeetingEdit", q, expected)
+}

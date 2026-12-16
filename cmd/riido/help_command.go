@@ -88,6 +88,7 @@ func looksLikeWorkKey(s string) bool {
 
 func reportUnknownCommand(name, suggestion, prefix string, exit contextcli.ExitCode) error {
 	term := humanTerminal(os.Stderr)
+	prefix = helpText(term, prefix)
 	fmt.Fprintf(os.Stderr, "%s 알 수 없는 명령이에요: %s\n", term.Symbol("fail"), prefix+cliui.Safe(name))
 	if suggestion != "" {
 		fmt.Fprintf(os.Stderr, "  %s 혹시 %s 인가요?\n", term.Accent("→"), term.Bold(prefix+suggestion))
@@ -136,6 +137,12 @@ func editDistance(a, b string) int {
 // commands, flags, examples, learn more.
 func printCommandHelp(w io.Writer, term cliui.Terminal, topic commandHelp) {
 	fmt.Fprintln(w, topic.summary)
+	// Completion scripts register the production executable. Do not suggest
+	// sourcing them as if they configured the staging installation.
+	if topic.name == "completion" && stagingHelp(term) {
+		topic.notes = []string{"자동완성 스크립트는 운영 명령 riido에만 적용됩니다."}
+		topic.examples = nil
+	}
 	printNotes(w, term, topic.notes)
 	printSection(w, term, "사용법", "  "+topic.usage)
 	if len(topic.subs) > 0 {
@@ -173,14 +180,14 @@ func printSubcommandHelp(w io.Writer, term cliui.Terminal, topic commandHelp, su
 
 func printNotes(w io.Writer, term cliui.Terminal, notes []string) {
 	for _, note := range notes {
-		fmt.Fprintln(w, term.Dim(note))
+		fmt.Fprintln(w, term.Dim(helpText(term, note)))
 	}
 }
 
 func printSection(w io.Writer, term cliui.Terminal, title, body string) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, term.Bold(title))
-	fmt.Fprintln(w, body)
+	fmt.Fprintln(w, helpText(term, body))
 }
 
 func printFlags(w io.Writer, term cliui.Terminal, flags []helpEntry) {

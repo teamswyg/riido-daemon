@@ -12,7 +12,7 @@ func renderInstaller(m manifest) string {
 		b.WriteString("The installer script:\n\n")
 		writeBullets(b, installerFacts(m))
 		b.WriteString("Use a specific version with:\n\n")
-		fmt.Fprintf(b, "```bash\n%s=v0.0.1 \\\n%s\n```\n", m.Installer.VersionEnv, m.Installer.Command)
+		fmt.Fprintf(b, "```bash\ncurl -fsSL %s | %s=v0.1.48 sh\n```\n", installerScriptURL(m), m.Installer.VersionEnv)
 		if m.Installer.ChannelEnv != "" {
 			b.WriteString("\nInstall the package the desktop app uses for a channel (" + codeList(m.Installer.Channels) + ") from the CDN with:\n\n")
 			fmt.Fprintf(b, "```bash\ncurl -fsSL %s | %s=staging sh\n```\n", installerScriptURL(m), m.Installer.ChannelEnv)

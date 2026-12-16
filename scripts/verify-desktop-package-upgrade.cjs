@@ -56,6 +56,14 @@ function load(name) {
       }
       const oldTarget = await fsp.realpath(binaryPath);
       const oldHash = require('node:crypto').createHash('sha256').update(await fsp.readFile(oldTarget)).digest('hex');
+      const interrupted = new Error('simulated interruption before activation');
+      await assert.rejects(installer.installCLIAuthBundle({
+        binaryPath, extractedBinaryPath: path.join(source, 'riido'), version, etag: 'new',
+        beforeActivate: async () => { throw interrupted; },
+      }), error => error === interrupted);
+      assert.equal(await fsp.realpath(binaryPath), oldTarget);
+      assert.equal(require('node:crypto').createHash('sha256').update(await fsp.readFile(binaryPath)).digest('hex'), oldHash);
+      assert.ok(execFileSync(binaryPath, ['version'], { encoding: 'utf8' }).includes(oldVersion));
       let activated = 0;
       await installer.installCLIAuthBundle({
         binaryPath, extractedBinaryPath: path.join(source, 'riido'), version, etag: 'new',
@@ -74,7 +82,17 @@ function load(name) {
       assert.notEqual(target, oldTarget);
       assert.ok(execFileSync(binaryPath, ['version'], { encoding: 'utf8' }).includes(version));
       execFileSync('/usr/bin/xcrun', ['stapler', 'validate', path.join(path.dirname(target), 'RiidoCLIAuthHelper.app')]);
-      checks.push({ installation: kind, previous: oldVersion, version, signature: 'verified', notarization: 'verified', status: 'pass' });
+      await installer.installCLIAuthBundle({
+        binaryPath, extractedBinaryPath: path.join(previous, 'riido'), version: oldVersion, etag: 'restored',
+        beforeActivate: async () => { assert.equal(await fsp.realpath(binaryPath), target); },
+      });
+      const restored = await installer.inspectCLIInstall(binaryPath);
+      assert.equal(restored.healthy, true);
+      assert.equal(restored.version, oldVersion);
+      assert.equal(restored.etag, 'restored');
+      assert.equal(require('node:crypto').createHash('sha256').update(await fsp.readFile(binaryPath)).digest('hex'), oldHash);
+      assert.ok(execFileSync(binaryPath, ['version'], { encoding: 'utf8' }).includes(oldVersion));
+      checks.push({ installation: kind, previous: oldVersion, version, interruption: 'preserved', rollback: 'verified', signature: 'verified', notarization: 'verified', status: 'pass' });
     }
     console.log(JSON.stringify({ checks }, null, 2));
   } finally { await fsp.rm(root, { recursive: true, force: true }); }

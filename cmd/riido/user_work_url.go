@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func bindWorkURL(args *contextcli.Args, raw string, workspaceKinds bool) *contextcli.CLIError {
@@ -27,4 +28,18 @@ func bindWorkURL(args *contextcli.Args, raw string, workspaceKinds bool) *contex
 		return err
 	}
 	return args.ApplyDefault("--locator-version", "2")
+}
+
+func workChangeReference(args contextcli.Args, raw string) (userapi.WorkReferenceRequest, *contextcli.CLIError) {
+	var request userapi.WorkReferenceRequest
+	if err := bindWorkURL(&args, raw, false); err != nil {
+		return request, err
+	}
+	if args.WorkURL != nil {
+		request.Reference, request.WorkURL = args.WorkURL.ID, args.WorkURL
+		return request, nil
+	}
+	ref, err := contextcli.ParseWorkspaceWorkRef(raw)
+	request.Reference = ref.Value
+	return request, err
 }

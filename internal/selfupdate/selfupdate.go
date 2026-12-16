@@ -39,8 +39,10 @@ const (
 )
 
 var (
-	ErrUnsupported = errors.New("self update is not supported for this installation")
-	ErrInvalid     = errors.New("release package failed verification")
+	ErrUnsupported   = errors.New("self update is not supported for this installation")
+	ErrInvalid       = errors.New("release package failed verification")
+	ErrInstallLocked = errors.New("installation is locked")
+	ErrRecovery      = errors.New("installation recovery requires manual intervention")
 )
 
 // cdnPrefix is the active CDN feed of a public channel name (RIID-6036).
@@ -381,40 +383,59 @@ func (u Updater) check(ctx context.Context, staged *Staged, pkg string) error {
 	return nil
 }
 
-// Install swaps the verified package into root: helper and metadata first,
-// the riido binary last, each by rename within the same directory, so a failed
-// step leaves a usable binary. The running process keeps its open image.
-func Install(staged *Staged, root string) error {
-	if staged == nil || staged.Version == "" {
+// Install keeps the running binary in place until its verified replacement is
+// ready. The backup lives outside staged.Dir so Cleanup cannot erase it if
+// a filesystem error prevents recovery.
+func Install(staged *Staged, root, current string) (err error) {
+	if staged == nil || staged.Version == "" || staged.Dir == "" || current == "" {
+		return ErrInvalid
+	}
+	backup := filepath.Join(root, ".riido-install.lock")
+	if err = os.Mkdir(backup, 0o700); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return ErrInstallLocked
+		}
+		return err
+	}
+
+	var saved, installed []string
+	defer func() {
+		if err != nil {
+			var recovery error
+			for _, name := range installed {
+				recovery = errors.Join(recovery, os.RemoveAll(filepath.Join(root, name)))
+			}
+			for _, name := range saved {
+				recovery = errors.Join(recovery, os.Rename(filepath.Join(backup, name), filepath.Join(root, name)))
+			}
+			if recovery != nil {
+				err = errors.Join(err, ErrRecovery, recovery)
+				return
+			}
+		}
+		_ = os.RemoveAll(backup)
+	}()
+
+	// A different installer may have finished while the CDN download ran.
+	raw, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil || strings.TrimSpace(string(raw)) != current {
 		return ErrInvalid
 	}
 	pkg := filepath.Join(staged.Dir, "package")
-	bundle := filepath.Join(root, cliinstallation.BundleName)
-	manifest := filepath.Join(root, cliinstallation.ManifestName)
-	if staged.HasHelper {
-		old := bundle + ".old"
-		_ = os.RemoveAll(old)
-		if _, err := os.Lstat(bundle); err == nil {
-			if err = os.Rename(bundle, old); err != nil {
-				return err
-			}
+	for _, name := range []string{cliinstallation.BundleName, cliinstallation.ManifestName, "VERSION"} {
+		dest := filepath.Join(root, name)
+		if moveErr := os.Rename(dest, filepath.Join(backup, name)); moveErr == nil {
+			saved = append(saved, name)
+		} else if !errors.Is(moveErr, os.ErrNotExist) {
+			return moveErr
 		}
-		if err := os.Rename(filepath.Join(pkg, cliinstallation.BundleName), bundle); err != nil {
-			_ = os.Rename(old, bundle)
+		if !staged.HasHelper && name != "VERSION" {
+			continue
+		}
+		if err = os.Rename(filepath.Join(pkg, name), dest); err != nil {
 			return err
 		}
-		_ = os.RemoveAll(old)
-		if err := os.Rename(filepath.Join(pkg, cliinstallation.ManifestName), manifest); err != nil {
-			return err
-		}
-	} else {
-		// A package without the helper must not leave an older helper beside
-		// the new binary; the CLI rejects a helper from another version.
-		_ = os.RemoveAll(bundle)
-		_ = os.Remove(manifest)
-	}
-	if err := os.Rename(filepath.Join(pkg, "VERSION"), filepath.Join(root, "VERSION")); err != nil {
-		return err
+		installed = append(installed, name)
 	}
 	return os.Rename(filepath.Join(pkg, "riido"), filepath.Join(root, "riido"))
 }

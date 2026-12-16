@@ -244,7 +244,22 @@ runDeviceTransferTests()
 runBootSessionTests()
 runInstallationRepairTests()
 runInstallationTransferRepairTests()
+runSameDeviceRecoveryTests()
 runInstallationRegistrationTests()
 runInstallationLockTests()
+// Shared with the CLI and API. Uses the public P-256 generator.
+do {
+    let key = try installationDecodeURL("BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU", count: 65)
+    let proof = TerminalDecisionProof(
+        resource: "https://monolith.api.riido.io", clientID: "riido-cli",
+        keyFingerprint: "698bea63dc44a344663ff1429aea10842df27b6b991ef25866b2c6c02cdcc5be", action: "trash-delete",
+        targetHash: "42f5025f75a044db6058a16aafb1e7d462dbae73259abb936d5a3c294a8c2f10",
+        challenge: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")
+    let message = try proof.message(publicKey: key)
+    check(installationHex(installationDigest(message)) == "348dd66db56895b6995cecca07229f07bd48b774c9d49f2e6457faddf7cd2a74",
+          "terminal proof wire format changed")
+} catch {
+    check(false, "terminal proof fixture rejected")
+}
 if failures > 0 { exit(1) }
 print("PASS: helper protocol fixtures (no real keychain access)")

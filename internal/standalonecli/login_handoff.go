@@ -32,7 +32,7 @@ func (s *Service) beginLogin(ctx context.Context, key userauth.InstallationKey) 
 			return nil, ErrBrowserUnavailable
 		}
 		flow, err = s.client.BeginInstallationAuthorization(ctx, key, sign)
-		open = func() error { return s.openBrowser(ctx, flow.URL) }
+		open = func() error { return s.openApproval(ctx, flow.URL) }
 	}
 	if err != nil {
 		return nil, err
@@ -43,6 +43,9 @@ func (s *Service) beginLogin(ctx context.Context, key userauth.InstallationKey) 
 			return nil, ctx.Err()
 		}
 		return nil, openErr
+	}
+	if s.authOrigin == userauth.AuthOriginDesktop && s.approvalUsage != nil {
+		s.approvalUsage.Desktop.Add(1)
 	}
 	return flow, nil
 }

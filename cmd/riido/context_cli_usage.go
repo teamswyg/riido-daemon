@@ -22,6 +22,20 @@ func printContextUsage(w io.Writer) {
 	printThreadUsage(w)
 	printContextGroupUsage(w)
 	printAgentsUsage(w)
+	for _, cmd := range sprintWrites {
+		fmt.Fprintln(w, "  "+cmd.usage())
+	}
+	fmt.Fprintln(w, "  "+sprintCurrentUsage+"\n  "+sprintListUsage+"\n  "+sprintGetUsage)
+	fmt.Fprintln(w, "  "+backlogSectionsUsage)
+	fmt.Fprintln(w, "  "+backlogListUsage)
+	for _, cmd := range backlogWrites {
+		fmt.Fprintln(w, "  "+cmd.usage())
+	}
+	fmt.Fprintln(w, "  "+intakeListUsage)
+	fmt.Fprintln(w, "  "+intakeGetUsage)
+	for _, cmd := range intakeWrites {
+		fmt.Fprintln(w, "  "+cmd.usage())
+	}
 	printMeetingUsage(w)
 	printAuthUsage(w)
 	fmt.Fprintln(w, "  riido whoami [--json]")
@@ -31,11 +45,18 @@ func printContextUsage(w io.Writer) {
 }
 
 func printWorkUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+workMoveUsage)
+	fmt.Fprintln(w, "  "+workBatchUsage)
+	fmt.Fprintln(w, "  "+workReceiptUsage)
 	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
 		fmt.Fprintln(w, "  "+workChangeUsage[action])
 	}
-	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")
-	fmt.Fprintln(w, "  riido work list|mine --workspace <ID> --team-id <ID> [--status-id ID] [--member-id ID] [--label-id ID] [--limit 1..100] [--cursor C] [--json]")
+	fmt.Fprintln(w, "  "+deletionPreviewUsage)
+	fmt.Fprintln(w, "  riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates> --workspace <ID> [--team-id <ID>] [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "    프로젝트·목표의 수정 시각과 보관 여부를 보려면 --with-updated-at를 지정하세요.")
+	fmt.Fprintln(w, "  "+workTemplatesUsage)
+	fmt.Fprintln(w, "  "+workTemplateGetUsage)
+	fmt.Fprintln(w, "  riido work list|mine --workspace <ID> --team-id <ID> [--status-id ID] [--member-id ID] [--label-id ID] [--project-id ID] [--start-from DATE] [--start-through DATE] [--due-from DATE] [--due-through DATE] [--timezone IANA] [--sort id|start-asc|start-desc|due-asc|due-desc] [--limit 1..100] [--cursor C] [--json]")
 	fmt.Fprintln(w, "  riido work branch <RIID-1234|ID|URL> [--team-id <TEAM-ID>] [--json]")
 	fmt.Fprintln(w, "  사용자 모드: riido work get <Riido 작업·프로젝트·목표 URL>. URL의 워크스페이스를 사용하며 해당 환경의 로그인이 필요합니다. 작업 URL은 --work에도 사용할 수 있습니다.")
 	fmt.Fprintln(w, "  riido work search --workspace <WORKSPACE-ID> --query <TEXT> [--cursor C] [--limit N] [--json]   (user live authorized title/key/body search; agent unsupported)")
@@ -45,6 +66,13 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "    riido work get|tree|relations <RIID-1234|ID> [--json]")
 	fmt.Fprintln(w, "    riido work get <ID> --team-id <TEAM-ID> [--json]   (standalone user API)")
 	fmt.Fprintln(w, "    riido work relations <ID> --team-id <TEAM-ID> [--json]   (user live direct relations; no pagination; agent keeps snapshot reads)")
+	fmt.Fprintln(w, "    "+workRelationChangeUsage)
+	fmt.Fprintln(w, "    연관 작업 등록 예시   riido work relations add RIID-101 RIID-102 --type related-to --workspace <ID> --team-id <ID> --dry-run")
+	fmt.Fprintln(w, "    개인 CLI에서 댓글과 답글 읽기")
+	fmt.Fprintln(w, "      프로젝트와 목표   riido work comments <ID> --workspace <ID> --locator-version 2")
+	fmt.Fprintln(w, "      작업과 하위 작업   riido work comments <ID> --workspace <ID> --team-id <ID> --locator-version 2")
+	fmt.Fprintln(w, "      백로그와 대기      위 작업 명령에 각각 --kind backlog 또는 --kind intake를 추가합니다.")
+	fmt.Fprintln(w, "      답글              comments 대신 replies를 쓰고 --comment-id <원댓글 ID>를 추가합니다.")
 	fmt.Fprintln(w, "    riido work body <ID> --team-id <TEAM-ID> --version <VERSION> [--kind component|backlog|intake] [--part document|description|document_alternate|metadata|comments_page] [--offset N] [--limit BYTES] [--json]")
 	fmt.Fprintln(w, "      comments_page: copy contentPage.selector with [--comment-id ID] [--page N] [--comments-limit N]; keep it unchanged while reading byte pages")
 	fmt.Fprintln(w, "    riido work comments <RIID-1234|ID> [--cursor C] [--json]   (agent snapshot; --cursor is for legacy 20-item pages; new captured parts use riido context part)")
@@ -68,6 +96,7 @@ func printContextGroupUsage(w io.Writer) {
 }
 
 func printAgentsUsage(w io.Writer) {
+	fmt.Fprintln(w, agentExecutionUsage)
 	fmt.Fprintln(w, "  riido agents list --work <ID> --workspace <WORKSPACE-ID> [--cursor C] [--json]   (user mode)")
 	fmt.Fprintln(w, "  riido agents show <AGENT-ID> --work <ID> --workspace <WORKSPACE-ID> [--json]   (user mode)")
 	fmt.Fprintln(w, "    User work keys: --work <RIID-1234> with --workspace <WORKSPACE-ID> and/or --team-id <TEAM-ID>; configured scope defaults supported. Both scopes intersect. ID calls require workspace and ignore configured team.")
@@ -79,7 +108,7 @@ func printAgentsUsage(w io.Writer) {
 func printAuthUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido auth <login|link|transfer|repair|logout|status> [--json]")
 	fmt.Fprintln(w, "    User commands except login: --auth-origin browser|desktop overrides config auth_origin once. Default browser; no credential fallback.")
-	fmt.Fprintln(w, "    riido auth login [--browser|--desktop]   (PKCE; signed credential helper required)")
+	fmt.Fprintln(w, "    riido auth login [--browser|--desktop] [--reauth]   (PKCE; signed credential helper required)")
 	fmt.Fprintln(w, "    riido auth link               (explicit device approval; resumes the original protected request)")
 	fmt.Fprintln(w, "    riido auth link --restart     (new approval after confirmed unapproved expiry; preserves login)")
 	fmt.Fprintln(w, "    riido auth link --no-input    (receipt recovery only; fails if protected storage requires OS confirmation)")
@@ -92,11 +121,32 @@ func printAuthUsage(w io.Writer) {
 }
 
 func printMeetingUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+meetingTemplatesUsage)
+	fmt.Fprintln(w, "  "+meetingOnceUsage)
+	fmt.Fprintln(w, "  "+meetingRepeatUsage)
+	fmt.Fprintln(w, "  "+meetingCardsUsage)
+	fmt.Fprintln(w, "  "+meetingLinksUsage)
+	for _, entry := range meetingEditCommands {
+		fmt.Fprintln(w, "  "+entry.usage)
+	}
+	for _, entry := range meetingChangeCommands {
+		fmt.Fprintln(w, "  "+entry.usage)
+	}
+	fmt.Fprintln(w, "  "+meetingDeleteUsage)
+	for _, sub := range inboxHelp() {
+		fmt.Fprintln(w, "  "+sub.usage)
+	}
+	for _, sub := range documentHelp() {
+		fmt.Fprintln(w, "  "+sub.usage)
+	}
+	fmt.Fprintln(w, "  riido meeting list --workspace <ID> --team-id <ID> [--query TEXT] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page N] [--limit N] [--json]   (personal team meeting search, UTC date range, up to 100 per page)")
 	fmt.Fprintln(w, "  riido meeting list [--work <RIID-1234|ID>] [--budget CHARS] [--json]   (snapshot metadata; defaults to the assigned task)")
 	fmt.Fprintln(w, "  riido meeting list --work <ID> --team-id <TEAM-ID> [--json]   (user API; selected direct meetings, maximum 5; summaries only)")
 	fmt.Fprintln(w, "  riido meeting list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (user key lookup; configured scope defaults supported)")
 	fmt.Fprintln(w, "  riido meeting get <MEETING-ID> [--budget CHARS] [--json]   (captured document body)")
 	fmt.Fprintln(w, "  riido meeting get <MEETING-ID> --team-id <TEAM-ID> [--cursor C] [--limit N] [--json]   (user API; details, body and board; default 100 cards, maximum 200)")
+	fmt.Fprintln(w, "  미팅 답글 조회   riido meeting comments <MEETING-ID> --team-id <ID> --comment-id <원댓글 ID>")
+	fmt.Fprintln(w, "  연관 작업 등록   riido meeting work-link <MEETING-ID> --work-id <ID> --workspace <ID> --team-id <ID> --dry-run")
 	fmt.Fprintln(w, "  riido meeting comments <MEETING-ID> --team-id <TEAM-ID> [--comment-id PARENT-ID] [--page N] [--limit N] [--version VERSION] [--json]   (user API; default 20, maximum 100; page > 1 requires original version)")
 	fmt.Fprintln(w, "  riido meeting body <MEETING-ID> --team-id <TEAM-ID> --version <VERSION> [--part document|description|document_alternate|metadata|comments_page|board_page] [--offset N] [--limit BYTES] [--json]")
 	fmt.Fprintln(w, "    comments_page: copy contentPage.selector with [--comment-id PARENT-ID] [--page N] [--comments-limit N]; keep it unchanged while reading byte pages")
@@ -104,5 +154,15 @@ func printMeetingUsage(w io.Writer) {
 }
 
 func printDoctorUsage(w io.Writer) {
+	fmt.Fprintln(w, "  riido project create --workspace <ID> --title <TEXT> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [본문 옵션] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido project restore <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido project archive <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone create --workspace <ID> --title <TEXT> --project-id <ID> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [본문 옵션] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone restore <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido milestone archive <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  riido setup [--check] [provider] (AI 도구 선택·설치 상태 확인)")
+	fmt.Fprintln(w, "  riido doctor --usage [--request-id <ID>] [--json]   (opt-in local diagnostics, RIIDO_CLI_DIAGNOSTICS_DIR)")
 	fmt.Fprintln(w, "  riido doctor [--check-api] [--no-input] [--timeout DURATION] [--json]   (--check-api verifies user Whoami; agent API check is unsupported)")
 }

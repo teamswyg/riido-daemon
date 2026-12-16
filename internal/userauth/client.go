@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// DefaultAuthorizationTimeout is the time allowed to complete browser authorization.
+const DefaultAuthorizationTimeout = 5 * time.Minute
+
 type Client struct {
 	config   Config
 	http     *http.Client
@@ -28,7 +31,7 @@ func NewClient(config Config) (*Client, error) {
 		return nil, failure("INVALID_CONFIG")
 	}
 	if config.AuthTimeout <= 0 {
-		config.AuthTimeout = 5 * time.Minute
+		config.AuthTimeout = DefaultAuthorizationTimeout
 	}
 	config.Scopes = append([]string(nil), config.Scopes...)
 	hc := http.Client{Timeout: 30 * time.Second}

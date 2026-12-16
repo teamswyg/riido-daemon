@@ -32,7 +32,7 @@ func (c contextIO) runUserAgents(command agentsCommand, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -43,7 +43,7 @@ func (c contextIO) runUserAgents(command agentsCommand, raw []string) error {
 		result, err = session.Agent(ctx, args.Workspace, work, args.Positionals[0], team)
 	}
 	if err != nil {
-		return c.fail(args.JSON, requestID, userCPReadError(err))
+		return c.fail(args.JSON, requestID, userCPReadError(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "directory": result})
 	env.Warnings = append(env.Warnings, contextcli.Warning{Code: "EXECUTION_POLICY_NOT_CHECKED", Message: "현재 연결 상태만 조회했습니다. 멘션·실행 허용 여부는 실행 시 서버가 판정합니다"})

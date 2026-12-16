@@ -94,7 +94,7 @@ func TestCompletionDoesNotRecommendUnsupportedUserOptions(t *testing.T) {
 	}{
 		{[]string{"auth", "login", "--"}, []string{"--desktop", "--with-token", "--workspace", "--team", "--token"}},
 		{[]string{"work", "tree", "--"}, []string{"--page", "--limit", "--cursor", "--budget"}},
-		{[]string{"meeting", "list", "--"}, []string{"--page", "--limit", "--cursor", "--budget"}},
+		{[]string{"meeting", "list", "--"}, []string{"--cursor", "--budget"}},
 		{[]string{"thread", "list", "--"}, []string{"--cursor", "--page", "--budget"}},
 		{[]string{"work", "comments", "--"}, []string{"--comment-id"}},
 		{[]string{"work", "body", "--"}, []string{"--board-cursor", "--board-limit"}},

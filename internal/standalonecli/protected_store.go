@@ -169,7 +169,9 @@ func mapStorageError(err error) error {
 		return nil
 	case errors.Is(err, securecredential.ErrNotFound):
 		return userauth.ErrNotAuthenticated
-	case errors.Is(err, securecredential.ErrInteractionRequired), errors.Is(err, securecredential.ErrCancelled):
+	case errors.Is(err, securecredential.ErrCancelled):
+		return userauth.ErrConfirmationCancelled
+	case errors.Is(err, securecredential.ErrInteractionRequired):
 		return userauth.ErrStoreLocked
 	case errors.Is(err, context.Canceled):
 		return context.Canceled

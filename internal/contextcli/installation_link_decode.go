@@ -14,7 +14,7 @@ func DecodeCLIInstallationLinkRequest(raw []byte) (CLIInstallationLinkRequest, e
 		return CLIInstallationLinkRequest{}, fail
 	}
 	switch request.Method {
-	case IPCMethodCLIInstallationLinkInfo:
+	case IPCMethodCLIInstallationLinkInfo, IPCMethodCLIInstallationLinkReady:
 		if _, err := cliLinkIPCObject(raw, "method", "schema_version"); err != nil {
 			return CLIInstallationLinkRequest{}, fail
 		}
