@@ -41,6 +41,10 @@ func (e *Error) Error() string {
 		return "authentication server returned an invalid response"
 	case "REQUEST_REJECTED":
 		return "authentication server rejected the request"
+	case "INSTALLATION_POLICY_UNKNOWN":
+		return "CLI installation status could not be verified"
+	case "INSTALLATION_BLOCKED":
+		return "CLI installation is blocked"
 	case "HTTP_ERROR":
 		return "authentication server is temporarily unavailable"
 	case "STORAGE_ERROR":
