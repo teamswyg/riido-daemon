@@ -51,6 +51,13 @@ func oauthError(status int, body []byte) error {
 	if payload.Code == "invalid_grant" || payload.Code == "invalid_token" {
 		return &Error{Code: "REAUTH_REQUIRED", StatusCode: status}
 	}
+	// Keep provider text private. An unavailable policy is not an expired login.
+	if status == http.StatusServiceUnavailable && payload.Code == "installation_policy_unknown" {
+		return &Error{Code: "INSTALLATION_POLICY_UNKNOWN", StatusCode: status, Retryable: true}
+	}
+	if status == http.StatusForbidden && payload.Code == "installation_blocked" {
+		return &Error{Code: "INSTALLATION_BLOCKED", StatusCode: status}
+	}
 	if status >= 500 || status == 429 {
 		return &Error{Code: "HTTP_ERROR", StatusCode: status, Retryable: true}
 	}

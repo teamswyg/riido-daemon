@@ -48,6 +48,10 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 			return contextcli.Fail(contextcli.CodeUnsupported, "Windows 배포에는 개인 로그인 보호 도우미가 없습니다", "Riido 웹에서 작업 에이전트를 이용하세요")
 		}
 		return contextcli.Fail(contextcli.CodeUnsupported, "서명된 CLI 인증 보호 도우미를 사용할 수 없습니다", "Riido CLI의 인증 보호 도우미 설치와 서명을 확인하세요")
+	case errors.Is(err, userapi.ErrInvalidResponse):
+		return contextcli.Fail(contextcli.CodeUnavailable, "사용자 API 응답을 확인할 수 없습니다", "다시 시도한 뒤 문제가 계속되면 명령 이름과 요청 ID를 지원팀에 알려 주세요")
+	case errors.Is(err, userapi.ErrUnavailable):
+		return contextcli.Fail(contextcli.CodeUnavailable, "사용자 API에 연결할 수 없습니다", "잠시 후 다시 조회하세요")
 	case errors.Is(err, userapi.ErrPermission):
 		return contextcli.Fail(contextcli.CodePermissionDenied, "현재 사용자에게 이 자료의 열람 권한이 없습니다", "계정과 작업 권한을 확인하세요")
 	case errors.Is(err, userapi.ErrNotFound):
@@ -95,6 +99,21 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 		}
 		if authErr.StatusCode == http.StatusTooManyRequests {
 			return contextcli.Fail(contextcli.CodeRateLimited, "요청 한도를 초과했습니다", "잠시 뒤 다시 시도하세요")
+		}
+		switch authErr.Code {
+		case "INSTALLATION_POLICY_UNKNOWN":
+			return contextcli.Fail(contextcli.CodeUnavailable, "기기 연결 상태를 확인할 수 없습니다", "로그아웃하거나 연결을 해제하지 마세요. 잠시 후 "+userFollowUp(args, "doctor --check-api")+" 로 확인하세요")
+		case "INSTALLATION_BLOCKED":
+			return contextcli.Fail(contextcli.CodePermissionDenied, "이 기기의 CLI 사용이 차단되었습니다", "기기 연결을 유지하고 관리자에게 문의하세요")
+		case "INVALID_RESPONSE":
+			return contextcli.Fail(contextcli.CodeUnavailable, "인증 응답을 확인할 수 없습니다", "현재 로그인을 유지하고 CLI 버전과 요청 ID를 지원팀에 알려 주세요")
+		case "REQUEST_REJECTED":
+			return contextcli.Fail(contextcli.CodeUnavailable, "서버가 CLI 인증 요청을 거절했습니다", "CLI 버전과 선택한 환경을 확인하세요")
+		case "HTTP_ERROR":
+			if authErr.StatusCode == 0 {
+				return contextcli.Fail(contextcli.CodeUnavailable, "네트워크 요청을 완료하지 못했습니다", "연결을 확인하고 잠시 후 다시 시도하세요")
+			}
+			return contextcli.Fail(contextcli.CodeUnavailable, "인증 서버에서 요청을 처리하지 못했습니다", "로그인을 유지하고 잠시 후 "+userFollowUp(args, "doctor --check-api")+" 로 확인하세요")
 		}
 		if authErr.Code == "AUTH_DENIED" {
 			return contextcli.Fail(contextcli.CodeAuthRequired, "CLI 인증이 승인되지 않았습니다", loginFollowUp(args))
