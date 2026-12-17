@@ -477,7 +477,7 @@
       "name": "setup",
       "root_help": "public",
       "owner": "cmd/riido",
-      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Provider login remains with its owner.",
+      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Setup help explains tool selection, checking Claude Code installation and sign-in, and how to confirm or cancel installation. Help never probes or installs a tool. Provider login remains with its owner.",
       "subcommands": [],
       "usage_tokens": [
         "riido setup"

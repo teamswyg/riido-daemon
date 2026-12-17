@@ -120,3 +120,26 @@ func TestProviderSetupCatalogAndManagerFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestProviderSetupHelpIsReadOnly(t *testing.T) {
+	for _, flag := range []string{"--help", "-h"} {
+		t.Run(flag, func(t *testing.T) {
+			var out bytes.Buffer
+			in := strings.NewReader("1\ny\n")
+			c := defaultContextIO()
+			c.stdin, c.stdout = in, &out
+			// No detector or installer is needed, even with consent-like input.
+			if err := providerSetup(t.Context(), c, []string{flag}, "windows", true, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			if int64(in.Len()) != in.Size() {
+				t.Fatal("help consumed terminal input")
+			}
+			for _, want := range []string{setupUsage, "$ riido setup\n", "$ riido setup --check claude", "Claude Code", "로그인", "y", "Enter", "취소"} {
+				if !strings.Contains(out.String(), want) {
+					t.Fatalf("missing %q in help:\n%s", want, out.String())
+				}
+			}
+		})
+	}
+}
