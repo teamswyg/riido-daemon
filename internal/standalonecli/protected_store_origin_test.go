@@ -146,3 +146,57 @@ func TestProtectedOriginSameSessionBindingCannotChange(t *testing.T) {
 		t.Fatal("rejected binding erased login")
 	}
 }
+
+func TestWorkspaceOfferHintIsLocalAndSerializesConsent(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "private")
+	newStore := func(origin string) *ProtectedStore {
+		s, err := NewProtectedStore(securecredential.Store{LockDir: dir}, protectedTestResource, origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	a, b := newStore("browser"), newStore("browser")
+	first, err := a.beginWorkspaceOffer(t.Context(), "one", "login")
+	if err != nil || first.seen {
+		t.Fatal("new offer", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 35*time.Millisecond)
+	defer cancel()
+	if other, err := b.beginWorkspaceOffer(ctx, "one", "login"); err == nil {
+		other.release()
+		t.Fatal("parallel consent")
+	}
+	first.release() // a cancellation must not suppress a later offer
+	next, err := b.beginWorkspaceOffer(t.Context(), "one", "login")
+	if err != nil || next.seen {
+		t.Fatal("cancellation recorded a decision", err)
+	}
+	next.remember()
+	next.release()
+	for _, v := range []struct {
+		origin, workspace, login string
+		seen                     bool
+	}{
+		{"browser", "one", "login", true}, {"browser", "two", "login", false}, {"browser", "one", "another", false}, {"desktop", "one", "login", false},
+	} {
+		r, err := newStore(v.origin).beginWorkspaceOffer(t.Context(), v.workspace, v.login)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.release()
+		if r.seen != v.seen {
+			t.Fatal("wrong suppression boundary", v)
+		}
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		info, e := file.Info()
+		if e != nil || info.Size() != 0 {
+			t.Fatal("expected only empty lock files and hints")
+		}
+	}
+}

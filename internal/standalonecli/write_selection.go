@@ -24,6 +24,8 @@ func missingScopes(ctx context.Context, slots writeSlots, workspace, parent, req
 		return nil
 	}
 	var missing []string
+	previous := []string{userauth.WorkWriteScope, userauth.WorkManageScope, userauth.WorkDatesScope, userauth.CommentWriteScope, userauth.ReactionWriteScope}
+	hadPrevious := false
 	for _, s := range all {
 		if s == required {
 			continue
@@ -34,10 +36,19 @@ func missingScopes(ctx context.Context, slots writeSlots, workspace, parent, req
 			return nil
 		}
 		present, err := status.Status(ctx)
-		if err != nil || present {
+		if err != nil {
 			return nil
 		}
+		if present {
+			hadPrevious = hadPrevious || slices.Contains(previous, s)
+			continue
+		}
 		missing = append(missing, s)
+	}
+	// An older client already offered this group. Do not preselect any
+	// permissions the user might have cleared in the earlier dialog.
+	if hadPrevious {
+		missing = slices.DeleteFunc(missing, func(s string) bool { return slices.Contains(previous, s) })
 	}
 	return missing
 }

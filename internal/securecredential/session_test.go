@@ -91,3 +91,42 @@ func TestBrokenSessionIsDroppedAndNotReused(t *testing.T) {
 		t.Fatalf("restart = %v, sessions %d", err, len(*started))
 	}
 }
+
+func TestFullWorkspaceSelectionFitsSignedHelperLimit(t *testing.T) {
+	started := withFakeSessions(t)
+	store := sessionStore(true, true)
+	invoke := func(op string) {
+		t.Helper()
+		if _, err := store.invoke(t.Context(), op, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, op := range []string{"status", "access-load", "installation-key", "installation-proof"} {
+		invoke(op)
+	}
+	for range 19 {
+		invoke("status")
+	}
+	for range 19 {
+		for _, op := range []string{"status", "load", "access-delete", "save", "access-save"} {
+			invoke(op)
+		}
+	}
+	if len(*started) != 3 {
+		t.Fatal("unexpected number of helper sessions", len(*started))
+	}
+	for _, conn := range *started {
+		if conn.trips >= 64 {
+			t.Fatalf("helper exhausted after %d requests", conn.trips)
+		}
+	}
+	if (*started)[2].trips != 40 {
+		t.Fatal("key proof and protected storage need a single presence session")
+	}
+	CloseSessions()
+	for _, conn := range *started {
+		if !conn.closed {
+			t.Fatal("session survived command")
+		}
+	}
+}

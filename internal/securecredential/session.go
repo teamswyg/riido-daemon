@@ -40,25 +40,39 @@ var (
 	sessionSupported = runtime.GOOS == "darwin"
 )
 
-func sharedSession(ctx context.Context, path string) (sessionConn, error) {
+// The signed v1 helper exits at 64 requests. Selecting 19 permissions can
+// require 38 status checks, 38 cache operations and 38 protected loads/saves.
+// Only the last group may prompt. Never share user presence across commands.
+func sessionKey(path, op string) string {
+	switch op {
+	case "status":
+		return path + "\x00status"
+	case "access-load", "access-save", "access-delete":
+		return path + "\x00access"
+	default:
+		return path
+	}
+}
+
+func sharedSession(ctx context.Context, path, key string) (sessionConn, error) {
 	sessionsMu.Lock()
 	defer sessionsMu.Unlock()
-	if current, ok := sessions[path]; ok {
+	if current, ok := sessions[key]; ok {
 		return current, nil
 	}
 	started, err := startSession(ctx, path)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	sessions[path] = started
+	sessions[key] = started
 	return started, nil
 }
 
-func dropSession(path string, conn sessionConn) {
+func dropSession(key string, conn sessionConn) {
 	sessionsMu.Lock()
 	defer sessionsMu.Unlock()
-	if sessions[path] == conn {
-		delete(sessions, path)
+	if sessions[key] == conn {
+		delete(sessions, key)
 	}
 	conn.close()
 }
