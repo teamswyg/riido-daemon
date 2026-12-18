@@ -40,9 +40,9 @@ var (
 	sessionSupported = runtime.GOOS == "darwin"
 )
 
-// The signed v1 helper exits at 64 requests. Selecting 19 permissions can
-// require 38 status checks, 38 cache operations and 38 protected loads/saves.
-// Only the last group may prompt. Never share user presence across commands.
+// Keep selection compatible with older helpers limited to 64 requests.
+// A full renewal fits the current 128-request limit in each session.
+// Only the protected helper may prompt. Never share user presence across commands.
 func sessionKey(path, op string) string {
 	switch op {
 	case "status":

@@ -130,3 +130,58 @@ func TestFullWorkspaceSelectionFitsSignedHelperLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestRenewalNeverStartsOrReplacesProtectedHelper(t *testing.T) {
+	started := withFakeSessions(t)
+	store := sessionStore(true, true)
+	ctx := t.Context()
+	if store.CurrentSession(ctx) != nil || len(*started) != 0 {
+		t.Fatal("renewal started its own helper")
+	}
+	if _, err := store.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if store.CurrentSession(ctx) != nil {
+		t.Fatal("renewal requires the original access session too")
+	}
+	if _, err := store.invoke(ctx, "access-load", nil); err != nil {
+		t.Fatal(err)
+	}
+	// Failure to verify the installed helper must not use even existing pipes.
+	invalid := *store
+	invalid.verify = func(context.Context, string) error { return ErrUnavailable }
+	if invalid.CurrentSession(ctx) != nil {
+		t.Fatal("verification failure ignored")
+	}
+	bound := store.CurrentSession(ctx)
+	if bound == nil || sessionStore(true, false).CurrentSession(ctx) != nil || sessionStore(false, true).CurrentSession(ctx) != nil {
+		t.Fatal("invalid renewal eligibility")
+	}
+	if _, err := bound.invoke(ctx, "installation-key", nil); err == nil {
+		t.Fatal("unrelated proof operation allowed")
+	}
+	if _, err := bound.invoke(ctx, "access-load", nil); err != nil || (*started)[1].trips != 2 {
+		t.Fatal("cache helper not reused")
+	}
+	for range 99 {
+		if _, err := bound.Load(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(*started) != 2 || (*started)[0].trips != 100 {
+		t.Fatal("confirmation not shared")
+	}
+	(*started)[0].fail = true
+	if _, err := bound.Load(ctx); err == nil {
+		t.Fatal("failed helper accepted")
+	}
+	if _, err := bound.Load(ctx); err == nil || len(*started) != 2 {
+		t.Fatal("renewal prompted again")
+	}
+	if _, err := store.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bound.Load(ctx); err == nil || len(*started) != 3 || (*started)[2].trips != 1 {
+		t.Fatal("renewal borrowed a different session")
+	}
+}

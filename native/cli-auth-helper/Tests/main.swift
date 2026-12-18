@@ -56,6 +56,10 @@ do {
     check(sessionHandler.handle(request("load", interactive: true)).ok, "session load")
     check(sessionHandler.handle(request("save", value: Data("rotated".utf8).base64EncodedString(), interactive: true)).ok, "session save")
     check(sessionHandler.handle(request("load", interactive: true)).ok, "session second load")
+    for _ in 0..<97 {
+        check(sessionHandler.handle(request("load", interactive: true)).ok, "workspace renewal load")
+    }
+    check(presence.evaluations == 1, "login and 19 renewals share one OS confirmation")
     check(sessionHandler.handle(request("confirm", interactive: true)).data?.confirmed == true, "session confirm")
     check(presence.evaluations == 1, "one OS confirmation per session")
     check(sessionHandler.handle(request("load")).error?.code == "INTERACTION_REQUIRED", "session refuses noninteractive protected requests")
