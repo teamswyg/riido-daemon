@@ -143,6 +143,7 @@ def check_examples(blocks, channels):
     if not checked:
         raise ValueError("no public examples found")
     print(f"Checked {checked} public CLI examples")
+    return checked
 
 
 def table(channels):
@@ -155,7 +156,7 @@ def table(channels):
             "rows": rows}
 
 
-def check(guide, write=False):
+def check(guide, write=False, evidence=None):
     original = guide.read_text()
     blocks = json.loads(original)["blocks"]
     current, = [b for b in blocks if b["kind"] == "table" and b["columns"][0] == TITLE]
@@ -163,7 +164,11 @@ def check(guide, write=False):
         channels = [inspect_feed(feed, Path(temp)) for feed in FEEDS]
         expected = table(channels)
         print(" / ".join(expected["columns"]))
-        check_examples(blocks, channels)
+        checked = check_examples(blocks, channels)
+    if evidence is not None:
+        evidence.update(status="match" if current == expected else "drift",
+                        versions={feed: c.version for feed, c in zip(FEEDS, channels)},
+                        examples_checked=checked, features=expected["rows"])
     if current == expected:
         return 0
 
@@ -186,10 +191,26 @@ def check(guide, write=False):
     return 0
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="update the verified table in the source JSON")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true", help="update the verified table in the source JSON")
+    mode.add_argument("--evidence-out", type=Path, help="record the read-only comparison as JSON")
+    args = parser.parse_args()
+    if args.evidence_out and args.evidence_out.resolve() == GUIDE.resolve():
+        parser.error("evidence must not overwrite the guide")
+    evidence = {"schema": "riido-cli-release-guide.v1", "status": "incomplete"}
     try:
-        sys.exit(check(GUIDE, parser.parse_args().write))
+        return check(GUIDE, args.write, evidence)
     except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError) as exc:
-        sys.exit(f"Release guide verification failed. Kept the last known versions. {exc}")
+        print(f"Release guide verification failed. Kept the last known versions. {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if args.evidence_out:
+            args.evidence_out.parent.mkdir(parents=True, exist_ok=True)
+            args.evidence_out.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n",
+                                         encoding="utf-8")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

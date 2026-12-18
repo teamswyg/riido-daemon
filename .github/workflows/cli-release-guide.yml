@@ -21,4 +21,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Compare production and staging downloads with the published guide
-        run: python3 scripts/riido-cli-qa/release_guide.py
+        run: python3 scripts/riido-cli-qa/release_guide.py --evidence-out out/cli-release-guide.json
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: cli-release-guide
+          path: out/cli-release-guide.json
+          if-no-files-found: error

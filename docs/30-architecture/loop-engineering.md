@@ -4,7 +4,7 @@
 
 - loop count: `88`
 - registered loop files: `88`
-- evidence items: `188`
+- evidence items: `189`
 - open gaps: `0`
 - phase coverage: `observe=88/88`, `hypothesis=88/88`, `execute=88/88`, `evaluate=88/88`, `retrospective=88/88`
 
@@ -989,7 +989,7 @@
 - Hypothesis: A small README page manifest can make repository handoff knowledge executable without changing daemon runtime behavior.
   - Artifacts: `docs/readme/readme-pages.riido.json`
 - Execute: Generate README handoff markdown from page fragments and source checks that anchor CLI, provider, installer, and task-source facts.
-  - Artifacts: `tools/readmedocs`, `.github/workflows/readme-docs.yml`
+  - Artifacts: `tools/readmedocs`, `.github/workflows/readme-docs.yml`, `scripts/riido-cli-qa/release_guide.py`, `.github/workflows/cli-release-guide.yml`
 - Evaluate: The verifier rejects generated doc drift, missing source anchors, missing page fragments, and missing public CI evidence upload.
   - Artifacts: `scripts/architecture-docs/tool-checks.sh`, `scripts/architecture-docs/required-files.sh`, `tools/knowledgecoverage`
 - Retrospective: README support pages become generated evidence surfaces, leaving migration history and roadmap as explicit manual debt.
@@ -997,6 +997,7 @@
 - Evidence:
   - `command`: go run ./tools/readmedocs -check-doc -evidence-out /tmp/readme-docs.json; proves README handoff docs are generated and source anchors remain present
   - `workflow`: .github/workflows/readme-docs.yml; proves public CI uploads README handoff evidence
+  - `workflow`: .github/workflows/cli-release-guide.yml; proves The release check records the verified production and staging CLI versions, supported features and example count. A mismatch or incomplete check fails the job.
 
 ### release-artifact-docs
 

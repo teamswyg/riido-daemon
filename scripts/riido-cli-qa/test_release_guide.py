@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -54,6 +55,37 @@ class ReleaseGuideTest(unittest.TestCase):
         self.assertEqual(self.check(self.channels), 0)
         self.assertEqual(self.blocks[0]["rows"][1][1:], ["지원", "미지원"])
         self.assertEqual(self.file.read_text(), self.original)
+
+    def test_workflow_evidence_records_verified_results_and_preserves_failure(self):
+        out = self.root / "out" / "cli-release-guide.json"
+        cases = [
+            (self.channels, 0, "match"),
+            ([self.prod, catalogue("v0.1.44")], 1, "drift"),
+            ([self.prod, OSError("failed to fetch")], 1, "incomplete"),
+        ]
+        for feeds, code, status in cases:
+            with self.subTest(status=status), patch.object(guide, "GUIDE", self.file), \
+                    patch.object(guide, "inspect_feed", side_effect=feeds), \
+                    patch.object(sys, "argv", ["guide", "--evidence-out", str(out)]):
+                self.assertEqual(guide.main(), code)
+                record = json.loads(out.read_text())
+                self.assertEqual(record["status"], status)
+                self.assertEqual(self.file.read_text(), self.original)
+                if status == "incomplete":
+                    self.assertEqual(set(record), {"schema", "status"})
+                else:
+                    self.assertEqual(record["versions"], {"safe": self.prod.version,
+                                                          "staging-safe": feeds[1].version})
+                    self.assertEqual(record["examples_checked"], 2)
+                    self.assertEqual(record["features"], guide.table(feeds)["rows"])
+
+    def test_evidence_mode_cannot_modify_the_guide(self):
+        for args in (["--write", "--evidence-out", "out.json"], ["--evidence-out", str(self.file)]):
+            with patch.object(guide, "GUIDE", self.file), patch.object(sys, "argv", ["guide", *args]):
+                with self.assertRaises(SystemExit) as error:
+                    guide.main()
+                self.assertEqual(error.exception.code, 2)
+                self.assertEqual(self.file.read_text(), self.original)
 
     def test_new_version_and_new_options_trigger_review(self):
         for different in [catalogue("v0.1.44"), catalogue("v0.1.43", {"setup": ["--check"]})]:
