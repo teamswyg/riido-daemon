@@ -108,16 +108,16 @@ func TestTerminalDecisionSequence(t *testing.T) {
 }
 
 func TestNeverReofferDeclinedEverydayPermissions(t *testing.T) {
-	store := &workspaceTestStore{&testStore{}, map[[3]string]*testStore{}}
-	if n := len(missingScopes(t.Context(), store, "workspace", "parent", "work:write")); n != 4 {
+	store := &workspaceTestStore{testStore: &testStore{}, slots: map[[3]string]*testStore{}}
+	if n := len(missingScopes(t.Context(), store, "workspace", "parent", "work:write")); n != 18 {
 		t.Fatal(n)
 	}
 	store.slots[[3]string{"workspace", "parent", "work:write"}] = &testStore{present: true}
-	if offered := missingScopes(t.Context(), store, "workspace", "parent", "comment:write"); len(offered) != 0 {
+	if offered := missingScopes(t.Context(), store, "workspace", "parent", "comment:write"); len(offered) != 14 {
 		t.Fatal(offered)
 	}
 	for _, other := range [][2]string{{"workspace", "other"}, {"other", "parent"}} {
-		if n := len(missingScopes(t.Context(), store, other[0], other[1], "comment:write")); n != 4 {
+		if n := len(missingScopes(t.Context(), store, other[0], other[1], "comment:write")); n != 18 {
 			t.Fatal(n)
 		}
 	}

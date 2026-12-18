@@ -1532,11 +1532,19 @@
         },
         {
           "kind": "paragraph",
-          "text": "RIID-9215 Login stays read-only. An interactive first write in a workspace can offer missing work:write, work:manage (including archive and restore), work:dates, comment:write and reaction:write permissions together. The initiating permission is required. All offered extras start checked and can be deselected before approval. Offer the bundle only if all five slots for this API, login, origin and workspace are absent. After a partial grant ask only for a missing permission when required. A previous server can ignore the offer header and return its normal single permission. No new login is needed for existing approved users."
+          "text": "RIID-9295 Login stays read-only. The first interactive workspace write can request one explicit browser decision for the initiating permission and up to 18 optional workspace permissions, including planning, hierarchy and agent execution. The CLI lists only permissions it understands. Options start checked and the user may clear any or all. Never reissue a stored permission, expand an existing grant, or treat an unselected permission as approved. A declined option is requested only when needed. Keep all one-time operations, permanent deletion, organization changes and recovery separate. The new X-Riido-Workspace-Scopes header is ignored by older APIs, preserving a single-scope approval without retries."
         },
         {
           "kind": "paragraph",
-          "text": "The browser confirms the actual subset. One installation proof covers the decision through its authorization code. Each selected permission receives a separately refreshable and revocable single-scope grant with its original protected store namespace. Do not replace a concurrent approval. No write runs until validation and storage finish. Agent execution, session access, projects, meetings, documents, organization changes, permanent deletion and device operations are outside this group. No retry of a submitted write or change to OS presence policy."
+          "text": "On upgrade, a valid grant does not trigger consent. On the next missing permission, exclude stored permissions and do not preselect missing members of the original five if any of that group is stored. Serialize interactive selection per workspace and login. Only a completed offer leaves an empty, non-authorizing local marker named by a digest of the API, authentication origin, login and workspace in the private lock directory. Never use the marker as evidence of consent. No credentials or permissions go into it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "For the same API, login, device and workspace, reuse each selected grant in its own existing protected slot. New access tokens last at most eight hours, bounded by the grant deadline. No change to the seven-day refresh grant, protected refresh operation, revocation checks or installation keys. Valid access-cache hits need no user presence. During consent use a single command-local protected helper session and separate unprotected status and access-cache sessions to respect the existing signed helper's 64-request limit. No OS confirmation survives the command. A transient failure must not start device recovery."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The browser confirms the actual subset. One installation proof covers the decision through its authorization code. Each selected permission receives a separately refreshable and revocable single-scope grant with its original protected store namespace. Do not replace a concurrent approval. No write runs until validation and storage finish. Organization changes, permanent deletion and device operations are outside this group. No retry of a submitted write or change to OS presence policy."
         },
         {
           "kind": "paragraph",

@@ -34,6 +34,19 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 	}
 	manager := userauth.NewManager(writer, slot)
 	var selected []userauth.Credential
+	var offer workspaceOffer
+	if store, ok := slots.(workspaceOffers); ok && s.openBrowser != nil {
+		offer, err = store.beginWorkspaceOffer(ctx, workspace, parent)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if offer.release != nil {
+				offer.release()
+			}
+		}()
+	}
+	offered := false
 	grant, err := manager.WorkspaceWriteAccess(ctx, scope, func() (userauth.Credential, error) {
 		if s.openBrowser == nil {
 			return userauth.Credential{}, ErrWriteConsentRequired
@@ -42,7 +55,11 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 		if err != nil {
 			return userauth.Credential{}, err
 		}
-		optional := missingScopes(ctx, slots, workspace, parent, scope)
+		var optional []string
+		if !offer.seen {
+			optional = missingScopes(ctx, slots, workspace, parent, scope)
+			offered = len(optional) > 0
+		}
 		flow, err := writer.BeginWorkspaceWriteAuthorization(ctx, installKey, func(ctx context.Context, proof userauth.InstallationProof) (string, error) {
 			return s.store.SignInstallationProof(ctx, installKey, proof)
 		}, workspace, parent, optional...)
@@ -65,11 +82,18 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 		discardSelection(ctx, writer, selected)
 		return err
 	}
+	if offered && offer.remember != nil {
+		offer.remember()
+	}
 	if err = saveSelection(ctx, writer, slots, workspace, parent, selected); err != nil {
 		return err
 	}
 	if grant.Scope != scope || grant.TokenType != "Bearer" || grant.AccessToken == "" || grant.RefreshToken != "" {
 		return userapi.ErrInvalidResponse
+	}
+	if offer.release != nil {
+		offer.release()
+		offer.release = nil
 	}
 	err = submit(writer, grant)
 	if errors.Is(err, userauth.ErrReauthRequired) {

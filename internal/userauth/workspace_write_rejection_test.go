@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestRejectedWriteWaitsForExplicitRetryAndSharesOneRefresh(t *testing.T) {
@@ -98,5 +99,48 @@ func TestRejectedWriteCannotBypassLockedStorage(t *testing.T) {
 	})
 	if !errors.Is(err, ErrStoreLocked) || !slot.grant.Rejected || slot.credential != current {
 		t.Fatal("locked storage lost the existing approval or reused rejected bearer", err)
+	}
+}
+
+func TestWorkspaceUpgradeAndWarmCommandsReuseAccessWithoutProtectedReads(t *testing.T) {
+	var rotations atomic.Int32
+	cfg := configFor(cacheServer(t, &rotations, false))
+	cfg.Scopes = []string{AgentExecuteScope}
+	client, err := NewClient(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := validCredential()
+	prior.Scope = AgentExecuteScope
+	prior.ExpiresAt = time.Now().Add(6 * time.Minute)
+	saved := prior.AccessGrant()
+	slot := &cachingStore{fakeStore: newFakeStore(prior), grant: &saved}
+	run := func() {
+		t.Helper()
+		grant, err := NewManager(client, slot).WorkspaceWriteAccess(t.Context(), prior.Scope, func() (Credential, error) {
+			t.Fatal("asked for permission again")
+			return Credential{}, ErrReauthRequired
+		})
+		if err != nil || grant.SessionID != prior.SessionID || grant.RefreshToken != "" || grant.Scope != prior.Scope {
+			t.Fatal("lost previous session", err)
+		}
+	}
+	for range 10 {
+		run()
+	}
+	if rotations.Load() != 0 || slot.loads != 0 {
+		t.Fatal("protected read on a warm command")
+	}
+	slot.credential.ExpiresAt = time.Now().Add(-time.Minute)
+	slot.grant.ExpiresAt = slot.credential.ExpiresAt
+	run()
+	if rotations.Load() != 1 || slot.loads != 1 {
+		t.Fatal("expected one protected renewal")
+	}
+	for range 10 {
+		run()
+	}
+	if rotations.Load() != 1 || slot.loads != 1 {
+		t.Fatal("renewal or protected read per command")
 	}
 }

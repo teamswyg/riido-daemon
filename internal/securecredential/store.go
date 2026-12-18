@@ -177,14 +177,15 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 	}
 	run := s.run
 	if run == nil && s.SharedSession && s.Interactive && sessionSupported {
-		conn, err := sharedSession(ctx, s.HelperPath)
+		key := sessionKey(s.HelperPath, op)
+		conn, err := sharedSession(ctx, s.HelperPath, key)
 		if err != nil {
 			return nil, ErrUnavailable
 		}
 		s.observeProtectedRequest(op)
 		output, err := conn.roundTrip(ctx, body)
 		if err != nil || len(output) > maxMessageBytes {
-			dropSession(s.HelperPath, conn)
+			dropSession(key, conn)
 			return nil, helperInvocationError(err)
 		}
 		return output, nil
