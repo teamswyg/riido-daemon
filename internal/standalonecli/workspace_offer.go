@@ -41,7 +41,7 @@ func (s *ProtectedStore) beginWorkspaceOffer(ctx context.Context, workspace, par
 	path := filepath.Join(lock.LockDir, lock.Key+".offered")
 	_, err = os.Lstat(path)
 	return workspaceOffer{seen: !errors.Is(err, os.ErrNotExist), release: release, remember: func() {
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
 			_ = f.Close()
 		}
