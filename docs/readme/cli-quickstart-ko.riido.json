@@ -1181,7 +1181,7 @@
     },
     {
       "kind": "paragraph",
-      "text": "work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 저장은 결과에 표시된 각 항목의 idempotencyKey를 사용하세요. 댓글·답글은 같은 대상·본문·키로만 재시도하세요. 서버가 본문 끝에 CLI 출처를 표시합니다. 에이전트 후속 대화에는 해당 실행의 thread_id, assignment_id, run_id가 필요합니다. 종료된 실행에는 새 요청 키로 agents start를 사용하세요."
+      "text": "work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 저장은 결과에 표시된 각 항목의 idempotencyKey를 사용하세요. 댓글·답글은 같은 대상·본문·키로만 재시도하세요. 서버가 본문 끝에 CLI 출처를 표시합니다. 에이전트 후속 대화에는 해당 실행의 thread_id, assignment_id, run_id가 필요합니다. 중지 결과를 못 받았다면 같은 실행의 ID와 처음 사용한 요청 키로 agents stop을 다시 요청하세요. 종료된 실행에 새 지시를 보낼 때는 새 요청 키로 agents start를 사용하세요."
     },
     {
       "kind": "paragraph",
