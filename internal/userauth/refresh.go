@@ -40,6 +40,9 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 			rejected, rejectedSession = grant.AccessToken, grant.SessionID
 		}
 	}
+	if fresh, handled, err := m.renewCached(ctx, expectedSession, rejected, generation); handled {
+		return fresh, err
+	}
 	credential, err := m.store.Load(ctx)
 	if err != nil {
 		return Credential{}, storageError(err)

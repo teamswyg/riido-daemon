@@ -12,7 +12,7 @@ asset="riido-macos-input_darwin_$arch.tar.gz"
 gh release download "$version" --repo "$GITHUB_REPOSITORY" --dir "$work" --pattern "$asset"
 go run ./tools/clihelperpackage -archive "$work/$asset" -version "$version" -arch "$arch" -require-helper -recheck-signature
 # The validated archive allows only regular files/directories with bounded safe paths.
-tar -xzf "$work/$asset" -C "$work" ./RiidoCLIAuthHelper.app
+tar -xzf "$work/$asset" -C "$work" ./RiidoCLIAuthHelper.app ./riido
 bundle="$work/RiidoCLIAuthHelper.app"
 [ "$(/usr/bin/plutil -extract RiidoCLISourceRevision raw -o - "$bundle/Contents/Info.plist")" = "$revision" ] || {
   echo 'Signed helper source revision does not match release commit' >&2; exit 1;
@@ -20,3 +20,4 @@ bundle="$work/RiidoCLIAuthHelper.app"
 xcrun stapler validate "$bundle"
 /usr/sbin/spctl --assess --type execute "$bundle"
 printf 'RIIDO_CLI_AUTH_HELPER_BUNDLE=%s\n' "$bundle" >> "$GITHUB_ENV"
+printf 'RIIDO_CLI_SIGNED_EXECUTABLE=%s\n' "$work/riido" >> "$GITHUB_ENV"
