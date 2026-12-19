@@ -83,7 +83,7 @@ func agentExecutionError(args contextcli.Args, err error) *contextcli.CLIError {
 	if errors.As(err, &remote) {
 		switch remote.Code {
 		case "SESSION_CONFLICT":
-			return contextcli.Fail(contextcli.CodeConflict, "실행이 변경되었거나 이미 종료됐습니다", "실행 내역에서 가장 최근의 대화·배정·실행 ID를 함께 확인하세요")
+			return contextcli.Fail(contextcli.CodeConflict, "같은 요청 키로 다른 지시를 보냈거나 실행 상태가 변경됐습니다", "재시도에는 같은 대상·메시지·요청 키를 사용하세요. 새 지시에는 새 키를 쓰고 후속 요청 전에 riido thread list --work <ID> --workspace <ID> --json으로 대화·배정·실행 ID를 확인하세요")
 		case "SESSION_NOT_AUTHORIZED":
 			return contextcli.Fail(contextcli.CodePermissionDenied, "에이전트 실행 권한이 필요합니다", "팀 소속과 실행자, 워크스페이스의 에이전트 실행 동의를 확인하세요")
 		case "RUN_UNAVAILABLE", "HTTP_ERROR", "INVALID_RESPONSE":

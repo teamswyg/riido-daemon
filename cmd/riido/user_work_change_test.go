@@ -17,7 +17,7 @@ func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
 		action string
 	}{
 		{[]string{"create", "--title", "첫 작업", "--member-ids", "member1,member2", "--status-id", "status1"}, "create"},
-		{[]string{"update", "RD-22", "--description", "새 설명", "--label-ids", ""}, "update"},
+		{[]string{"update", "RD-22", "--expected-revision", strings.Repeat("b", 64), "--description", "새 설명", "--label-ids", ""}, "update"},
 		{[]string{"update", "RD-22", "--add-member", "김유래", "--remove-label", "버그", "--no-input"}, "update"},
 		{[]string{"start", "RD-22"}, "start"},
 		{[]string{"done", "RD-22"}, "done"},
@@ -54,7 +54,7 @@ func TestWorkChangePreviewDoesNotOpenCredentials(t *testing.T) {
 }
 
 func TestWorkEditCommandsReachTheUserSession(t *testing.T) {
-	for _, args := range [][]string{{"update", "RD-22", "--description", "**검토**"}, {"update", "RD-22", "--title", "다음 할 일"}, {"start", "RD-22"}, {"done", "RD-22", "--status-id", "completed-id"}} {
+	for _, args := range [][]string{{"update", "RD-22", "--expected-revision", strings.Repeat("b", 64), "--description", "**검토**"}, {"update", "RD-22", "--title", "다음 할 일"}, {"start", "RD-22"}, {"done", "RD-22", "--status-id", "completed-id"}} {
 		h := newContextHarness(t, nil)
 		called := false
 		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
@@ -126,6 +126,29 @@ func TestWorkEstimatePreviewDistinguishesZeroClearAndOmission(t *testing.T) {
 		fields, err := json.Marshal(got.Data.Changes)
 		if err != nil || string(fields) != tc.want {
 			t.Fatalf("preview for %v = %s, want %s", tc.args, fields, tc.want)
+		}
+	}
+}
+
+func TestBodyVersionMatchesEditedDraft(t *testing.T) {
+	revision := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		flags []string
+		valid bool
+	}{
+		{[]string{"--description", "D", "--expected-revision", revision}, true},
+		{[]string{"--description=", "--expected-revision", revision}, true},
+		{[]string{"--description", "D", "--expected-revision", "bad"}, false},
+		{[]string{"--description", "D", "--expected-revision", revision, "--expected-revision", revision}, false},
+		{[]string{"--title", "name", "--expected-revision", revision}, false},
+		{[]string{"--description", "D"}, false},
+	} {
+		h := newContextHarness(t, nil)
+		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { t.Fatal("unexpected session"); return nil, nil }
+		args := append([]string{"update", "RD-22", "--workspace", "ws", "--team-id", "team", "--dry-run", "--json"}, tc.flags...)
+		err := runWork(h.io, args)
+		if (err == nil) != tc.valid || tc.valid && !strings.Contains(h.stdout.String(), revision) {
+			t.Errorf("%v: %v, %s", tc.flags, err, h.stdout.String())
 		}
 	}
 }

@@ -42,7 +42,7 @@ func (c contextIO) runUserContext(raw []string) error {
 	}
 	scope, err := session.Context(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "context": scope})
 	if scope.Status == "partial" {

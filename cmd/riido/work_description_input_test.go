@@ -21,7 +21,7 @@ func TestWorkDescriptionPreviewUsesExactInput(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, command := range [][]string{{"create", "--title", "검토"}, {"update", "RD-22"}} {
+	for _, command := range [][]string{{"create", "--title", "검토"}, {"update", "RD-22", "--expected-revision", strings.Repeat("a", 64)}} {
 		for _, tc := range []struct {
 			flags []string
 			stdin string

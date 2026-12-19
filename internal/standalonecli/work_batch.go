@@ -21,6 +21,7 @@ type WorkBatchRequest struct {
 }
 
 type WorkBatchItem struct {
+	Action     string `json:"action"`
 	ID         string `json:"id"`
 	Key        string `json:"key"`
 	UpdatedAt  string `json:"updatedAt"`
@@ -71,13 +72,23 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 			return err
 		}
 		seen := make(map[string]bool)
-		for _, ref := range q.Targets {
+		result.Items = nil
+		for i, ref := range q.Targets {
 			item, err := q.resolve(ctx, r, ref)
-			if err != nil {
+			if err != nil || seen[item.ID] {
+				code := "PREFLIGHT_FAILED"
+				if err == nil {
+					code = "DUPLICATE_TARGET"
+					err = userapi.ErrInvalidRequest
+				}
+				for j, target := range q.Targets[i:] {
+					failed := WorkBatchItem{Action: q.Action, Key: target, Status: "not_attempted"}
+					if j == 0 {
+						failed.Status, failed.Code = "failed", code
+					}
+					result.Items = append(result.Items, failed)
+				}
 				return err
-			}
-			if seen[item.ID] {
-				return userapi.ErrInvalidRequest
 			}
 			seen[item.ID] = true
 			result.Items = append(result.Items, item)
@@ -85,6 +96,10 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		return nil
 	})
 	if err != nil {
+		if len(result.Items) > 0 {
+			result.markUnattempted()
+			return result, err
+		}
 		return empty, err
 	}
 	encoded, err := json.Marshal(result.Items)
@@ -107,7 +122,18 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 			break
 		}
 	}
+	if err != nil {
+		result.markUnattempted()
+	}
 	return result, err
+}
+
+func (result *WorkBatchResult) markUnattempted() {
+	for i := range result.Items {
+		if result.Items[i].Status == "pending" {
+			result.Items[i].Status = "not_attempted"
+		}
+	}
 }
 
 func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref string) (WorkBatchItem, error) {
@@ -122,7 +148,7 @@ func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref str
 	if _, err = time.Parse(time.RFC3339Nano, t.UpdatedAt); err != nil {
 		return empty, userapi.ErrInvalidResponse
 	}
-	item := WorkBatchItem{ID: t.ID, Key: t.Key, UpdatedAt: t.UpdatedAt, RequestKey: batchDigest("riido-item-v1", q.WorkspaceID, q.TeamID, q.Action, q.Key, t.ID), Status: "pending"}
+	item := WorkBatchItem{Action: q.Action, ID: t.ID, Key: t.Key, UpdatedAt: t.UpdatedAt, RequestKey: batchDigest("riido-item-v1", q.WorkspaceID, q.TeamID, q.Action, q.Key, t.ID), Status: "pending"}
 	receipt, err := r.WorkReceipt(ctx, q.WorkspaceID, q.TeamID, item.RequestKey)
 	if err != nil {
 		return empty, err
@@ -155,6 +181,7 @@ func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g 
 			continue
 		}
 		if errors.Is(err, userauth.ErrReauthRequired) {
+			item.Status, item.Code = "failed", "AUTH_REQUIRED"
 			return err
 		}
 		failed = true

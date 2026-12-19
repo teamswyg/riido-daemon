@@ -9,6 +9,16 @@ import (
 )
 
 func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key string, targetRef, parentRef userapi.WorkReferenceRequest, fields userauth.WorkFields) (string, error) {
+	// Only the caller knows which version the draft was based on. A fresh
+	// read here would silently accept concurrent edits. The server compares
+	// this value under its write lock after checking for an identical replay.
+	if action == "UPDATE" && fields.Description != nil {
+		if !userauth.ValidWorkRevision(fields.ExpectedBodyRevision) {
+			return "", userapi.ErrInvalidRequest
+		}
+	} else if fields.ExpectedBodyRevision != "" {
+		return "", userapi.ErrInvalidRequest
+	}
 	change := userauth.WorkChange{WorkFields: fields, Action: action, WorkspaceID: workspace, TeamID: team, Key: key}
 	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
 		reader := userapi.Reader{Endpoint: s.origin + "/graphql", Client: client}
@@ -23,12 +33,6 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 				return err
 			}
 			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
-			if fields.Description != nil && action == "UPDATE" {
-				change.ExpectedBodyRevision, err = reader.WorkBodyRevision(ctx, team, target.ID)
-				if err != nil {
-					return err
-				}
-			}
 		}
 		if err := resolveWorkSelections(ctx, reader, workspace, team, &change.WorkFields); err != nil {
 			return err

@@ -84,7 +84,8 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 
 // Validate against the same task history used for the preview, before acquiring
 // write access. A confirmed send can recover a receipt from its original parent.
-// The server alone knows whether the request key already has a receipt.
+// Only the server can match a confirmed stop retry to a saved request key.
+// Keep previews, unrelated actors and mismatched execution IDs fail-closed.
 func agentExecutionTarget(threads []userapi.ThreadSummary, actor string, in userauth.AgentExecution, dry bool) (userapi.ThreadIdentity, error) {
 	var target userapi.ThreadIdentity
 	for _, t := range threads {
@@ -101,7 +102,10 @@ func agentExecutionTarget(threads []userapi.ThreadSummary, actor string, in user
 	switch target.AssignmentState {
 	case "running", "queued", "waiting_for_user":
 		return target, nil
-	default:
-		return userapi.ThreadIdentity{}, userapi.ErrThreadNotRetained
+	case "stopped", "stopping":
+		if !dry && in.Action == "agent-stop" {
+			return target, nil
+		}
 	}
+	return userapi.ThreadIdentity{}, userapi.ErrThreadNotRetained
 }

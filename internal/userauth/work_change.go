@@ -2,31 +2,42 @@ package userauth
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 )
+
+func ValidWorkRevision(value string) bool {
+	if len(value) != 64 || strings.ToLower(value) != value {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
 
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
-	StartDate      *string   `json:"startDate,omitempty"`
-	EndDate        *string   `json:"endDate,omitempty"`
-	ClearStartDate bool      `json:"clearStartDate,omitempty"`
-	ClearEndDate   bool      `json:"clearEndDate,omitempty"`
-	Estimate       *int      `json:"estimate,omitempty"`
-	ClearEstimate  bool      `json:"clearEstimate,omitempty"`
-	PriorityID     *string   `json:"priorityId,omitempty"`
-	PriorityScore  *float64  `json:"priorityScore,omitempty"`
-	Title          *string   `json:"title,omitempty"`
-	TemplateID     *string   `json:"templateId,omitempty"`
-	Description    *string   `json:"description,omitempty"`
-	StatusID       *string   `json:"statusId,omitempty"`
-	AddMember      *string   `json:"addMember,omitempty"`
-	RemoveMember   *string   `json:"removeMember,omitempty"`
-	AddLabel       *string   `json:"addLabel,omitempty"`
-	RemoveLabel    *string   `json:"removeLabel,omitempty"`
-	MemberIDs      *[]string `json:"memberIds,omitempty"`
-	LabelIDs       *[]string `json:"labelIds,omitempty"`
+	ExpectedBodyRevision string    `json:"expectedBodyRevision,omitempty"`
+	StartDate            *string   `json:"startDate,omitempty"`
+	EndDate              *string   `json:"endDate,omitempty"`
+	ClearStartDate       bool      `json:"clearStartDate,omitempty"`
+	ClearEndDate         bool      `json:"clearEndDate,omitempty"`
+	Estimate             *int      `json:"estimate,omitempty"`
+	ClearEstimate        bool      `json:"clearEstimate,omitempty"`
+	PriorityID           *string   `json:"priorityId,omitempty"`
+	PriorityScore        *float64  `json:"priorityScore,omitempty"`
+	Title                *string   `json:"title,omitempty"`
+	TemplateID           *string   `json:"templateId,omitempty"`
+	Description          *string   `json:"description,omitempty"`
+	StatusID             *string   `json:"statusId,omitempty"`
+	AddMember            *string   `json:"addMember,omitempty"`
+	RemoveMember         *string   `json:"removeMember,omitempty"`
+	AddLabel             *string   `json:"addLabel,omitempty"`
+	RemoveLabel          *string   `json:"removeLabel,omitempty"`
+	MemberIDs            *[]string `json:"memberIds,omitempty"`
+	LabelIDs             *[]string `json:"labelIds,omitempty"`
 }
 
 func (fields WorkFields) HasAssignments() bool {
@@ -39,16 +50,16 @@ func (fields WorkFields) HasDates() bool {
 
 type WorkChange struct {
 	WorkFields
-	ParentTaskID         *string `json:"parentTaskId,omitempty"`
-	Action               string  `json:"action"`
-	WorkspaceID          string  `json:"workspaceId"`
-	TeamID               string  `json:"teamId"`
-	ExpectedUserID       string  `json:"expectedUserId"`
-	ParentGrantID        string  `json:"parentGrantId"`
-	ComponentID          string  `json:"componentId,omitempty"`
-	ExpectedBodyRevision string  `json:"expectedBodyRevision,omitempty"`
-	ExpectedUpdatedAt    string  `json:"expectedUpdatedAt,omitempty"`
-	Key                  string  `json:"idempotencyKey"`
+	ParentTaskID   *string `json:"parentTaskId,omitempty"`
+	Action         string  `json:"action"`
+	WorkspaceID    string  `json:"workspaceId"`
+	TeamID         string  `json:"teamId"`
+	ExpectedUserID string  `json:"expectedUserId"`
+	ParentGrantID  string  `json:"parentGrantId"`
+	ComponentID    string  `json:"componentId,omitempty"`
+
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt,omitempty"`
+	Key               string `json:"idempotencyKey"`
 }
 
 func (change WorkChange) Scope() string {
@@ -106,6 +117,17 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 	if status == http.StatusUnauthorized {
 		return "", ErrReauthRequired
 	}
+	if status == http.StatusConflict && (field == "applyCLIWorkChange" || field == "applyCLIMeetingEdit") {
+		return "", failure("WORK_CHANGE_CONFLICT")
+	}
+	if field == "applyCLIWorkChange" {
+		switch status {
+		case http.StatusTooManyRequests:
+			return "", failure("WORK_CHANGE_RATE_LIMITED")
+		case http.StatusNotFound:
+			return "", failure("WORK_CHANGE_NOT_FOUND")
+		}
+	}
 	if status == http.StatusForbidden {
 		return "", failure("WORK_CHANGE_DENIED")
 	}
@@ -124,6 +146,16 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 		for _, issue := range out.Errors {
 			if issue.Extensions.Code == "authentication_required" {
 				return "", ErrReauthRequired
+			}
+		}
+		if field == "applyCLIWorkChange" {
+			switch out.Errors[0].Extensions.Code {
+			case "not_found":
+				return "", failure("WORK_CHANGE_NOT_FOUND")
+			case "rate_limited":
+				return "", failure("WORK_CHANGE_RATE_LIMITED")
+			case "resource_exhausted", "plan_limit_exceeded":
+				return "", failure("WORK_CHANGE_LIMIT")
 			}
 		}
 		switch out.Errors[0].Extensions.Code {

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -11,7 +13,7 @@ import (
 )
 
 const (
-	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--page N] [--limit 1..100] [--json]"
+	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted|rejected] [--urgent low|medium|high|critical] [--label-ids <IDs>] [--created-by-ids <IDs>] [--page N] [--limit 1..100] [--json]"
 	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--body] [--json]"
 )
 
@@ -40,7 +42,7 @@ func runIntake(c contextIO, raw []string) error {
 	if list {
 		usage = intakeListUsage
 		spec.AllowLimit = true
-		spec.Values = append(spec.Values, "--page")
+		spec.Values = append(spec.Values, "--page", "--status", "--urgent", "--label-ids", "--created-by-ids")
 		spec.Bools = []string{"--closed"}
 	} else {
 		spec.MaxPositionals = 1
@@ -74,6 +76,11 @@ func runIntake(c contextIO, raw []string) error {
 	if !userapi.ValidIntakePagination(page) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "페이지 또는 조회 개수를 확인하세요", usage))
 	}
+	filters, ok := intakeFilters(args)
+	if !ok {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
+	}
+	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && filters.Statuses[0] != "open")
 	session, err := c.openUserSession(args)
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
@@ -81,7 +88,7 @@ func runIntake(c contextIO, raw []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if list {
-		p, err := session.IntakeList(ctx, team, page, args.Bool("--closed"))
+		p, err := session.IntakeList(ctx, team, page, closed, filters)
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
@@ -116,4 +123,34 @@ func runIntake(c contextIO, raw []string) error {
 			fmt.Fprintf(w, "추정치  %d\n", *item.Estimate)
 		}
 	})
+}
+
+func intakeFilters(args contextcli.Args) (userapi.IntakeFilters, bool) {
+	var result userapi.IntakeFilters
+	if args.HasValue("--urgent") {
+		v := args.Value("--urgent")
+		if !slices.Contains([]string{"low", "medium", "high", "critical"}, v) {
+			return result, false
+		}
+		result.Urgents = []string{v}
+	}
+	if args.HasValue("--status") {
+		v := args.Value("--status")
+		if !slices.Contains([]string{"open", "accepted", "rejected"}, v) || v == "open" && args.Bool("--closed") {
+			return result, false
+		}
+		result.Statuses = []string{v}
+	}
+	for flag, dst := range map[string]*[]string{"--label-ids": &result.LabelIDs, "--created-by-ids": &result.CreatedByIDs} {
+		if !args.HasValue(flag) {
+			continue
+		}
+		for id := range strings.SplitSeq(args.Value(flag), ",") {
+			if len(*dst) >= 256 || !workChangeID.MatchString(id) || slices.Contains(*dst, id) {
+				return result, false
+			}
+			*dst = append(*dst, id)
+		}
+	}
+	return result, true
 }

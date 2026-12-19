@@ -111,3 +111,46 @@ func checkDeletionNotice(t *testing.T, kind string) {
 		t.Fatalf("status opened=%d out=%q notice=%q", opens, out, notice)
 	}
 }
+
+func TestDeletionPreviewErrorsThroughWork(t *testing.T) {
+	for _, tc := range []struct {
+		flags                          []string
+		serverCode, wantCode, wantHint string
+	}{
+		{[]string{"delete-preview", "target", "--version", strings.Repeat("b", 64)}, "conflict", "CONFLICT", "delete-preview --page 1"},
+		{[]string{"delete-preview", "target"}, "not_found", "NOT_FOUND", "복원"},
+		{[]string{"delete", "target", "--dry-run"}, "not_found", "NOT_FOUND", "복원"},
+		{[]string{"delete-preview", "target", "--version", "bad"}, "", "USAGE", "delete-preview"},
+		{[]string{"delete-preview", "target", "--version", strings.Repeat("B", 64)}, "", "USAGE", "delete-preview"},
+	} {
+		h := newContextHarness(t, nil)
+		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
+			if tc.serverCode == "" {
+				t.Fatal("invalid preview version reached credentials")
+			}
+			client := &http.Client{Transport: threadCLITransport(func(r *http.Request) (*http.Response, error) {
+				var op struct{ Query string }
+				if err := json.NewDecoder(r.Body).Decode(&op); err != nil || !strings.HasPrefix(op.Query, "query RiidoCLIPermanentDeletionPreview(") {
+					t.Fatal("expected only preview query", err)
+				}
+				body := fmt.Sprintf(`{"errors":[{"message":"failure","extensions":{"code":%q}}]}`, tc.serverCode)
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			return standalonecli.New(standalonecli.Config{
+				APIOrigin: "https://monolith.api.riido.io", HTTPClient: client,
+				Store: &cliMemoryStore{present: true, credential: userauth.Credential{SessionID: "fixture-session", AccessToken: "fixture-access", RefreshToken: "fixture-refresh", TokenType: "Bearer", ExpiresAt: time.Now().Add(time.Hour)}},
+			})
+		}
+		err := runWork(h.io, append(tc.flags, "--workspace", "ws", "--json"))
+		var got struct {
+			Error struct {
+				Code      string
+				Next      string `json:"next_action"`
+				Retryable bool
+			}
+		}
+		if err == nil || json.Unmarshal(h.stdout.Bytes(), &got) != nil || got.Error.Code != tc.wantCode || !strings.Contains(got.Error.Next, tc.wantHint) || got.Error.Retryable {
+			t.Errorf("%v: %s", tc.flags, h.stdout.String())
+		}
+	}
+}

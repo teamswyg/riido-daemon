@@ -15,11 +15,15 @@ import (
 )
 
 func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
+	interactive := "개인 터미널에서 같은 명령을 실행하세요."
+	if args.NoInput {
+		interactive = "개인 터미널에서 --no-input을 빼고 같은 명령을 실행하세요."
+	}
 	switch {
 	case errors.Is(err, standalonecli.ErrWriteRefreshRequired):
 		return contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 권한을 갱신해야 합니다", "같은 요청 키로 다시 실행하세요. 기존 동의로 갱신을 먼저 시도합니다")
 	case errors.Is(err, standalonecli.ErrWriteConsentRequired):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "이 워크스페이스의 쓰기 권한 승인이 필요합니다", "사용자 터미널에서 같은 쓰기 명령을 --no-input 없이 실행하세요. 세션 자동 연장은 먼저 session link로 승인하세요.")
+		return contextcli.Fail(contextcli.CodeAuthRequired, "이 워크스페이스의 쓰기 권한 승인이 필요합니다", interactive+" 승인 창에서 이 워크스페이스의 쓰기 권한을 확인하세요.")
 	case errors.Is(err, standalonecli.ErrDesktopUnavailable):
 		return contextcli.Fail(contextcli.CodeUnavailable, "이 환경의 Riido Desktop 인증을 열 수 없습니다", "호환되는 Riido 앱 설치·로그인을 확인하거나 "+browserLoginFollowUp(args)+" 를 실행하세요")
 	case errors.Is(err, cliconfig.ErrInvalid), errors.Is(err, cliconfig.ErrUnavailable), errors.Is(err, cliconfig.ErrConflict):
@@ -39,7 +43,7 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	case errors.Is(err, userauth.ErrConfirmationCancelled):
 		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인을 취소했습니다", "계속하려면 같은 명령을 다시 실행하세요")
 	case errors.Is(err, userauth.ErrStoreLocked):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인이 필요합니다", "개인 터미널에서 --no-input 없이 같은 명령을 실행하고 기기에서 본인을 확인하세요")
+		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인이 필요합니다", interactive+" 기기에서 본인을 확인하세요.")
 	case errors.Is(err, securecredential.ErrUnavailable):
 		switch runtime.GOOS {
 		case "linux":
@@ -53,7 +57,7 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	case errors.Is(err, userapi.ErrUnavailable):
 		return contextcli.Fail(contextcli.CodeUnavailable, "사용자 API에 연결할 수 없습니다", "잠시 후 다시 조회하세요")
 	case errors.Is(err, userapi.ErrPermission):
-		return contextcli.Fail(contextcli.CodePermissionDenied, "현재 사용자에게 이 자료의 열람 권한이 없습니다", "계정과 작업 권한을 확인하세요")
+		return contextcli.Fail(contextcli.CodePermissionDenied, "현재 사용자에게 이 자료의 열람 권한이 없습니다", "로그인 계정과 작업 권한을 확인하세요")
 	case errors.Is(err, userapi.ErrNotFound):
 		return contextcli.Fail(contextcli.CodeNotFound, "요청한 자료를 찾을 수 없습니다", "작업 ID와 팀 ID를 확인하세요")
 	case errors.Is(err, userapi.ErrRateLimited):

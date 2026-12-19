@@ -38,7 +38,15 @@ type Identity struct {
 	LoginType             string `json:"loginType,omitempty"`
 	LastViewedWorkspaceID string `json:"lastViewedWorkspaceId,omitempty"`
 }
+type WorkParent struct {
+	ID        string  `json:"id"`
+	KeyNumber *string `json:"keyNumber"`
+}
 type Work struct {
+	CanEdit            *bool        `json:"canEdit,omitempty"`
+	Task               *WorkParent  `json:"task"`
+	Project            *WorkParent  `json:"project"`
+	Milestone          *WorkParent  `json:"milestone"`
 	WorkspaceID        string       `json:"workspaceId,omitempty"`
 	ID                 string       `json:"id"`
 	Title              string       `json:"title"`
