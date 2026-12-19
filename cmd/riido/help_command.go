@@ -137,11 +137,11 @@ func editDistance(a, b string) int {
 // commands, flags, examples, learn more.
 func printCommandHelp(w io.Writer, term cliui.Terminal, topic commandHelp) {
 	fmt.Fprintln(w, topic.summary)
-	// Completion scripts register the production executable. Do not suggest
-	// sourcing them as if they configured the staging installation.
 	if topic.name == "completion" && stagingHelp(term) {
-		topic.notes = []string{"자동완성 스크립트는 운영 명령 riido에만 적용됩니다."}
-		topic.examples = nil
+		topic.examples = slices.Clone(topic.examples)
+		for i, example := range topic.examples {
+			topic.examples[i] = strings.ReplaceAll(example, "~/.riido/", "~/.riido-staging/")
+		}
 	}
 	printNotes(w, term, topic.notes)
 	printSection(w, term, "사용법", "  "+topic.usage)

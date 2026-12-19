@@ -18,7 +18,7 @@
       "name": "completion",
       "root_help": "public",
       "owner": "cmd/riido, internal/clicompletion",
-      "boundary": "Static human-terminal command/flag/enum completion for bash/zsh/fish/PowerShell. Generator and stdin-framed private query do not open settings, credentials, daemon or API. No dynamic object IDs or path fallback. Internal runtime commands and currently unavailable user leaves are excluded.",
+      "boundary": "Static human-terminal command/flag/enum completion for bash/zsh/fish/PowerShell. The installation channel selects riido or riido-staging for both registration and callback. Shell functions are distinct so both scripts can be loaded together. Generator and stdin-framed private query do not open settings, credentials, daemon or API. No dynamic object IDs or path fallback. Internal runtime commands and currently unavailable user leaves are excluded.",
       "subcommands": [
         "bash",
         "zsh",
