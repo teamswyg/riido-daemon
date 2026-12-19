@@ -11,7 +11,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const deletionPreviewUsage = "riido work delete-preview <휴지통-항목-ID> --workspace <ID> [--page N] [--limit 1..100] [--version <VERSION>] [--json]"
+const deletionPreviewUsage = "riido work delete-preview <작업-번호|휴지통-항목-ID> --workspace <ID> [--page N] [--limit 1..100] [--version <VERSION>] [--json]"
 
 func (c contextIO) runDeletionPreview(raw []string) error {
 	requestID := contextcli.NewRequestID()
@@ -56,15 +56,25 @@ func (c contextIO) showDeletionPreview(args contextcli.Args, requestID string) e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	p, e := session.PermanentDeletionPreview(ctx, args.Workspace, args.Positionals[0], page, v)
+	preview := session.PermanentDeletionPreview
+	key := ""
+	if userapi.TrashWorkKey.MatchString(args.Positionals[0]) {
+		key = args.Positionals[0]
+		preview = session.TrashWorkKeyPreview
+	}
+	p, e := preview(ctx, args.Workspace, args.Positionals[0], page, v)
 	if e != nil {
 		return c.fail(args.JSON, requestID, deletionError(args, e))
 	}
 	view := struct {
-		WorkspaceID string `json:"workspaceId"`
+		WorkspaceID  string `json:"workspaceId"`
+		RequestedKey string `json:"requestedKey,omitempty"`
 		*userapi.DeletionPreview
-	}{args.Workspace, p}
+	}{args.Workspace, key, p}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, view), func(w io.Writer, _ any) {
+		if key != "" {
+			fmt.Fprintf(w, "작업 번호 %s · ID %s\n", key, cliui.Safe(p.TargetID))
+		}
 		fmt.Fprintf(w, "영구 삭제 대상 %d개 · 휴지통 밖 항목 %d개\n", p.Total, p.OutsideTrash)
 		for _, item := range p.Items {
 			status := "휴지통"
