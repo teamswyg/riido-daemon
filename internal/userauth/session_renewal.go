@@ -63,7 +63,13 @@ func (m *Manager) renewCached(ctx context.Context, expected, rejected string, ge
 		return Credential{}, false, nil
 	}
 	cached, err := store.LoadAccess(ctx)
-	if err != nil || cached.Scope != m.client.config.Scopes[0] || !everyday(cached.Scope) || cached.SessionID == "" || cached.AccessToken == "" || cached.TokenType != "Bearer" || !m.acceptsBinding(cached.credential()) || cached.Scope == "read" && cached.Binding == nil {
+	if errors.Is(err, ErrNotAuthenticated) {
+		return Credential{}, false, nil
+	}
+	if err != nil {
+		return Credential{}, true, storageError(err)
+	}
+	if cached.Scope != m.client.config.Scopes[0] || !everyday(cached.Scope) || cached.SessionID == "" || cached.AccessToken == "" || cached.TokenType != "Bearer" || !m.acceptsBinding(cached.credential()) || cached.Scope == "read" && cached.Binding == nil {
 		return Credential{}, false, nil
 	}
 	if expected != "" && cached.SessionID != expected {
@@ -73,7 +79,13 @@ func (m *Manager) renewCached(ctx context.Context, expected, rejected string, ge
 		return cached.credential(), true, nil
 	}
 	r, err := store.LoadRenewal(ctx)
-	if err != nil || r.Version != 1 || r.SessionID != cached.SessionID || r.Resource != m.client.config.Resource || r.Scope != cached.Scope || !SameCredentialBinding(cached.Binding, r.Binding) || r.Token == "" || len(r.Token) > 512 {
+	if errors.Is(err, ErrNotAuthenticated) {
+		return Credential{}, false, nil
+	}
+	if err != nil {
+		return Credential{}, true, storageError(err)
+	}
+	if r.Version != 1 || r.SessionID != cached.SessionID || r.Resource != m.client.config.Resource || r.Scope != cached.Scope || !SameCredentialBinding(cached.Binding, r.Binding) || r.Token == "" || len(r.Token) > 512 {
 		return Credential{}, false, nil
 	}
 	if r.Pending == "" {

@@ -18,6 +18,7 @@ func (s *Store) LoadRenewal(ctx context.Context) ([]byte, error) {
 	}
 	return raw, nil
 }
+
 func (s *Store) SaveRenewal(ctx context.Context, b []byte) error {
 	if len(b) == 0 || len(b) > maxAccessBytes {
 		return ErrUnavailable
@@ -25,6 +26,7 @@ func (s *Store) SaveRenewal(ctx context.Context, b []byte) error {
 	_, err := s.callAccess(ctx, "session-save", b)
 	return err
 }
+
 func (s *Store) DeleteRenewal(ctx context.Context) error {
 	_, err := s.callAccess(ctx, "session-delete", nil)
 	return err

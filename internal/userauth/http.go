@@ -21,7 +21,7 @@ func (c *Client) formRequest(ctx context.Context, endpoint string, form url.Valu
 	request.Header.Set("Accept", "application/json")
 	kind := form.Get("grant_type")
 	if c.config.Rolling && endpoint == c.config.Endpoints.TokenURL && (kind == refreshRecoveryGrant || kind == sessionRenewalGrant || kind == "authorization_code" && form.Get("installation_signature") != "") {
-		request.Header.Set("Riido-CLI-Session", "rolling-v1")
+		request.Header.Set("Riido-Cli-Session", "rolling-v1")
 	}
 	response, err := c.http.Do(request)
 	if err != nil {

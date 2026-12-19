@@ -71,7 +71,7 @@ func TestRollingConcurrentAccess(t *testing.T) {
 			var requests atomic.Int32
 			client, store := rollingFixture(t, scope, func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
-				if r.Method != "POST" || r.URL.Path != "/oauth/token" || r.Header.Get("Riido-CLI-Session") != "rolling-v1" || r.FormValue("grant_type") != sessionRenewalGrant || r.FormValue("session_token") != "test-seed" || len(r.FormValue("recovery_secret")) != 43 || r.FormValue("refresh_token") != "" {
+				if r.Method != http.MethodPost || r.URL.Path != "/oauth/token" || r.Header.Get("Riido-Cli-Session") != "rolling-v1" || r.FormValue("grant_type") != sessionRenewalGrant || r.FormValue("session_token") != "test-seed" || len(r.FormValue("recovery_secret")) != 43 || r.FormValue("refresh_token") != "" {
 					t.Error("bad renewal request")
 				}
 				fmt.Fprintf(w, `{"session_token":"next","access_token":"new-access","scope":%q,"token_type":"Bearer","expires_in":86400}`, scope)
@@ -106,7 +106,7 @@ func TestRollingLostReplyAndStorageFailure(t *testing.T) {
 					t.Error("lost retry pair")
 				}
 				if n == 1 && failure == 0 {
-					w.WriteHeader(503)
+					w.WriteHeader(http.StatusServiceUnavailable)
 					return
 				}
 				fmt.Fprintf(w, `{"session_token":"next","access_token":"fresh","scope":%q,"token_type":"Bearer","expires_in":86400}`, AgentExecuteScope)
@@ -143,7 +143,7 @@ func TestRollingServerRollback(t *testing.T) {
 	client, store := rollingFixture(t, "read", func(w http.ResponseWriter, r *http.Request) {
 		switch r.FormValue("grant_type") {
 		case sessionRenewalGrant:
-			w.WriteHeader(400)
+			w.WriteHeader(http.StatusBadRequest)
 			fmt.Fprint(w, `{"error":"unsupported_grant_type"}`)
 		case refreshRecoveryGrant:
 			if r.FormValue("refresh_token") != "old-refresh" || r.FormValue("session_token") != "" {
@@ -157,5 +157,56 @@ func TestRollingServerRollback(t *testing.T) {
 	token, err := NewManager(client, store).AccessToken(t.Context())
 	if err != nil || token != "fallback" || store.item.Token != "" || store.loads != 1 {
 		t.Fatal("legacy fallback", err)
+	}
+}
+
+type renewalReadFailure struct {
+	*rollingStore
+	err error
+}
+
+func (s *renewalReadFailure) LoadRenewal(context.Context) (Renewal, error) {
+	return Renewal{}, s.err
+}
+
+func TestRollingReadFailureDoesNotOpenAnotherPrompt(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		cause error
+	}{
+		{"cancelled", ErrConfirmationCancelled},
+		{"locked", ErrStoreLocked},
+		{"unavailable", errors.New("cannot read credential")},
+		{"context", context.Canceled},
+		{"missing", ErrNotAuthenticated},
+	} {
+		for _, source := range []string{"access", "renewal"} {
+			t.Run(source+"/"+tc.name, func(t *testing.T) {
+				client, store := rollingFixture(t, "read", func(w http.ResponseWriter, _ *http.Request) {
+					t.Error("unexpected network request")
+					w.WriteHeader(http.StatusBadRequest)
+				})
+				store.credential.ExpiresAt = time.Now().Add(time.Hour)
+				var backend CredentialStore = store
+				if source == "access" {
+					store.loadErr = tc.cause
+				} else {
+					backend = &renewalReadFailure{rollingStore: store, err: tc.cause}
+				}
+				token, err := NewManager(client, backend).AccessToken(t.Context())
+				if errors.Is(tc.cause, ErrNotAuthenticated) {
+					if err != nil || token != "old-access" || store.loads != 1 {
+						t.Fatal("old login unavailable", err)
+					}
+					return
+				}
+				if err == nil || token != "" || store.loads != 0 || store.saves != 0 || !store.present || store.item.Token != "test-seed" {
+					t.Fatal("read failure prompted, discarded or renewed login")
+				}
+				if tc.name != "unavailable" && !errors.Is(err, tc.cause) {
+					t.Fatal("lost failure reason", err)
+				}
+			})
+		}
 	}
 }

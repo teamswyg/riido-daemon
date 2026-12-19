@@ -20,12 +20,16 @@ type renewalNative interface {
 func (s *ProtectedStore) validRenewal(r userauth.Renewal) bool {
 	return r.Version == 1 && r.Resource != "" && r.Resource == s.Resource && r.Scope != "" && r.SessionID != "" && r.Token != "" && s.acceptsCredential(userauth.Credential{Binding: r.Binding})
 }
+
 func (s *ProtectedStore) LoadRenewal(ctx context.Context) (userauth.Renewal, error) {
 	n, ok := s.Native.(renewalNative)
 	if !ok {
-		return userauth.Renewal{}, securecredential.ErrUnsupported
+		return userauth.Renewal{}, userauth.ErrNotAuthenticated
 	}
 	raw, err := n.LoadRenewal(ctx)
+	if errors.Is(err, securecredential.ErrUnsupported) {
+		return userauth.Renewal{}, userauth.ErrNotAuthenticated
+	}
 	if err != nil {
 		return userauth.Renewal{}, mapStorageError(err)
 	}
@@ -37,6 +41,7 @@ func (s *ProtectedStore) LoadRenewal(ctx context.Context) (userauth.Renewal, err
 	}
 	return r, nil
 }
+
 func (s *ProtectedStore) SaveRenewal(ctx context.Context, r userauth.Renewal) error {
 	n, ok := s.Native.(renewalNative)
 	if !ok || !s.validRenewal(r) {
@@ -48,6 +53,7 @@ func (s *ProtectedStore) SaveRenewal(ctx context.Context, r userauth.Renewal) er
 	}
 	return mapStorageError(n.SaveRenewal(ctx, raw))
 }
+
 func (s *ProtectedStore) DeleteRenewal(ctx context.Context) error {
 	n, ok := s.Native.(renewalNative)
 	if !ok {

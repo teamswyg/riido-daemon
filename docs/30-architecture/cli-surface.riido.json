@@ -1444,7 +1444,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "A 408, 429 or 5xx token response leaves the login and pending renewal intact, even if the body reports an invalid token. Surface the temporary error and resume the same renewal on the next command. Follow the [MCP authentication continuity policy](https://github.com/teamswyg/riido-mcp-server/blob/main/docs/auth-continuity.md) for distinguishing outages from revocation. Access lifetime and idle expiry are independent of usage log retention."
+          "text": "A 408, 429 or 5xx token response leaves the login and pending renewal intact, even if the body reports an invalid token. Surface the temporary error and resume the same renewal on the next command. Follow the [MCP authentication continuity policy](https://github.com/teamswyg/riido-mcp-server/blob/main/docs/auth-continuity.md) for distinguishing outages from revocation. Access lifetime and idle expiry are independent of usage log retention. A missing item or an older helper without renewal support can use the existing protected login. If the store fails, is locked or the user cancels, stop without opening a second prompt."
         },
         {
           "kind": "paragraph",
