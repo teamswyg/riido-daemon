@@ -374,7 +374,11 @@ riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_I
 
 원하는 한 줄의 미리보기를 확인한 뒤 `--dry-run`을 빼고 저장하세요. 기존 요청을 편집하거나 승인할 때는 해당 요청 ID가 필요합니다.
 
-`approve`는 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
+열린 대기 요청에서 `intake get --body`를 실행하면 편집기의 최신 본문을 조회합니다. 승인하거나 닫은 요청은 검토 당시 본문을 보여 줍니다. 본문이 필요 없으면 `--body`를 생략하세요.
+
+`approve`는 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보내려면 `--to backlog`를 사용하세요. 특정 섹션으로 보내려면 `--section-id`를 추가하세요. 생략하면 기본 섹션에 배치합니다.
+
+`cancel`과 `reject`는 모두 요청을 닫고 상태를 `rejected`로 저장합니다. `intake list --closed --status rejected`로 조회할 수 있습니다. `restore`로 다시 열 수 있습니다. `delete`는 열려 있거나 닫힌 미승인 요청을 휴지통으로 옮깁니다.
 
 ## 개발 빌드 · 백로그와 스프린트 관리
 
