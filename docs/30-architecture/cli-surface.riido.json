@@ -527,7 +527,7 @@
     },
     {
       "name": "serve",
-      "root_help": "public",
+      "root_help": "internal",
       "owner": "internal/riidoapi",
       "boundary": "local IPC server over Unix socket or Windows named pipe",
       "subcommands": [],
@@ -541,7 +541,7 @@
     },
     {
       "name": "api",
-      "root_help": "public",
+      "root_help": "internal",
       "owner": "internal/riidoapi",
       "boundary": "local IPC client for guarded task and status APIs",
       "subcommands": [
@@ -587,7 +587,7 @@
     },
     {
       "name": "task",
-      "root_help": "public",
+      "root_help": "internal",
       "owner": "internal/taskdb, internal/validation",
       "boundary": "local guarded task mutation, evidence, and validation over JSON task DB",
       "subcommands": [

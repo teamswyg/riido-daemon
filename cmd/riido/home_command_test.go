@@ -49,6 +49,9 @@ func TestHelpAllKeepsCompleteLegacyUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	printCommandUsage(&legacy, false)
+	if !strings.Contains(all.String(), "riido work delete ") || strings.Contains(all.String(), "riido task transition") {
+		t.Fatal("personal commands missing or mixed with internal runtime")
+	}
 	if all.String() != legacy.String() {
 		t.Fatal("help --all differs from the legacy root usage")
 	}

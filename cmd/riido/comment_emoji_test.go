@@ -1,9 +1,10 @@
 package main
 
 import (
+	"testing"
+
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
-	"testing"
 )
 
 func TestCommentIDWithTeamAndWorkspace(t *testing.T) {

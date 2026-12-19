@@ -146,7 +146,7 @@ func intakeFilters(args contextcli.Args) (userapi.IntakeFilters, bool) {
 			continue
 		}
 		for id := range strings.SplitSeq(args.Value(flag), ",") {
-			if !workChangeID.MatchString(id) || slices.Contains(*dst, id) {
+			if len(*dst) >= 256 || !workChangeID.MatchString(id) || slices.Contains(*dst, id) {
 				return result, false
 			}
 			*dst = append(*dst, id)

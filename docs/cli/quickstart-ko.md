@@ -273,7 +273,7 @@ Git 저장소에서 `riido config link --workspace "$WORKSPACE_ID" --team-id "$T
 
 ## 파일이나 파이프로 작업 본문 입력
 
-작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
+작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 기존 본문을 수정할 때는 처음 읽은 revision을 --expected-revision으로 전달하세요. 빈 파일을 저장하면 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
 
 ```sh
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회의 정리" --description-file notes.md --dry-run --json --profile staging
@@ -777,10 +777,10 @@ auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 �
 
 ## 자동화에서 결과를 다시 확인하기
 
-work search는 한 페이지 안에서 입력한 작업 번호와 일치하는 항목을 먼저 보여 줍니다. 다음 페이지는 page.next_cursor 또는 data.search.nextCursor로 이어 읽으세요. complete는 검색이 끝났는지를 나타냅니다. 개별 작업의 완료 여부는 isDone과 상태를 함께 확인하세요. 불일치 경고가 뜨면 작업을 다시 실행하지 말고 팀에 상태를 확인하세요.
+work search는 한 페이지 안에서 입력한 작업 번호와 일치하는 항목을 먼저 보여 줍니다. 다음 페이지는 page.next_cursor 또는 data.search.nextCursor로 이어 읽으세요. complete는 검색이 끝났는지를 나타냅니다. 개별 작업의 완료 여부는 isDone과 상태를 함께 확인하세요. 후속 조회가 중단되면 지금까지 읽은 결과와 종료 코드 9를 반환합니다. 불일치 경고가 뜨면 작업을 다시 실행하지 말고 팀에 상태를 확인하세요.
 
 work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 저장은 결과에 표시된 각 항목의 idempotencyKey를 사용하세요. 댓글·답글은 같은 대상·본문·키로만 재시도하세요. 서버가 본문 끝에 CLI 출처를 표시합니다. 에이전트 후속 대화에는 해당 실행의 thread_id, assignment_id, run_id가 필요합니다. 종료된 실행에는 새 요청 키로 agents start를 사용하세요.
 
 권한 거절과 한도 초과는 재로그인으로 해결되지 않을 수 있습니다. 요청한 작업과 계정의 권한, 요금제와 사용량을 확인하세요. 응답을 받지 못했다면 먼저 저장 여부를 확인하세요. 429는 서버가 알려 준 대기 시간을 지키고, 503은 잠시 후 같은 입력과 키로만 재시도하세요. 마지막 실패의 종료 코드를 호출자에게 전달하세요.
 
-보관한 작업은 Riido 웹의 보관함에서 확인한 뒤 work restore로 복원합니다. 휴지통 항목은 work delete-preview에서 대상과 최신 버전을 확인하고, work delete로 브라우저에서 한 건씩 승인합니다. 버전이 달라졌다면 이전 승인 링크를 재사용하지 마세요.
+대기 생성에는 --urgent와 --label-ids를 쓸 수 있습니다. intake list는 --status, --urgent, --label-ids, --created-by-ids를 지원합니다. 백로그의 긴급도와 중요도는 context get 응답의 backlogDetails에서 확인합니다. 일반 작업 상세에는 이 두 값이 없습니다. 보관한 작업은 Riido 웹의 보관함에서 확인한 뒤 work restore로 복원합니다. 휴지통 항목은 work delete-preview에서 대상과 최신 버전을 확인하고, work delete로 브라우저에서 한 건씩 승인합니다. 버전이 달라졌다면 이전 승인 링크를 재사용하지 마세요.

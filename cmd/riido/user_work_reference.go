@@ -53,6 +53,7 @@ func (c contextIO) parseUserWorkArgs(raw []string, spec contextcli.ArgSpec, comp
 func userWorkTarget(args contextcli.Args, raw string) (string, string, *contextcli.CLIError) {
 	return scopedWorkTarget(args, raw, false)
 }
+
 func scopedWorkTarget(args contextcli.Args, raw string, allowIDWorkspace bool) (string, string, *contextcli.CLIError) {
 	version, versionErr := userLocatorVersion(args)
 	if versionErr != nil {
