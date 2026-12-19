@@ -44,6 +44,9 @@ func (c contextIO) showDeletionPreview(args contextcli.Args, requestID string) e
 		page.Limit = args.Value("--limit")
 	}
 	v := args.Value("--version")
+	if args.HasValue("--version") && !validDeletionVersion(v) {
+		return fail("work delete-preview에서 받은 버전을 그대로 입력하세요")
+	}
 	if !page.Valid() || args.HasValue("--cursor") || page.Page != "1" && v == "" {
 		return fail("페이지와 조회 버전을 확인하세요")
 	}
@@ -55,7 +58,7 @@ func (c contextIO) showDeletionPreview(args contextcli.Args, requestID string) e
 	defer cancel()
 	p, e := session.PermanentDeletionPreview(ctx, args.Workspace, args.Positionals[0], page, v)
 	if e != nil {
-		return c.fail(args.JSON, requestID, userAuthErrorFor(args, e))
+		return c.fail(args.JSON, requestID, deletionError(args, e))
 	}
 	view := struct {
 		WorkspaceID string `json:"workspaceId"`

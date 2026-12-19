@@ -15,6 +15,14 @@ import (
 
 const deletionConfirmationUsage = "riido work delete <휴지통-항목-ID> --workspace <ID> (--dry-run | --version <미리보기-버전> [--status]) [--json]"
 
+func validDeletionVersion(version string) bool {
+	if len(version) != 64 {
+		return false
+	}
+	digest, err := hex.DecodeString(version)
+	return err == nil && hex.EncodeToString(digest) == version
+}
+
 func (c contextIO) runDeletionConfirmation(raw []string) error {
 	rid := contextcli.NewRequestID()
 	args, err := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--version"}, Bools: []string{"--status", "--dry-run"}})
@@ -35,8 +43,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 		return c.showDeletionPreview(args, rid)
 	}
 	version := args.Value("--version")
-	digest, decodeErr := hex.DecodeString(version)
-	if len(args.Positionals) != 1 || !workChangeID.MatchString(args.Positionals[0]) || !workChangeID.MatchString(args.Workspace) || decodeErr != nil || len(digest) != 32 || hex.EncodeToString(digest) != version {
+	if len(args.Positionals) != 1 || !workChangeID.MatchString(args.Positionals[0]) || !workChangeID.MatchString(args.Workspace) || !validDeletionVersion(version) {
 		return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeUsage, "delete-preview에서 확인한 대상과 버전이 필요합니다", deletionConfirmationUsage))
 	}
 
@@ -72,6 +79,9 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 			items, err := deletionList(preview, func(page userapi.ActivityPagination) (*userapi.DeletionPreview, error) {
 				return session.PermanentDeletionPreview(ctx, args.Workspace, id, page, version)
 			})
+			if errors.Is(err, userapi.ErrConflict) || errors.Is(err, userapi.ErrNotFound) {
+				return c.fail(args.JSON, rid, deletionError(args, err))
+			}
 			if err != nil {
 				return c.decisionError(err)
 			}
@@ -161,7 +171,7 @@ func printPendingDeletion(w io.Writer, address string, opened bool, command stri
 func deletionError(args contextcli.Args, err error) *contextcli.CLIError {
 	switch {
 	case errors.Is(err, userapi.ErrConflict):
-		return contextcli.Fail(contextcli.CodeConflict, "삭제 대상 또는 버전이 변경되었습니다", "work delete-preview로 항목과 새 버전을 다시 확인하고 승인하세요. 이전 링크는 재사용하지 마세요.")
+		return contextcli.Fail(contextcli.CodeConflict, "삭제 대상 또는 버전이 변경되었습니다", "이전 링크를 사용하지 마세요. --version 없이 work delete-preview --page 1로 첫 페이지부터 대상과 새 버전을 다시 확인하세요.")
 	case errors.Is(err, userapi.ErrNotFound):
 		return contextcli.Fail(contextcli.CodeNotFound, "휴지통에서 대상을 찾을 수 없습니다", "이미 삭제하거나 복원했는지 확인하세요. 휴지통에 남은 대상은 work delete-preview로 다시 확인하세요.")
 	}

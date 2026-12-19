@@ -409,7 +409,7 @@ riido sprint add-work "$SPRINT_ID" --work-id "$WORK_ID" --team-id "$TEAM_ID" --w
 
 ## 개발 빌드 · 휴지통에서 영구 삭제
 
-휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 첫 페이지부터 다시 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 브라우저에서 취소하면 항목은 휴지통에 남습니다. 터미널에서 대기가 끝난 뒤에도 브라우저에서 승인할 수 있습니다. 완료 메시지를 받지 못했다면 --status로 확인하세요. --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
+휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 --version 없이 work delete-preview로 첫 페이지부터 다시 확인하세요. 휴지통에 없으면 이미 복원하거나 영구 삭제했는지 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 브라우저에서 취소하면 항목은 휴지통에 남습니다. 같은 주소를 다시 열면 확인 화면이 다시 표시될 수 있습니다. --status의 completed가 false이면 아직 삭제 완료 기록이 없으며 취소와 대기를 구별할 수 없습니다. 터미널에서 대기가 끝난 뒤에도 브라우저에서 승인할 수 있습니다. 완료 메시지를 받지 못했다면 --status로 확인하세요. --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
 
 ```sh
 riido work delete-preview "$DELETED_ID" --workspace "$WORKSPACE_ID" --json --profile staging
@@ -544,7 +544,7 @@ riido comment react --work "$WORK_ID" --team-id "$TEAM_ID" --comment-id "$COMMEN
 
 ## 개발 빌드 · 미팅 검색과 반복 일정 설정
 
-연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다. 제목을 바꿀 때는 처음 확인한 updatedAt을 --expected-updated-at에 넣으세요. 충돌하면 `riido meeting get <미팅-ID> --team-id <팀-ID> --json`에서 제목과 `data.meeting.details.updatedAt`을 다시 확인하고 변경 내용을 검토하세요.
+연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다. CLI로 작업을 연결하거나 해제한 후 열어 둔 화면에 이전 목록이 보이면 새로고침하세요. `riido meeting list --work <작업-ID> --team-id <팀-ID>`로 연결된 회의를 조회할 수 있습니다. 제목을 바꿀 때는 처음 확인한 updatedAt을 --expected-updated-at에 넣으세요. 충돌하면 `riido meeting get <미팅-ID> --team-id <팀-ID> --json`에서 제목과 `data.meeting.details.updatedAt`을 다시 확인하고 변경 내용을 검토하세요.
 
 ```sh
 riido meeting list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json --profile staging
