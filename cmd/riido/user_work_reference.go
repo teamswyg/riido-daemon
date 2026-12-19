@@ -51,6 +51,9 @@ func (c contextIO) parseUserWorkArgs(raw []string, spec contextcli.ArgSpec, comp
 }
 
 func userWorkTarget(args contextcli.Args, raw string) (string, string, *contextcli.CLIError) {
+	return scopedWorkTarget(args, raw, false)
+}
+func scopedWorkTarget(args contextcli.Args, raw string, allowIDWorkspace bool) (string, string, *contextcli.CLIError) {
 	version, versionErr := userLocatorVersion(args)
 	if versionErr != nil {
 		return "", "", versionErr
@@ -90,7 +93,11 @@ func userWorkTarget(args contextcli.Args, raw string) (string, string, *contextc
 		if team == "" {
 			return "", "", contextcli.Fail(contextcli.CodeUsage, "작업 ID와 --team-id가 필요합니다", "작업의 실제 팀 ID를 지정하세요")
 		}
-		if args.HasValue("--workspace") {
+		if args.HasValue("--workspace") && allowIDWorkspace {
+			if !workChangeID.MatchString(args.Workspace) {
+				return "", "", contextcli.Fail(contextcli.CodeUsage, "워크스페이스 ID를 확인하세요", "--workspace <WORKSPACE-ID>")
+			}
+		} else if args.HasValue("--workspace") {
 			return "", "", contextcli.Fail(contextcli.CodeUnsupported, "ID 조회에는 --workspace를 지정할 수 없습니다", "작업 ID와 실제 팀 ID만 지정하세요")
 		}
 	}
