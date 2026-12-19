@@ -117,14 +117,15 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 	if status == http.StatusUnauthorized {
 		return "", ErrReauthRequired
 	}
+	if status == http.StatusConflict && (field == "applyCLIWorkChange" || field == "applyCLIMeetingEdit") {
+		return "", failure("WORK_CHANGE_CONFLICT")
+	}
 	if field == "applyCLIWorkChange" {
 		switch status {
 		case http.StatusTooManyRequests:
 			return "", failure("WORK_CHANGE_RATE_LIMITED")
 		case http.StatusNotFound:
 			return "", failure("WORK_CHANGE_NOT_FOUND")
-		case http.StatusConflict:
-			return "", failure("WORK_CHANGE_CONFLICT")
 		}
 	}
 	if status == http.StatusForbidden {

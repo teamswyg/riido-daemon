@@ -63,3 +63,13 @@ func TestWorkChangeKeepsRetryBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestMeetingEditConflict(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusConflict} {
+		_, err := changeResult([]byte(`{"errors":[{"extensions":{"code":"conflict"}}]}`), status, nil, "applyCLIMeetingEdit", nil)
+		var apiErr *Error
+		if !errors.As(err, &apiErr) || apiErr.Code != "WORK_CHANGE_CONFLICT" {
+			t.Errorf("status %d: %v", status, err)
+		}
+	}
+}

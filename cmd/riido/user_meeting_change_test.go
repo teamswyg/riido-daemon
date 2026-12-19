@@ -7,6 +7,7 @@ import (
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 func TestMeetingChangeOfflinePreviewAndValidation(t *testing.T) {
@@ -67,5 +68,29 @@ func TestMeetingChangeOfflinePreviewAndValidation(t *testing.T) {
 				t.Fatalf("preview error %v, output %s, stderr %s", err, out, h.stderr.String())
 			}
 		})
+	}
+}
+
+func TestMeetingEditReturnsWriteErrors(t *testing.T) {
+	for _, tc := range []struct {
+		cause string
+		code  contextcli.ErrorCode
+		guide string
+	}{
+		{"WORK_CHANGE_CONFLICT", contextcli.CodeConflict, "--json으로 제목과 data.meeting.details.updatedAt"},
+		{"WORK_CHANGE_DENIED", contextcli.CodePermissionDenied, "권한"},
+		{"WORK_CHANGE_INVALID", contextcli.CodeUsage, "입력"},
+		{"WORK_CHANGE_UNCONFIRMED", contextcli.CodeUnavailable, "요청 키"},
+	} {
+		got := meetingEditError(contextcli.Args{}, "RENAME", &userauth.Error{Code: tc.cause})
+		if got.Code != tc.code || got.Retryable() || !strings.Contains(got.NextAction, tc.guide) {
+			t.Errorf("%s: %+v", tc.cause, got)
+		}
+	}
+	if got := meetingEditError(contextcli.Args{}, "EDIT_CARD", &userauth.Error{Code: "WORK_CHANGE_CONFLICT"}); !strings.Contains(got.NextAction, "meeting cards") {
+		t.Errorf("card: %+v", got)
+	}
+	if got := meetingEditError(contextcli.Args{}, "RENAME", userauth.ErrReauthRequired); got.Code != contextcli.CodeAuthRequired {
+		t.Errorf("auth: %+v", got)
 	}
 }

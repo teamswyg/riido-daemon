@@ -544,7 +544,7 @@ riido comment react --work "$WORK_ID" --team-id "$TEAM_ID" --comment-id "$COMMEN
 
 ## 개발 빌드 · 미팅 검색과 반복 일정 설정
 
-연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다.
+연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다. 제목을 바꿀 때는 처음 확인한 updatedAt을 --expected-updated-at에 넣으세요. 충돌하면 `riido meeting get <미팅-ID> --team-id <팀-ID> --json`에서 제목과 `data.meeting.details.updatedAt`을 다시 확인하고 변경 내용을 검토하세요.
 
 ```sh
 riido meeting list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json --profile staging
