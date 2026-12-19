@@ -42,7 +42,7 @@ func (b *renewalSession) invoke(ctx context.Context, s *Store, op string, body [
 	switch op {
 	case "load", "save", "delete":
 		conn = b.protected
-	case "access-load", "access-save", "access-delete":
+	case "access-load", "access-save", "access-delete", "session-load", "session-save", "session-delete":
 		conn = b.access
 	default:
 		return nil, ErrUnavailable

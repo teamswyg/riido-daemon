@@ -8,6 +8,7 @@ import (
 )
 
 type tokenResponse struct {
+	SessionToken    string `json:"session_token"`
 	AccessToken     string `json:"access_token"`
 	RefreshToken    string `json:"refresh_token"`
 	TokenType       string `json:"token_type"`
@@ -44,7 +45,7 @@ func credentialFromToken(result tokenResponse) (Credential, error) {
 	if result.AccessToken == "" || !strings.EqualFold(result.TokenType, "Bearer") || result.ExpiresIn <= 0 || result.ExpiresIn > 31*24*60*60 {
 		return Credential{}, failure("INVALID_RESPONSE")
 	}
-	return Credential{AccessToken: result.AccessToken, RefreshToken: result.RefreshToken, TokenType: "Bearer", ExpiresAt: time.Now().Add(time.Duration(result.ExpiresIn) * time.Second), Scope: result.Scope}, nil
+	return Credential{sessionToken: result.SessionToken, AccessToken: result.AccessToken, RefreshToken: result.RefreshToken, TokenType: "Bearer", ExpiresAt: time.Now().Add(time.Duration(result.ExpiresIn) * time.Second), Scope: result.Scope}, nil
 }
 
 func (c *Client) Revoke(ctx context.Context, token string) error {

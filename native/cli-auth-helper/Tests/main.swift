@@ -267,3 +267,23 @@ do {
 }
 if failures > 0 { exit(1) }
 print("PASS: helper protocol fixtures (no real keychain access)")
+
+do {
+    var h = RequestHandler(preflight: {}, store: store, confirm: { fatalError("unexpected prompt") })
+    let ordinary = FakeAccessCache()
+    let renewal = FakeAccessCache()
+    h.accessCache = ordinary
+    h.renewalStore = renewal
+    h.beforeProtected = { _ in fatalError("renewal must not trigger user presence") }
+    let data = Data("fixture".utf8).base64EncodedString()
+    check(!h.handle(request("session-save", value: data)).ok, "unsigned caller rejected")
+    var checks = 0
+    h.checkRenewalCaller = { checks += 1 }
+    check(h.handle(request("session-load")).error?.code == "NOT_FOUND", "no untrusted save")
+    check(h.handle(request("session-save", value: data)).ok, "trusted save")
+    check(h.handle(request("session-load")).data?.value == data, "trusted load")
+    check(!h.handle(request("access-load")).ok, "session cannot leak to access")
+    check(!h.handle(request("session-save", value: "")).ok, "invalid data rejected")
+    check(h.handle(request("session-delete")).ok && checks == 4, "every operation checked")
+    check(!h.handle(request("session-load")).ok, "renewal deleted")
+}

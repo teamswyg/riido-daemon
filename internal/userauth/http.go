@@ -19,6 +19,10 @@ func (c *Client) formRequest(ctx context.Context, endpoint string, form url.Valu
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Accept", "application/json")
+	kind := form.Get("grant_type")
+	if c.config.Rolling && endpoint == c.config.Endpoints.TokenURL && (kind == refreshRecoveryGrant || kind == sessionRenewalGrant || kind == "authorization_code" && form.Get("installation_signature") != "") {
+		request.Header.Set("Riido-CLI-Session", "rolling-v1")
+	}
 	response, err := c.http.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -32,6 +36,14 @@ func (c *Client) formRequest(ctx context.Context, endpoint string, form url.Valu
 		return failure("INVALID_RESPONSE")
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if kind == sessionRenewalGrant && response.StatusCode == http.StatusBadRequest {
+			var reply struct {
+				Code string `json:"error"`
+			}
+			if json.Unmarshal(body, &reply) == nil && reply.Code == "unsupported_grant_type" {
+				return errUnsupportedSession
+			}
+		}
 		return oauthError(response.StatusCode, body)
 	}
 	if result == nil {

@@ -47,7 +47,7 @@ func sessionKey(path, op string) string {
 	switch op {
 	case "status":
 		return path + "\x00status"
-	case "access-load", "access-save", "access-delete":
+	case "access-load", "access-save", "access-delete", "session-load", "session-save", "session-delete":
 		return path + "\x00access"
 	default:
 		return path
