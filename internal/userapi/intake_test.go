@@ -59,7 +59,7 @@ func TestIntakeRejectsMalformedResults(t *testing.T) {
 }
 
 func TestIntakeBodyIsExplicitAndPreservesContent(t *testing.T) {
-	const data = `{"data":{"getIntake":{"id":"req-1","title":"검토","status":"open","createdAt":"yesterday","updatedAt":"today","document":{"id":"doc-1","content":"<p>검토 요청</p>"}}}}`
+	const data = `{"data":{"getIntake":{"id":"req-1","title":"검토","status":"rejected","createdAt":"yesterday","updatedAt":"today","document":{"id":"doc-1","content":"<p>검토 요청</p>"}}}}`
 	for _, include := range []bool{false, true} {
 		r := Reader{Endpoint: "https://api.example/graphql", Client: doerFunc(func(_ context.Context, req *http.Request) (*http.Response, error) {
 			var query struct{ Variables struct{ Body *bool } }
@@ -78,5 +78,44 @@ func TestIntakeBodyIsExplicitAndPreservesContent(t *testing.T) {
 		if err != nil || item.Document == nil || *item.Document.Content != "<p>검토 요청</p>" {
 			t.Fatal("lost request body", err)
 		}
+	}
+}
+
+func TestIntakeBodyUsesLiveDocumentOnlyWhileOpen(t *testing.T) {
+	const detail = `{"data":{"getIntake":{"id":"req-1","title":"검토","status":"open","createdAt":"yesterday","updatedAt":"today","document":{"id":"doc-1","content":"snapshot"}}}}`
+	const current = `{"success":true,"team_id":"team-one","resource_type":"intake","resource_id":"req-1","document_id":"doc-1","revision":"` + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" + `","content":"edited"}`
+	for _, tc := range []struct {
+		name, item, live, want string
+		status                 int
+		wantErr                error
+	}{
+		{"edited", detail, current, "edited", http.StatusOK, nil},
+		{"cleared", detail, strings.Replace(current, "edited", "", 1), "", http.StatusOK, nil},
+		{"changed document", detail, strings.Replace(current, "doc-1", "doc-2", 1), "", http.StatusOK, ErrConflict},
+		{"denied", detail, "", "", http.StatusForbidden, ErrPermission},
+		{"unavailable", detail, "", "", http.StatusServiceUnavailable, ErrUnavailable},
+		{"accepted", strings.Replace(detail, "open", "accepted", 1), "", "snapshot", 0, nil},
+		{"rejected", strings.Replace(detail, "open", "rejected", 1), "", "snapshot", 0, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			r := Reader{Endpoint: "https://api.example/graphql", Client: doerFunc(func(_ context.Context, req *http.Request) (*http.Response, error) {
+				calls++
+				if calls == 1 && req.URL.Path == "/graphql" {
+					return response(http.StatusOK, tc.item), nil
+				}
+				if calls != 2 || tc.status == 0 || req.Method != "GET" || req.URL.Path != "/teams/team-one/documents/intake/req-1/body" {
+					t.Fatalf("unexpected request %s %s", req.Method, req.URL.Path)
+				}
+				return response(tc.status, tc.live), nil
+			})}
+			got, err := r.IntakeGet(t.Context(), "team-one", "req-1", true)
+			if !errors.Is(err, tc.wantErr) || (tc.wantErr != nil && got != nil) {
+				t.Fatalf("got %v, %v", got, err)
+			}
+			if err == nil && (got == nil || got.Document == nil || got.Document.Content == nil || *got.Document.Content != tc.want) {
+				t.Fatalf("wrong body for %s", tc.name)
+			}
+		})
 	}
 }

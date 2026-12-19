@@ -118,7 +118,7 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 		}
 	}
 	if args.Bool("--dry-run") {
-		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": change}), func(w io.Writer, _ any) {
+		return c.succeed(args.JSON, intakeChangeEnvelope(id, cmd.name, map[string]any{"dryRun": true, "change": change}), func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "미리보기 · %s · 워크스페이스 %s · 팀 %s · %s %s\n", cmd.summary, change.WorkspaceID, change.TeamID, cliui.Safe(change.IntakeID), cliui.Safe(change.Destination))
 		})
 	}
@@ -154,7 +154,17 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 		kind = "intake"
 	}
 	result := map[string]string{"id": saved, "kind": kind, "idempotencyKey": change.Key}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "%s  %s\n", kind, cliui.Safe(saved)) })
+	return c.succeed(args.JSON, intakeChangeEnvelope(id, cmd.name, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "%s  %s\n", kind, cliui.Safe(saved)) })
+}
+
+func intakeChangeEnvelope(id, action string, data any) contextcli.Envelope {
+	env := contextcli.NewEnvelope(id, data)
+	if action == "cancel" || action == "reject" {
+		env.Warnings = append(env.Warnings, contextcli.Warning{
+			Code: "INTAKE_CLOSED_STATUS", Message: "취소와 거절은 모두 rejected로 저장됩니다. intake list --closed --status rejected로 확인하세요.",
+		})
+	}
+	return env
 }
 
 func intakeWriteHelp() []subHelp {

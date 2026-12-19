@@ -101,7 +101,25 @@ func (r Reader) IntakeGet(ctx context.Context, team, id string, body bool) (*Int
 	if data.Item == nil || data.Item.ID != id || data.Item.Status == "" || data.Item.CreatedAt == "" || data.Item.UpdatedAt == "" {
 		return nil, ErrInvalidResponse
 	}
-	if data.Item.Document != nil && (!body || data.Item.Document.Content == nil || !teamWorkID.MatchString(data.Item.Document.ID)) {
+	doc := data.Item.Document
+	if doc == nil {
+		return data.Item, nil
+	}
+	if !body || !teamWorkID.MatchString(doc.ID) {
+		return nil, ErrInvalidResponse
+	}
+	// The intake row can retain the creation text after a browser edit.
+	// Closed requests intentionally expose the snapshot taken at review.
+	if data.Item.Status == "open" {
+		live, err := r.DocumentBody(ctx, team, "intake", id)
+		if err != nil {
+			return nil, err
+		}
+		if live.DocumentID != doc.ID {
+			return nil, ErrConflict
+		}
+		doc.Content = live.Content
+	} else if doc.Content == nil {
 		return nil, ErrInvalidResponse
 	}
 	return data.Item, nil
