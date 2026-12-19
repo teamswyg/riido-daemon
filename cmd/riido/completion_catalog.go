@@ -104,7 +104,7 @@ func completionCatalog() []clicompletion.Command {
 	user("work templates", "--workspace --team-id")
 	user("work template get", "--workspace --team-id")
 	user("work create", "--template-id --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run", "--prompt")
-	user("work update", "--add-member --remove-member --add-label --remove-label --estimate --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--clear-start-date", "--clear-end-date", "--dry-run", "--prompt")
+	user("work update", "--expected-revision --add-member --remove-member --add-label --remove-label --estimate --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--clear-start-date", "--clear-end-date", "--dry-run", "--prompt")
 	user("work delete", "--workspace --version", "--status", "--dry-run")
 	user("work delete-preview", "--workspace --page --limit --version")
 	for _, sub := range []workCommand{workCommandArchive, workCommandRestore} {
@@ -125,7 +125,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor")
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
-	user("intake list", "--team-id --page --limit", "--closed")
+	user("intake list", "--team-id --page --limit --urgent --status --label-ids --created-by-ids", "--closed")
 	for _, cmd := range sprintWrites {
 		user("sprint "+cmd.name, "--workspace --team-id --idempotency-key "+strings.Join(cmd.fields, " "), "--dry-run")
 	}

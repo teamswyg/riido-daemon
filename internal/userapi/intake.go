@@ -7,18 +7,20 @@ import (
 )
 
 const intakeListQuery = `query RiidoCLIIntakeList($team:String!,$options:IntakeP03GetIntakesInput!){
- getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt} meta{total currentPage lastPage nextPage prevPage}}
+ getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt urgent intakeLabels{id labelOrder label{id labelName}}} meta{total currentPage lastPage nextPage prevPage}}
 }`
 
 const intakeGetQuery = `query RiidoCLIIntakeGet($team:String!,$id:String!,$body:Boolean!){
- getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent endDate estimate document @include(if:$body){id content}}
+ getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent intakeLabels{id labelOrder label{id labelName}} endDate estimate document @include(if:$body){id content}}
 }`
 
 type IntakeSummary struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"createdAt"`
+	Urgent       *string     `json:"urgent"`
+	IntakeLabels []WorkLabel `json:"intakeLabels"`
+	ID           string      `json:"id"`
+	Title        string      `json:"title"`
+	Status       string      `json:"status"`
+	CreatedAt    string      `json:"createdAt"`
 }
 
 type IntakeDocument struct {
@@ -29,10 +31,10 @@ type IntakeDocument struct {
 type IntakeDetail struct {
 	Document *IntakeDocument `json:"document,omitempty"`
 	IntakeSummary
-	UpdatedAt string  `json:"updatedAt"`
-	Urgent    *string `json:"urgent"`
-	EndDate   *string `json:"endDate"`
-	Estimate  *int    `json:"estimate"`
+	UpdatedAt string `json:"updatedAt"`
+
+	EndDate  *string `json:"endDate"`
+	Estimate *int    `json:"estimate"`
 }
 
 type IntakePage struct {
@@ -46,12 +48,22 @@ func ValidIntakePagination(page ActivityPagination) bool {
 	return page.Valid() && number*limit <= math.MaxInt32
 }
 
-func (r Reader) IntakeList(ctx context.Context, team string, page ActivityPagination, closed bool) (*IntakePage, error) {
+type IntakeFilters struct {
+	Urgents, Statuses, LabelIDs, CreatedByIDs []string
+}
+
+func (r Reader) IntakeList(ctx context.Context, team string, page ActivityPagination, closed bool, filters IntakeFilters) (*IntakePage, error) {
 	if !teamWorkID.MatchString(team) || !ValidIntakePagination(page) {
 		return nil, ErrInvalidRequest
 	}
 	number, limit, _ := CommentPagination(page).valid()
-	vars := map[string]any{"team": team, "options": map[string]string{"page": page.Page, "limit": page.Limit, "closed": strconv.FormatBool(closed)}}
+	options := map[string]any{"page": page.Page, "limit": page.Limit, "closed": strconv.FormatBool(closed)}
+	for key, values := range map[string][]string{"urgents": filters.Urgents, "statuses": filters.Statuses, "labelIds": filters.LabelIDs, "createdByIds": filters.CreatedByIDs} {
+		if len(values) > 0 {
+			options[key] = values
+		}
+	}
+	vars := map[string]any{"team": team, "options": options}
 	var data struct {
 		Page *IntakePage `json:"getIntakes"`
 	}

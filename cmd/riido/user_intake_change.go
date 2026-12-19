@@ -19,7 +19,7 @@ type intakeCommand struct {
 }
 
 var intakeWrites = []intakeCommand{
-	{"create", "새 대기 요청을 접수합니다.", "--title <제목> [--content <본문>]", []string{"--title", "--content"}},
+	{"create", "새 대기 요청을 접수합니다.", "--title <제목> [--content <본문>] [--urgent low|medium|high|critical] [--label-ids <IDs>]", []string{"--title", "--content", "--urgent", "--label-ids"}},
 	{"update", "열린 대기 요청의 제목을 수정합니다.", "<ID> --title <제목>", []string{"--title"}},
 	{"approve", "요청을 승인하고 연결된 작업 또는 백로그 ID를 반환합니다.", "<ID> --to task|backlog [--status-id <ID>] [--section-id <ID>]", []string{"--to", "--status-id", "--section-id"}},
 	{"reject", "요청을 거절합니다.", "<ID> [--reason <사유>]", []string{"--reason"}},
@@ -53,6 +53,12 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 		return invalid("워크스페이스와 팀 ID를 확인하세요")
 	}
 	if cmd.name == "create" {
+		filters, ok := intakeFilters(args)
+		if !ok {
+			return invalid("긴급도와 쉼표로 구분한 라벨 ID를 확인하세요")
+		}
+		change.Urgent = args.Value("--urgent")
+		change.LabelIDs = filters.LabelIDs
 		if len(args.Positionals) != 0 {
 			return invalid("새 대기 요청은 ID 없이 접수하세요")
 		}
@@ -98,8 +104,8 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 			}
 		case "backlog":
 			change.BacklogSectionID = args.Value("--section-id")
-			if args.HasValue("--status-id") || !workChangeID.MatchString(change.BacklogSectionID) {
-				return invalid("백로그로 승인할 때는 --section-id로 섹션을 지정하세요")
+			if args.HasValue("--status-id") || args.HasValue("--section-id") && !workChangeID.MatchString(change.BacklogSectionID) {
+				return invalid("백로그로 승인할 때는 --status-id를 빼고 섹션을 지정하려면 유효한 --section-id를 입력하세요")
 			}
 		default:
 			return invalid("--to로 task 또는 backlog를 지정하세요")
