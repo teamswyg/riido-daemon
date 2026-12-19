@@ -13,6 +13,10 @@ var (
 	ErrWriteRefreshRequired = errors.New("workspace write access needs renewal")
 )
 
+func (s *Service) workspaceWriter(scope string) (*userauth.Client, error) {
+	return userauth.NewClient(userauth.Config{ClientID: "riido-cli", Resource: s.origin, Scopes: []string{scope}, HTTPClient: s.httpClient, Endpoints: userauth.Endpoints{AuthorizeURL: s.origin + "/oauth/authorize", TokenURL: s.origin + "/oauth/token", RevokeURL: s.origin + "/oauth/revoke"}})
+}
+
 func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, parent string, submit func(*userauth.Client, userauth.Credential) error) error {
 	if !userauth.IsWriteScope(scope) || submit == nil {
 		return userapi.ErrInvalidRequest
@@ -28,7 +32,7 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 	if err != nil {
 		return err
 	}
-	writer, err := userauth.NewClient(userauth.Config{ClientID: "riido-cli", Resource: s.origin, Scopes: []string{scope}, HTTPClient: s.httpClient, Endpoints: userauth.Endpoints{AuthorizeURL: s.origin + "/oauth/authorize", TokenURL: s.origin + "/oauth/token", RevokeURL: s.origin + "/oauth/revoke"}})
+	writer, err := s.workspaceWriter(scope)
 	if err != nil {
 		return err
 	}
@@ -46,11 +50,12 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 			}
 		}()
 	}
-	offered := false
+	offered, authorizing := false, false
 	grant, err := manager.WorkspaceWriteAccess(ctx, scope, func() (userauth.Credential, error) {
 		if s.openBrowser == nil {
 			return userauth.Credential{}, ErrWriteConsentRequired
 		}
+		authorizing = true
 		installKey, err := s.store.EnsureInstallationKey(ctx, s.origin)
 		if err != nil {
 			return userauth.Credential{}, err
@@ -101,6 +106,9 @@ func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, paren
 			return markErr
 		}
 		return ErrWriteRefreshRequired
+	}
+	if err == nil && !authorizing && s.openBrowser != nil {
+		s.renewWorkspacePeers(ctx, slots, workspace, parent, scope)
 	}
 	return err
 }
