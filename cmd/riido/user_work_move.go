@@ -66,7 +66,9 @@ func (c contextIO) runWorkMove(raw []string) error {
 		return fail("저장하려면 --confirm과 요청 키를 함께 지정하세요.")
 	}
 	if !args.Bool("--confirm") {
-		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": false, "workspaceId": args.Workspace, "work": ref.Reference, "move": move}), func(w io.Writer, _ any) {
+		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": false, "workspaceId": args.Workspace, "work": ref.Reference, "move": move})
+		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "WORK_MOVE_RELATIONS", Message: "소속 변경 시 상위 작업이나 목표 연결이 풀릴 수 있습니다. 저장 전에 work tree로 관계를 확인하세요."})
+		return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "작업 소속 변경 미리보기 · %s\n워크스페이스 %s · 팀 %s\n%s", ref.Reference, args.Workspace, move.TeamID, detail)
 			if move.DestinationID != nil {
 				fmt.Fprintf(w, " · %s", *move.DestinationID)
