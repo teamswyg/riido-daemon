@@ -104,7 +104,7 @@ func TestIntakeBodyUsesLiveDocumentOnlyWhileOpen(t *testing.T) {
 				if calls == 1 && req.URL.Path == "/graphql" {
 					return response(http.StatusOK, tc.item), nil
 				}
-				if calls != 2 || tc.status == 0 || req.Method != "GET" || req.URL.Path != "/teams/team-one/documents/intake/req-1/body" {
+				if calls != 2 || tc.status == 0 || req.Method != http.MethodGet || req.URL.Path != "/teams/team-one/documents/intake/req-1/body" {
 					t.Fatalf("unexpected request %s %s", req.Method, req.URL.Path)
 				}
 				return response(tc.status, tc.live), nil
