@@ -1,0 +1,30 @@
+name: cli-release-guide
+on:
+  workflow_run:
+    workflows: [cdn-latest-ai-agent]
+    types: [completed]
+  # Staging can be promoted independently of a production release.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          persist-credentials: false
+      - name: Compare production and staging downloads with the published guide
+        run: python3 scripts/riido-cli-qa/release_guide.py --evidence-out out/cli-release-guide.json
+      - uses: actions/upload-artifact@v7.0.1
+        if: always()
+        with:
+          name: cli-release-guide
+          path: out/cli-release-guide.json
+          if-no-files-found: error

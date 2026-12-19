@@ -8,9 +8,20 @@
 
 처음에는 설치와 로그인 후 내 팀의 작업을 찾고, 저장 전에 생성 결과를 미리 확인하세요. 개인 터미널에서는 로그인한 계정의 현재 접근 권한을 사용합니다. 에이전트 실행에서는 배정받은 범위와 명령별 모드가 적용됩니다.
 
-2026년 12월 12일에 공식 설치 경로에서 확인한 macOS 운영판은 v0.1.51, staging판은 v0.1.43입니다. 1~7단계는 운영판 `riido`를 기준으로 설명합니다. 새 팀이라면 2단계에서 팀을 고르고 7단계로 이동하세요.
+아래 표는 공식 설치 경로에서 마지막으로 확인한 Apple Silicon Mac용 CLI 기준입니다. 1~7단계는 운영판 `riido`로 진행하세요. 새 팀이라면 2단계에서 팀을 고르고 7단계로 이동하세요.
 
-`riido capabilities`는 설치된 명령과 실행 모드를 보여줍니다. `user`는 개인 터미널, `agent`는 에이전트 실행을 뜻합니다. 세부 옵션은 `riido work create --help`처럼 확인하세요. 서버 지원과 내 권한은 실행할 때 확인합니다. 아래 예제 중 설치본에 없는 명령은 해당 기능이 릴리스된 후 사용하세요.
+표의 ‘지원’은 해당 설치본이 명령과 옵션을 인식한다는 뜻입니다. 실제 조회와 변경에는 서버 지원과 계정 권한이 필요합니다. `riido capabilities`에서 실행 모드를 확인하세요. `user`는 개인 터미널, `agent`는 에이전트 실행을 뜻합니다. 세부 옵션은 `riido work create --help`처럼 확인하세요.
+
+| 명령과 옵션 | 운영 v0.1.57 | staging v0.1.60 |
+| --- | --- | --- |
+| 작업 검색 · `work search` | 지원 | 지원 |
+| AI 도구 확인 · `setup --check` | 지원 | 지원 |
+| 작업 관계 · `work relations add`, `remove` | 지원 | 지원 |
+| 참여자·라벨 변경 · `work update` | 지원 | 지원 |
+| 상위 작업 설정 · `--parent` | 지원 | 지원 |
+| 날짜 지정·해제 · `--start-date`, `--end-date` | 지원 | 지원 |
+| 기간 필터 · `work list`, `work mine` | 지원 | 지원 |
+| 템플릿 조회·적용 · `work create --template-id` | 지원 | 지원 |
 
 ## 1. macOS·Linux에 CLI 설치하기
 
@@ -116,7 +127,7 @@ riido meeting get --team-id "$TEAM_ID" --json -- "$MEETING_ID"
 
 에이전트가 참여한 작업의 댓글에서 “이 작업과 연결된 미팅의 결정 사항을 정리해 줘”라고 요청하세요. 웹에서 요청할 때 팀원의 터미널 로그인은 필요하지 않습니다. 실행 시점에 요청자가 볼 수 있는 작업과 연결 자료를 전달합니다. 에이전트가 다른 작업을 명시해 추가로 읽을 때는 같은 워크스페이스에서 원래 요청자가 현재 배정된 작업과 대상 작업을 모두 볼 수 있는지 확인합니다. 에이전트 소유자의 비공개 팀 권한을 빌려 읽을 수는 없습니다. 답글의 ‘조회한 자료’에서 출처를 확인하세요.
 
-내 PC에서 에이전트를 처음 연결한다면 먼저 AI 도구의 설치·로그인 상태를 확인하세요. [공개 후보의 AI 도구 설치 안내](#공개-후보에서-ai-도구-설치하고-로그인하기)
+내 PC에서 에이전트를 처음 연결한다면 먼저 AI 도구의 설치·로그인 상태를 확인하세요. [AI 도구 설치 안내](#ai-도구-설치하고-로그인하기)
 
 개인 터미널에서 실행한 CLI는 로그인한 계정의 권한을 사용합니다. 외부 코딩 도구가 같은 터미널에서 명령을 실행하는 경우도 여기에 해당할 수 있습니다. riido capabilities --json의 modes에서 명령별 지원 모드를 확인하세요. --json은 출력 형식이고 --no-input은 사용자 입력 여부를 정합니다.
 
@@ -142,7 +153,7 @@ riido comment add --work "$WORK_ID" --team-id "$TEAM_ID" --body '검토했습니
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --idempotency-key release-review-1 --dry-run
 ```
 
-입력이 맞으면 다음 명령으로 저장하세요. 처음 저장할 때 브라우저에서 해당 워크스페이스의 작업 변경 권한을 승인합니다. 터미널에서 공개 후보로 미팅·프로젝트·문서를 편집하거나 알림을 변경하면 첫 브라우저 승인을 포함해 기본 5분을 기다립니다. `--timeout`으로 직접 지정하거나 환경·프로필에서 설정한 제한 시간이 우선합니다. 응답이 중간에 끊기면 같은 키와 같은 입력으로 재시도하세요. 새 작업에는 새 키를 쓰세요.
+입력이 맞으면 다음 명령으로 저장하세요. 처음 저장할 때 브라우저에서 해당 워크스페이스의 작업 변경 권한을 승인합니다. 터미널에서 미팅·프로젝트·문서를 편집하거나 알림을 변경하면 첫 브라우저 승인을 포함해 기본 5분을 기다립니다. `--timeout`으로 직접 지정하거나 환경·프로필에서 설정한 제한 시간이 우선합니다. 응답이 중간에 끊기면 같은 키와 같은 입력으로 재시도하세요. 새 작업에는 새 키를 쓰세요.
 
 ```sh
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title '출시 문서 검토' --idempotency-key release-review-1
@@ -170,6 +181,24 @@ riido work done "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
 ```
 
 진행과 완료는 팀에서 정한 순서의 첫 진행·완료 상태를 사용합니다. 다른 상태를 선택하려면 `riido work options statuses`로 ID를 확인하고 `--status-id`로 지정하세요. 다른 사람이 먼저 편집해 충돌하면 `riido work get`으로 최신 내용을 확인하세요. 저장 응답을 받지 못했다면 터미널 안내에 나온 `--idempotency-key`와 같은 입력으로 재시도하세요.
+
+## 팀 템플릿으로 작업 미리보기
+
+팀에서 쓸 수 있는 템플릿의 ID와 카테고리, 생성자, 생성일을 확인하세요. 목록에서 ID를 복사한 뒤 두 번째 명령으로 본문을 확인하세요.
+
+```sh
+riido work templates --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+TEMPLATE_ID='목록에서 복사한 템플릿 ID'
+riido work template get "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID"
+```
+
+다음 명령은 저장하기 전에 입력한 제목과 템플릿 ID를 확인합니다. 템플릿을 사용할 때는 본문 옵션인 `--description`과 `--description-file`을 함께 쓰지 마세요.
+
+```sh
+riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "신규 작업" --template-id "$TEMPLATE_ID" --dry-run
+```
+
+예를 들어 템플릿 ID가 `t2`이면 미리보기에 `"title": "신규 작업"`과 `"templateId": "t2"`가 표시됩니다. 실제 작업은 저장되지 않습니다.
 
 ## 문제가 생기면
 
@@ -233,7 +262,7 @@ push가 돌려준 작업 ID를 JOB_ID에 넣으세요. `riido-staging job status
 
 Windows x64·ARM64 개인 로그인은 사용 중인 아키텍처에 맞는 조직 서명 ZIP을 제공하는 버전에서 사용할 수 있습니다. `riido.exe`, `riido-cli-auth-helper.exe`와 `windows-custody` 폴더가 포함된 ZIP을 받으세요. 설치하거나 새 버전으로 업데이트할 때마다 관리자가 64비트 PowerShell 7.1 이상에서 패키지 안내에 따라 두 실행 파일의 SHA-256과 게시자 인증서 지문을 공식 배포 값과 대조하고 등록해야 합니다. 등록된 CLI는 일반 사용자 계정으로 실행하세요. 설치 권한이나 지원 장치가 없으면 5단계 웹 에이전트 경로를 사용하세요.
 
-## 공개 후보에서 AI 도구 설치하고 로그인하기
+## AI 도구 설치하고 로그인하기
 
 Riido CLI를 설치한 PC에서 진행하세요. Windows에서는 시작 메뉴에 PowerShell을 입력해 열고, macOS에서는 터미널을 여세요. `riido setup --help`로 설치 안내가 있는 버전인지 확인하세요. Windows에서는 위에 안내한 조직 서명 패키지를 사용하세요. PowerShell에서 패키지 폴더를 열었다면 아래 명령의 `riido` 대신 `.\riido.exe`를 입력하세요.
 
@@ -253,13 +282,13 @@ riido setup --check claude
 
 ## 개발 빌드 · staging에서 검증 중인 기능
 
-이 아래는 개발 빌드의 예제입니다. 공개된 `riido`와 `riido-staging`에서 지원하지 않는 명령과 옵션이 포함됩니다. 개발 빌드를 실행하는 터미널에서 `riido --version`과 `riido capabilities`를 확인하고 staging 계정과 팀의 ID를 사용하세요. 예제의 `--profile staging`은 해당 명령에만 적용됩니다. 먼저 아래 명령으로 접속할 서버를 확인하세요. staging의 기본 주소는 https://monolith.api.riido.io입니다. 다른 주소가 표시되면 계속하기 전에 이 터미널의 RIIDO_CLI_API_URL과 staging 프로필의 api_origin 설정을 확인하세요.
+아래 예제는 개발 빌드에서 staging 서버를 대상으로 검증합니다. 공식 설치본에서 쓸 수 있는 명령은 위 표를 참고하세요. 서버와 권한, 작업 ID는 환경마다 다릅니다. 개발 빌드를 실행하는 터미널에서 `riido --version`과 `riido capabilities`를 확인하고 staging 계정과 팀의 ID를 사용하세요. 예제의 `--profile staging`은 해당 명령에만 적용됩니다. 먼저 아래 명령으로 접속할 서버를 확인하세요. staging의 기본 주소는 https://monolith.api.riido.io입니다. 다른 주소가 표시되면 계속하기 전에 이 터미널의 RIIDO_CLI_API_URL과 staging 프로필의 api_origin 설정을 확인하세요.
 
 ```sh
 riido config get api_origin --profile staging
 ```
 
-터미널의 첫 화면과 도움말은 설치 채널에 맞춰 명령을 표시합니다. 운영 설치본은 `riido`, staging 설치본은 `riido-staging`입니다. 공개 staging v0.1.43이나 파일로 저장한 도움말에는 `riido`로 나올 수 있습니다. staging에서 로그인할 때는 `riido-staging auth login --browser --profile staging`를 실행하세요. 프로필을 따로 지정했다면 첫 화면의 서버와 프로필도 확인하세요. 셸 자동완성 스크립트는 운영 명령 `riido`용입니다.
+터미널의 첫 화면과 도움말은 설치 채널에 맞춰 명령을 표시합니다. 운영 설치본은 `riido`, staging 설치본은 `riido-staging`입니다. 이전 staging 설치본이나 파일로 저장한 도움말에는 `riido`로 나올 수 있습니다. staging에서 로그인할 때는 `riido-staging auth login --browser --profile staging`를 실행하세요. 프로필을 따로 지정했다면 첫 화면의 서버와 프로필도 확인하세요. 셸 자동완성은 사용 중인 설치본에서 `completion --help`로 지원 범위를 확인하세요.
 
 로그인 직후에는 안내된 명령으로 같은 환경의 워크스페이스를 확인하세요. `auth status`는 로그인 정보가 있으면 계정을 확인하는 `whoami` 명령을, 없으면 직접 실행할 로그인 명령을 보여 줍니다. 조회에는 `--auth-origin desktop` 또는 `--auth-origin browser`를, 로그인에는 `--desktop` 또는 `--browser`를 씁니다. 로그인하려면 개인 터미널에서 `--no-input` 없이 실행하세요. 일회성 `--profile`을 사용해도 기본 프로필은 바뀌지 않습니다.
 
@@ -280,7 +309,7 @@ riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회�
 cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json --profile staging
 ```
 
-## 공개 후보 · 작업 간 관계 연결과 해제
+## 개발 빌드 · 작업 간 관계 연결과 해제
 
 첫 번째 작업에서 본 관계를 --type으로 지정하세요. related-to는 관련 작업, blocking은 첫 작업이 둘째 작업의 선행 작업, blocked-by는 첫 작업이 후행 작업이라는 뜻입니다. has-duplicate는 둘째 작업을, duplicated-of는 첫 작업을 중복으로 처리합니다. 웹과 동일하게 중복 작업은 취소되거나 보관될 수 있고, 대기 중인 요청은 거절될 수 있습니다. 관계를 해제해도 이전 상태가 자동 복구되지는 않습니다. 다른 팀의 작업은 --target-team-id로 팀을 지정하세요. 각 작업의 키, ID 또는 웹 주소를 사용할 수 있습니다.
 
@@ -289,16 +318,16 @@ riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID"
 riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 ```
 
-## 공개 후보 · 이름으로 작업 참여자와 라벨 바꾸기
+## 개발 빌드 · 이름으로 작업 참여자와 라벨 바꾸기
 
-공개 후보의 work update에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 라벨은 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
+`work update`에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 라벨은 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
 
 ```sh
 riido work update "$WORK_ID" --add-member "김유래" --remove-label "검토 필요" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --profile staging
 ```
 
-## 공개 후보 · 하위 작업 만들기와 상위 작업 변경
+## 개발 빌드 · 하위 작업 만들기와 상위 작업 변경
 
 --parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
 
@@ -324,7 +353,7 @@ riido work mine --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --project-id "$
 
 기본 순서는 작업 ID 순입니다. --sort에 due-asc, due-desc, start-asc, start-desc를 지정하면 해당 날짜로 정렬합니다. 날짜가 없는 작업은 마지막에 표시하고 날짜가 같으면 ID 순으로 표시합니다. 다음 페이지는 같은 조건으로 --cursor를 전달하세요.
 
-## 공개 후보 · 시작일과 마감일 지정·해제
+## 개발 빌드 · 시작일과 마감일 지정·해제
 
 작업을 만들거나 수정할 때 날짜를 YYYY-MM-DD로 입력하세요. 웹 달력처럼 컴퓨터 시간대의 자정으로 저장합니다. 팀에서 다른 시간대를 쓰면 --timezone Asia/Seoul처럼 지정하세요. 기존 작업의 날짜를 처음 변경할 때 해당 워크스페이스에서 날짜를 바꿀 권한에 동의하세요. 지정한 날짜만 바뀝니다. 시작일과 마감일을 각각 지우려면 --clear-start-date 또는 --clear-end-date를 사용하세요.
 
