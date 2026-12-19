@@ -31,6 +31,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 	}
 	if args.Help {
 		fmt.Fprintln(c.stderr, deletionConfirmationUsage)
+		fmt.Fprintln(c.stderr, "work delete-preview에서 확인한 항목 ID와 버전을 사용하세요. 브라우저 확인 주소를 열면 요청한 계정과 삭제 대상이 맞는지 확인하고 승인하세요. 터미널 대기가 끝난 뒤에도 승인할 수 있습니다. 결과는 --status로 확인하세요.")
 		return nil
 	}
 	if args.Bool("--dry-run") {

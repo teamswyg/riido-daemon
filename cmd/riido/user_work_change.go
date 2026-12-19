@@ -262,7 +262,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		return fail("변경할 값을 지정하세요")
 	}
 	if edit && plan.Changes.HasPlanning() && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
-		return fail("추정치 변경은 다른 필드와 별도로 요청하세요")
+		return fail("일정·추정치 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
 	}
 	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
 		return fail("제목·상태 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
