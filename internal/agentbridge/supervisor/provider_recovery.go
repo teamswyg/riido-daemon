@@ -38,6 +38,7 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 	observation := assignment.RecoveryContext{State: "checking", Reason: "none", Provider: string(req.Provider), Circuit: "closed", OutcomeCertainty: "not_started"}
 	var prepared *preparedWorkspace
 	workspacePrepared := false
+	var budgetCtx context.Context
 	scope := ""
 	finish := func(cause error, blocked bool) {
 		if observation.Circuit == "half_open" {
@@ -52,6 +53,11 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 			observation.State = "cancelled"
 			observation.Reason = "cancelled"
 			cause = ctx.Err()
+		} else if budgetCtx != nil && errors.Is(budgetCtx.Err(), context.DeadlineExceeded) {
+			observation.State = "unavailable"
+			observation.Reason = "deadline_exceeded"
+			cause = budgetCtx.Err()
+			blocked = false
 		}
 		copyObservation := observation.Sanitized()
 		a.forwardActivation(taskActivationMsg{hostWork: work, claimContext: ctx, taskID: req.ID, prepared: prepared, runtime: rt, status: status, recovery: &copyObservation, recoveryScope: scope, err: &recoveryFailure{cause: cause, blocked: blocked}})
@@ -62,7 +68,8 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 		finish(err, true)
 		return
 	}
-	budgetCtx, cancel := context.WithTimeout(ctx, time.Duration(policy.MaxElapsedSeconds)*time.Second)
+	var cancel context.CancelFunc
+	budgetCtx, cancel = context.WithTimeout(ctx, time.Duration(policy.MaxElapsedSeconds)*time.Second)
 	defer cancel()
 
 	for observation.Attempt < policy.MaxAttempts {
@@ -72,7 +79,6 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 			finish(budgetCtx.Err(), false)
 			return
 		}
-		observation.Attempt++
 		status, err = rt.Status(budgetCtx)
 		if err != nil {
 			observation.State = "user_action_required"
@@ -111,6 +117,9 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 				continue
 			}
 		}
+		// Circuit contention is waiting, not a provider admission attempt.
+		// Keep its time inside budgetCtx without spending the attempt budget.
+		observation.Attempt++
 		observation.State = "checking"
 		observation.Provider = string(req.Provider)
 		if err = a.reportRecovery(budgetCtx, req, observation); err != nil {
