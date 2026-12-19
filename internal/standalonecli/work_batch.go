@@ -173,7 +173,7 @@ func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref str
 	if err != nil {
 		return empty, err
 	}
-	if detail.UpdatedAt != item.UpdatedAt {
+	if !sameBatchVersion(detail.UpdatedAt, item.UpdatedAt) {
 		return empty, userapi.ErrConflict
 	}
 	detail.Work.CanEdit = detail.CanEdit
@@ -182,6 +182,17 @@ func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref str
 		return item, userapi.ErrInvalidRequest
 	}
 	return item, nil
+}
+
+// Details are rendered with milliseconds. Keep the original, full-precision
+// reference timestamp in both the confirmation hash and the conditional write.
+func sameBatchVersion(detail, reference string) bool {
+	d, err := time.Parse(time.RFC3339Nano, detail)
+	if err != nil {
+		return false
+	}
+	r, err := time.Parse(time.RFC3339Nano, reference)
+	return err == nil && (d.Equal(r) || d.Equal(r.Truncate(time.Millisecond)))
 }
 
 var ErrBatchIncomplete = errors.New("some work changes were not confirmed")
@@ -251,7 +262,7 @@ func previewBatchItem(item *WorkBatchItem, w userapi.Work) {
 			item.After = "active"
 		}
 	}
-	if item.Before == item.After && !(item.Action == "DONE" && !w.IsDone) {
+	if item.Before == item.After && (item.Action != "DONE" || w.IsDone) {
 		item.Status = "unchanged"
 	}
 }

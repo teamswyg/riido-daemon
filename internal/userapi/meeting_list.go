@@ -40,12 +40,14 @@ type meetingListScope struct {
 func (r Reader) Meetings(ctx context.Context, workID, teamID string) (*MeetingList, error) {
 	return r.meetingsFor(ctx, workID, teamID, "")
 }
+
 func (r Reader) MeetingsInWorkspace(ctx context.Context, l WorkLocator) (*MeetingList, error) {
 	if !l.valid() || l.TeamID == nil {
 		return nil, ErrInvalidRequest
 	}
 	return r.meetingsFor(ctx, l.ID, *l.TeamID, l.WorkspaceID)
 }
+
 func (r Reader) meetingsFor(ctx context.Context, workID, teamID, workspace string) (*MeetingList, error) {
 	if workID == "" || teamID == "" {
 		return nil, ErrInvalidResponse
@@ -76,9 +78,6 @@ func (r Reader) meetingsFor(ctx context.Context, workID, teamID, workspace strin
 	return result, nil
 }
 
-func validMeetingListScope(scope *meetingListScope, workID, teamID string) bool {
-	return validMeetingListScopeFor(scope, workID, teamID, "")
-}
 func validMeetingListScopeFor(scope *meetingListScope, workID, teamID, workspace string) bool {
 	schema := ReadScopeSchemaVersion
 	if workspace != "" {

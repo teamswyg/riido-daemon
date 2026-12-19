@@ -70,7 +70,7 @@ func (c contextIO) runUserWork(raw []string) error {
 			}
 		}
 	}
-	work, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	work, team, cliErr := workDetailTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}

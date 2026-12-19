@@ -22,9 +22,6 @@ type ResourceMetadataLimitError struct {
 func (e *ResourceMetadataLimitError) Error() string { return ErrResourceMetadataTooLarge.Error() }
 func (e *ResourceMetadataLimitError) Unwrap() error { return ErrResourceMetadataTooLarge }
 
-func (r Reader) workMetadata(ctx context.Context, id, team string, first *ReadBodyPage) (workMetadata, error) {
-	return r.workMetadataFor(ctx, id, team, first, nil)
-}
 func (r Reader) workMetadataFor(ctx context.Context, id, team string, first *ReadBodyPage, l *WorkLocator) (workMetadata, error) {
 	var metadata workMetadata
 	if !validDeferredPart(first, id, "component", "metadata", nil) {

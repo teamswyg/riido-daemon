@@ -115,7 +115,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			}
 			ids := []string{}
 			if args.Value("--label-ids") != "" {
-				for _, label := range strings.Split(args.Value("--label-ids"), ",") {
+				for label := range strings.SplitSeq(args.Value("--label-ids"), ",") {
 					if !workChangeID.MatchString(label) || slices.Contains(ids, label) {
 						return fail("라벨 ID와 중복 여부를 확인하세요")
 					}

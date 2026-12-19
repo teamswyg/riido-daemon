@@ -148,14 +148,14 @@ func TestSearchExactKeyOutsideScanPreservesCursor(t *testing.T) {
 		var b struct{ Variables map[string]any }
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		if b.Variables["reference"] == "SC-1" && b.Variables["workspaceId"] == "workspace-one" {
-			w.Write([]byte(`{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v1","workspaceId":"workspace-one","teamId":"team-one","id":"work-one","key":"SC-1","keyNumber":"1","componentType":"task"}}}`))
+			_, _ = w.Write([]byte(`{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v1","workspaceId":"workspace-one","teamId":"team-one","id":"work-one","key":"SC-1","keyNumber":"1","componentType":"task"}}}`))
 			return
 		}
 		if b.Variables["cursor"] != nil {
-			w.WriteHeader(500)
+			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		w.Write([]byte(`{"data":{"searchWorkspaceWork":{"schemaVersion":"riido-work-search.v1","workspaceId":"workspace-one","query":"sc-1","limit":20,"complete":false,"nextCursor":"cGFnZS10d28","items":[]}}}`))
+		_, _ = w.Write([]byte(`{"data":{"searchWorkspaceWork":{"schemaVersion":"riido-work-search.v1","workspaceId":"workspace-one","query":"sc-1","limit":20,"complete":false,"nextCursor":"cGFnZS10d28","items":[]}}}`))
 	})
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }

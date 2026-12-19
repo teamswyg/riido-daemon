@@ -17,6 +17,7 @@ const teamWorkListQuery = `query RiidoCLITeamWork($workspaceId:String!,$teamId:S
 const filteredTeamWorkListQuery = `query RiidoCLIFilteredTeamWork($workspaceId:String!,$teamId:String!,$mine:Boolean!,$memberId:String,$statusId:String,$labelId:String,$limit:Int!,$cursor:String,$projectId:String,$startFrom:String,$startBefore:String,$dueFrom:String,$dueBefore:String,$sort:String){
  getCLIWorkList(workspaceId:$workspaceId,teamId:$teamId,mine:$mine,memberId:$memberId,statusId:$statusId,labelId:$labelId,limit:$limit,cursor:$cursor,projectId:$projectId,startFrom:$startFrom,startBefore:$startBefore,dueFrom:$dueFrom,dueBefore:$dueBefore,sort:$sort){workspaceId teamId items{id key title componentType statusId statusName startDate endDate} nextCursor}
 }`
+
 const scopedTeamWorkListQuery = `query RiidoCLIFilteredTeamWork($workspaceId:String!,$teamId:String!,$mine:Boolean!,$memberId:String,$statusId:String,$labelId:String,$limit:Int!,$cursor:String,$projectId:String,$startFrom:String,$startBefore:String,$dueFrom:String,$dueBefore:String,$sort:String,$archived:Boolean! = false,$sprintId:String,$query:String){
  getCLIWorkList(workspaceId:$workspaceId,teamId:$teamId,mine:$mine,memberId:$memberId,statusId:$statusId,labelId:$labelId,limit:$limit,cursor:$cursor,projectId:$projectId,startFrom:$startFrom,startBefore:$startBefore,dueFrom:$dueFrom,dueBefore:$dueBefore,sort:$sort,archived:$archived,sprintId:$sprintId,query:$query){workspaceId teamId items{id key title componentType statusId statusName startDate endDate} nextCursor}
 }`

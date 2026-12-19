@@ -234,3 +234,12 @@ func TestBatchCurrentState(t *testing.T) {
 		}
 	}
 }
+
+func TestBatchDetailTimePrecision(t *testing.T) {
+	const ref = "2026-12-19T15:18:19.953777Z"
+	for detail, want := range map[string]bool{ref: true, "2026-12-19T15:18:19.953Z": true, "2026-12-19T15:18:19.954Z": false, "2026-12-19T15:18:19.953776Z": false, "bad": false} {
+		if sameBatchVersion(detail, ref) != want {
+			t.Errorf("unexpected comparison for %s", detail)
+		}
+	}
+}

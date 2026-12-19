@@ -51,6 +51,7 @@ func (fields WorkFields) HasAssignments() bool {
 func (fields WorkFields) HasPlanning() bool {
 	return fields.Estimate != nil || fields.ClearEstimate || fields.Urgent != nil || fields.Importance != nil
 }
+
 func (fields WorkFields) HasDates() bool {
 	return fields.StartDate != nil || fields.EndDate != nil || fields.ClearStartDate || fields.ClearEndDate
 }

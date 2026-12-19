@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 	"slices"
 	"strings"
+
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -58,6 +59,13 @@ func relatedWorkTarget(args contextcli.Args, raw string) (string, string, *conte
 		if err := args.ApplyDefault("--locator-version", "2"); err != nil {
 			return "", "", err
 		}
+	}
+	return userWorkTarget(args, raw)
+}
+
+func workDetailTarget(args contextcli.Args, raw string) (string, string, *contextcli.CLIError) {
+	if ref, err := contextcli.ParseWorkRef(raw); err == nil && ref.Kind == contextcli.WorkRefID && args.Workspace != "" && args.WorkURL == nil {
+		return relatedWorkTarget(args, raw)
 	}
 	return userWorkTarget(args, raw)
 }
