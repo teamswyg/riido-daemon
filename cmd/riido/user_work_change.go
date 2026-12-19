@@ -29,7 +29,7 @@ var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [--description <MARKDOWN> | --description-file <PATH|->] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -65,10 +65,10 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		bools = append(bools, "--prompt")
 	}
 	if edit {
-		fields = append(fields, "--estimate", "--add-member", "--remove-member", "--add-label", "--remove-label")
+		fields = append(fields, "--expected-revision", "--estimate", "--add-member", "--remove-member", "--add-label", "--remove-label")
 		bools = append(bools, "--clear-estimate", "--clear-start-date", "--clear-end-date")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--template-id", "--add-member", "--remove-member", "--add-label", "--remove-label", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, UniqueValues: []string{"--expected-revision", "--template-id", "--add-member", "--remove-member", "--add-label", "--remove-label", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -116,6 +116,18 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("템플릿 ID를 확인하세요. 템플릿과 직접 작성한 본문은 함께 사용할 수 없습니다")
 		}
 		plan.Changes.TemplateID = &id
+	}
+	if edit {
+		body := args.HasValue("--description") || args.HasValue("--description-file")
+		if body && !args.HasValue("--expected-revision") {
+			return fail("본문을 편집하기 전에 document get <작업-ID> --kind component --team-id <팀-ID> --json으로 읽은 data.revision을 --expected-revision에 넣으세요")
+		}
+		if args.HasValue("--expected-revision") {
+			if !body || !userauth.ValidWorkRevision(args.Value("--expected-revision")) {
+				return fail("--expected-revision은 본문을 수정할 때만 편집 전 revision(소문자 16진수 64자)으로 지정하세요")
+			}
+			plan.Changes.ExpectedBodyRevision = args.Value("--expected-revision")
+		}
 	}
 	if args.HasValue("--description") && args.HasValue("--description-file") {
 		return fail("--description과 --description-file 중 하나만 지정하세요")
@@ -286,7 +298,7 @@ func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, work
 			case "WORK_CHANGE_DENIED":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
 			case "WORK_CHANGE_CONFLICT":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "작업이 변경됐거나 이미 사용한 요청 키입니다", "작업을 다시 조회하고 변경 내용을 확인하세요"))
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "작업이 변경됐거나 이미 사용한 요청 키입니다", "본문은 document get으로 다시 읽고 변경을 합치세요. 같은 키로 이미 저장했는지는 work receipt로 확인하세요"))
 			case "WORK_CHANGE_INVALID":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "작업 입력과 팀 상태를 확인하세요", usage))
 			}
