@@ -33,7 +33,6 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 				return err
 			}
 			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
-
 		}
 		if err := resolveWorkSelections(ctx, reader, workspace, team, &change.WorkFields); err != nil {
 			return err
