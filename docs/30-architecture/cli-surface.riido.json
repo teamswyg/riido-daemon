@@ -1444,6 +1444,10 @@
         },
         {
           "kind": "paragraph",
+          "text": "A 408, 429 or 5xx token response leaves the login and pending renewal intact, even if the body reports an invalid token. Surface the temporary error and resume the same renewal on the next command. Follow the [MCP authentication continuity policy](https://github.com/teamswyg/riido-mcp-server/blob/main/docs/auth-continuity.md) for distinguishing outages from revocation. Access lifetime and idle expiry are independent of usage log retention."
+        },
+        {
+          "kind": "paragraph",
           "text": "RIID-5971 (parent RIID-5900). Browser OAuth remains usable without Desktop. Desktop authorization is a separate login origin, not another installation key."
         },
         {

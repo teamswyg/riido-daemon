@@ -60,9 +60,6 @@ func oauthError(status int, body []byte) error {
 		Code string `json:"error"`
 	}
 	_ = json.Unmarshal(body, &payload)
-	if payload.Code == "invalid_grant" || payload.Code == "invalid_token" {
-		return &Error{Code: "REAUTH_REQUIRED", StatusCode: status}
-	}
 	// Keep provider text private. An unavailable policy is not an expired login.
 	if status == http.StatusServiceUnavailable && payload.Code == "installation_policy_unknown" {
 		return &Error{Code: "INSTALLATION_POLICY_UNKNOWN", StatusCode: status, Retryable: true}
@@ -70,8 +67,13 @@ func oauthError(status int, body []byte) error {
 	if status == http.StatusForbidden && payload.Code == "installation_blocked" {
 		return &Error{Code: "INSTALLATION_BLOCKED", StatusCode: status}
 	}
-	if status >= 500 || status == 429 {
+	// A transient response cannot establish revocation, even if a proxy
+	// or upstream returned a conflicting OAuth error in its body.
+	if status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError {
 		return &Error{Code: "HTTP_ERROR", StatusCode: status, Retryable: true}
+	}
+	if payload.Code == "invalid_grant" || payload.Code == "invalid_token" {
+		return &Error{Code: "REAUTH_REQUIRED", StatusCode: status}
 	}
 	return &Error{Code: "REQUEST_REJECTED", StatusCode: status}
 }
