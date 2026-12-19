@@ -9,6 +9,7 @@ import (
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
@@ -80,8 +81,29 @@ func (c contextIO) runWorkMove(raw []string) error {
 			if err != nil {
 				return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 			}
-			data["currentRelations"] = map[string]any{"task": w.Task, "project": w.Project, "milestone": w.Milestone}
-			data["mayDetachParent"] = w.Task != nil
+			if w.ComponentType != "task" && w.ComponentType != "subtask" {
+				return fail("작업 또는 하위 작업을 지정하세요.")
+			}
+			var destination userapi.WorkV2
+			if move.DestinationID != nil {
+				destination, err = session.MoveDestination(ctx, args.Workspace, *move.DestinationID)
+				if err != nil {
+					return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+				}
+				if destination.ComponentType != move.Destination {
+					return fail("이동할 프로젝트 또는 목표의 종류를 확인하세요.")
+				}
+			}
+			expected := expectedWorkMove(w, move.Destination, destination)
+			data["currentRelations"] = moveRelations{Task: w.Task, Project: w.Project, Milestone: w.Milestone}
+			data["expectedRelations"] = expected
+			data["mayDetachParent"] = w.Task != nil && expected.Task == nil
+			data["childMilestonePolicy"] = "keep_if_valid_in_destination_project"
+			if w.Task != nil && expected.Task == nil {
+				detail += " · 프로젝트가 달라져 상위 작업 연결 해제 예정"
+			} else if w.Task != nil {
+				detail += " · 상위 작업 연결 유지 예정"
+			}
 			if w.Task != nil {
 				detail += " · 상위 작업 " + cliui.Safe(w.Task.ID)
 			}
@@ -93,13 +115,13 @@ func (c contextIO) runWorkMove(raw []string) error {
 			}
 		}
 		env := contextcli.NewEnvelope(id, data)
-		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "WORK_MOVE_RELATIONS", Message: "소속 변경 시 상위 작업이나 목표 연결이 풀릴 수 있습니다. 저장 전에 work tree로 관계를 확인하세요."})
+		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "WORK_MOVE_RELATIONS", Message: "프로젝트가 달라지면 상위 작업 연결이 풀립니다. 하위 작업의 기존 목표는 이동한 프로젝트에서도 유효한 경우 유지됩니다."})
 		return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "작업 소속 변경 미리보기 · %s\n워크스페이스 %s · 팀 %s\n%s", ref.Reference, args.Workspace, move.TeamID, detail)
 			if move.DestinationID != nil {
 				fmt.Fprintf(w, " · %s", *move.DestinationID)
 			}
-			fmt.Fprintln(w, "\n하위 작업도 새 프로젝트로 이동합니다. 저장하려면 --confirm --idempotency-key <KEY>를 지정하세요.")
+			fmt.Fprintln(w, "\n하위 작업은 같은 프로젝트로 이동하며 유효한 기존 목표를 유지합니다. 새 목표는 자동 적용되지 않습니다. 저장하려면 --confirm --idempotency-key <KEY>를 지정하세요.")
 		})
 	}
 	service, err := c.openUserSession(args)
@@ -114,4 +136,28 @@ func (c contextIO) runWorkMove(raw []string) error {
 	defer cancel()
 	saved, err := service.MoveWork(ctx, args.Workspace, key, ref, move)
 	return c.finishWorkChange(id, args, workMoveUsage, args.Workspace, move.TeamID, key, saved, err)
+}
+
+type moveRelations struct {
+	Task      *userapi.WorkParent `json:"task"`
+	Project   *userapi.WorkParent `json:"project"`
+	Milestone *userapi.WorkParent `json:"milestone"`
+}
+
+// A child can have its own milestone, but must share its parent's project.
+func expectedWorkMove(work userapi.WorkV2, kind string, destination userapi.WorkV2) moveRelations {
+	next := moveRelations{Task: work.Task}
+	switch kind {
+	case "milestone":
+		next.Milestone = &userapi.WorkParent{ID: destination.ID}
+		next.Project = destination.Project
+	case "project":
+		next.Project = &userapi.WorkParent{ID: destination.ID}
+	case "no_milestone":
+		next.Project = work.Project
+	}
+	if (work.Project == nil) != (next.Project == nil) || (work.Project != nil && next.Project != nil && work.Project.ID != next.Project.ID) {
+		next.Task = nil
+	}
+	return next
 }

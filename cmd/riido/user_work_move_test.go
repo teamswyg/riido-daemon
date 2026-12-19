@@ -7,6 +7,7 @@ import (
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
@@ -67,5 +68,37 @@ func TestMoveWorkPreviewWithHyphenID(t *testing.T) {
 	id := "-12345678901234567890"
 	if err := runWork(h.io, []string{"move", id, "--workspace", "w1", "--team-id", "t1", "--clear-milestone"}); err != nil || !strings.Contains(h.stdout.String(), id) {
 		t.Fatal(err, h.stdout.String(), h.stderr.String())
+	}
+}
+
+func TestMovePreviewRelations(t *testing.T) {
+	link := func(id string) *userapi.WorkParent {
+		if id == "" {
+			return nil
+		}
+		return &userapi.WorkParent{ID: id}
+	}
+	read := func(p *userapi.WorkParent) string {
+		if p == nil {
+			return ""
+		}
+		return p.ID
+	}
+	for _, tt := range []struct{ from, kind, target, project, wantProject, wantGoal, wantParent string }{
+		{"p", "no_milestone", "", "", "p", "", "parent"},
+		{"p", "no_project", "", "", "", "", ""},
+		{"", "no_project", "", "", "", "", "parent"},
+		{"p", "project", "p", "", "p", "", "parent"},
+		{"", "project", "p", "", "p", "", ""},
+		{"p", "milestone", "goal", "p", "p", "goal", "parent"},
+		{"p", "milestone", "goal", "other", "other", "goal", ""},
+		{"p", "milestone", "goal", "", "", "goal", ""},
+	} {
+		source := userapi.WorkV2{Work: userapi.Work{Task: link("parent"), Project: link(tt.from), Milestone: link("old")}}
+		dest := userapi.WorkV2{Work: userapi.Work{ID: tt.target, Project: link(tt.project)}}
+		got := expectedWorkMove(source, tt.kind, dest)
+		if read(got.Task) != tt.wantParent || read(got.Project) != tt.wantProject || read(got.Milestone) != tt.wantGoal {
+			t.Errorf("move %+v: got %+v", tt, got)
+		}
 	}
 }
