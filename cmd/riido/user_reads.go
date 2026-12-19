@@ -78,7 +78,7 @@ func (c contextIO) runUserWork(raw []string) error {
 	}
 	result, err := session.Work(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
 	return c.succeed(args.JSON, workReadEnvelope(requestID, result, result), workView(c.stdout, result))
 }

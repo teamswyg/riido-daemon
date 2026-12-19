@@ -57,7 +57,7 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	case errors.Is(err, userapi.ErrUnavailable):
 		return contextcli.Fail(contextcli.CodeUnavailable, "사용자 API에 연결할 수 없습니다", "잠시 후 다시 조회하세요")
 	case errors.Is(err, userapi.ErrPermission):
-		return contextcli.Fail(contextcli.CodePermissionDenied, "현재 사용자에게 이 자료의 열람 권한이 없습니다", "로그인 계정과 작업 권한을 확인하세요. 워크스페이스 소속의 프로젝트·목표라면 --workspace와 --locator-version 2로 조회하세요.")
+		return contextcli.Fail(contextcli.CodePermissionDenied, "현재 사용자에게 이 자료의 열람 권한이 없습니다", "로그인 계정과 작업 권한을 확인하세요")
 	case errors.Is(err, userapi.ErrNotFound):
 		return contextcli.Fail(contextcli.CodeNotFound, "요청한 자료를 찾을 수 없습니다", "작업 ID와 팀 ID를 확인하세요")
 	case errors.Is(err, userapi.ErrRateLimited):

@@ -129,3 +129,11 @@ func userWorkBodyHint(work, team, workspace, version string) string {
 	}
 	return hint + fmt.Sprintf(" --part metadata --version %q --offset 0 --limit 65536 --json", version)
 }
+
+func workReadError(args contextcli.Args, err error) *contextcli.CLIError {
+	e := userAuthErrorFor(args, err)
+	if e.Code == contextcli.CodePermissionDenied && !args.HasValue("--locator-version") && args.WorkURL == nil {
+		e.NextAction += ". 워크스페이스 소속의 프로젝트·목표라면 --workspace와 --locator-version 2로 조회하세요."
+	}
+	return e
+}
