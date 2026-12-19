@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -48,6 +51,23 @@ func (c contextIO) parseUserWorkArgs(raw []string, spec contextcli.ArgSpec, comp
 		}
 	}
 	return args, nil
+}
+
+// A workspace is sufficient for native IDs, including teamless projects.
+func relatedWorkTarget(args contextcli.Args, raw string) (string, string, *contextcli.CLIError) {
+	if args.Workspace != "" && !args.HasValue("--locator-version") {
+		if err := args.ApplyDefault("--locator-version", "2"); err != nil {
+			return "", "", err
+		}
+	}
+	return userWorkTarget(args, raw)
+}
+
+func workDetailTarget(args contextcli.Args, raw string) (string, string, *contextcli.CLIError) {
+	if ref, err := contextcli.ParseWorkRef(raw); err == nil && ref.Kind == contextcli.WorkRefID && args.Workspace != "" && args.WorkURL == nil {
+		return relatedWorkTarget(args, raw)
+	}
+	return userWorkTarget(args, raw)
 }
 
 func userWorkTarget(args contextcli.Args, raw string) (string, string, *contextcli.CLIError) {
@@ -136,4 +156,25 @@ func workReadError(args contextcli.Args, err error) *contextcli.CLIError {
 		e.NextAction += ". 워크스페이스 소속의 프로젝트·목표라면 --workspace와 --locator-version 2로 조회하세요."
 	}
 	return e
+}
+
+// Related reads use the native workspace locator before reading any scope.
+// Legacy IDs supplied with a team only must first resolve that team's workspace.
+// A denial is final. Never retry an access failure under a different scope.
+func relatedReadVersion(ctx context.Context, session *standalonecli.Service, args *contextcli.Args, work, team string) (int, error) {
+	if args.HasValue("--locator-version") || args.WorkURL != nil {
+		v, _ := userLocatorVersion(*args)
+		return v, nil
+	}
+	if args.Workspace == "" {
+		detail, err := session.Work(ctx, work, team)
+		if err != nil {
+			return 0, err
+		}
+		if detail.WorkspaceID == "" {
+			return 0, userapi.ErrInvalidResponse
+		}
+		args.Workspace = detail.WorkspaceID
+	}
+	return 2, nil
 }

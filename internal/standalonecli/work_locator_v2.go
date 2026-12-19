@@ -93,3 +93,42 @@ func (s *Service) ScopeCommentsV2(ctx context.Context, ref userapi.WorkReference
 		return r.ScopeCommentsV2(ctx, locator, q)
 	})
 }
+
+func (s *Service) RepositoriesForWork(ctx context.Context, work, team, workspace string, version int) (*userapi.RepositoryList, error) {
+	if version == 1 {
+		return s.Repositories(ctx, work, team, workspace)
+	}
+	q := userapi.WorkReferenceRequest{Reference: work, TeamID: team, WorkspaceID: workspace, LocatorVersion: version}
+	return readWorkspaceLocator(ctx, s, q, func(r userapi.Reader, l userapi.WorkLocator) (*userapi.RepositoryList, error) {
+		if l.TeamID == nil {
+			return nil, userapi.ErrInvalidRequest
+		}
+		return r.RepositoriesInWorkspace(ctx, l)
+	})
+}
+
+func (s *Service) ResourcesForWork(ctx context.Context, work, team, workspace string, version int) (*userapi.Resources, error) {
+	if version == 1 {
+		return s.Resources(ctx, work, team, workspace)
+	}
+	q := userapi.WorkReferenceRequest{Reference: work, TeamID: team, WorkspaceID: workspace, LocatorVersion: version}
+	return readWorkspaceLocator(ctx, s, q, func(r userapi.Reader, l userapi.WorkLocator) (*userapi.Resources, error) {
+		if l.TeamID == nil {
+			return nil, userapi.ErrInvalidRequest
+		}
+		return r.ResourcesInWorkspace(ctx, l)
+	})
+}
+
+func (s *Service) MeetingsForWork(ctx context.Context, work, team, workspace string, version int) (*userapi.MeetingList, error) {
+	if version == 1 {
+		return s.Meetings(ctx, work, team, workspace)
+	}
+	q := userapi.WorkReferenceRequest{Reference: work, TeamID: team, WorkspaceID: workspace, LocatorVersion: version}
+	return readWorkspaceLocator(ctx, s, q, func(r userapi.Reader, l userapi.WorkLocator) (*userapi.MeetingList, error) {
+		if l.TeamID == nil {
+			return nil, userapi.ErrInvalidRequest
+		}
+		return r.MeetingsInWorkspace(ctx, l)
+	})
+}

@@ -71,7 +71,7 @@ func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 	for _, args := range [][]string{
 		{"update", "RD-22", "--add-label", "QA", "--label-ids", "label"},
 		{"update", "RD-22", "--add-member", "김유래", "--remove-member", "김유래"},
-		{"update", "RD-22", "--add-label", "QA", "--add-label", "다른 항목"},
+		{"update", "RD-22", "--add-label", "QA", "--add-label", "QA"},
 		{"update", "RD-22", "--add-label", "id:"},
 		{"update", "RD-22", "--add-label", "QA", "--clear-end-date"},
 		{"create", "--title", "QA", "--add-member", "김유래"},
@@ -79,7 +79,7 @@ func TestWorkChangeRejectsInvalidInputBeforeOpeningCredentials(t *testing.T) {
 		{"update", "RD-22", "--estimate", "2.4"},
 		{"update", "RD-22", "--estimate", "2147483648"},
 		{"update", "RD-22", "--estimate", "0", "--clear-estimate"},
-		{"update", "RD-22", "--estimate", "1", "--title", "mixed scope"},
+		{"update", "RD-22", "--estimate", "1", "--add-label", "mixed scope"},
 		{"update", "RD-22", "--clear-estimate", "--label-ids", "a"},
 		{"create", "--title", "  "},
 		{"update", "RD-22"},
@@ -149,6 +149,36 @@ func TestBodyVersionMatchesEditedDraft(t *testing.T) {
 		err := runWork(h.io, args)
 		if (err == nil) != tc.valid || tc.valid && !strings.Contains(h.stdout.String(), revision) {
 			t.Errorf("%v: %v, %s", tc.flags, err, h.stdout.String())
+		}
+	}
+}
+
+func TestSeparatePermissionPreviews(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"--title", "QA", "--start-date", "2026-12-14", "--end-date", "2026-12-15", "--estimate", "3"}, 3},
+		{[]string{"--clear-start-date", "--clear-end-date", "--clear-estimate"}, 2},
+		{[]string{"--add-label", "alpha", "--add-label", "beta"}, 2},
+	} {
+		h := newContextHarness(t, nil)
+		args := append([]string{"update", "RD-22", "--workspace", "workspace-one", "--team-id", "team-one", "--dry-run", "--json", "--idempotency-key", "qa-steps"}, tc.args...)
+		if err := runWork(h.io, args); err != nil {
+			t.Fatal(err, h.stdout.String())
+		}
+		var out struct {
+			Data struct{ Steps []workEditStep }
+		}
+		if err := json.Unmarshal(h.stdout.Bytes(), &out); err != nil || len(out.Data.Steps) != tc.want {
+			t.Fatalf("preview: %v %s", err, h.stdout.String())
+		}
+		seen := map[string]bool{}
+		for _, v := range out.Data.Steps {
+			if v.Key == "" || seen[v.Key] || v.Status != "not_attempted" {
+				t.Fatal(v)
+			}
+			seen[v.Key] = true
 		}
 	}
 }

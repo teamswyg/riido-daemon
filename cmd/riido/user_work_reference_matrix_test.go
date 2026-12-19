@@ -18,6 +18,10 @@ func TestUserWorkReferenceCommandTargetsAndCurrentAccess(t *testing.T) {
 	version := "sha256:" + strings.Repeat("a", 64)
 	commands := [][]string{{"work", "get", "SC-1"}, {"work", "tree", "SC-1"}, {"work", "relations", "SC-1"}, {"work", "comments", "SC-1"}, {"work", "replies", "SC-1", "--comment-id", "parent-one"}, {"work", "activity", "SC-1"}, {"work", "body", "SC-1", "--version", version}, {"work", "comments", "SC-1", "--kind", "component"}, {"work", "replies", "SC-1", "--kind", "component", "--comment-id", "parent-one"}, {"context", "get", "--work", "SC-1"}, {"resource", "list", "--work", "SC-1"}, {"repo", "list", "--work", "SC-1"}, {"meeting", "list", "--work", "SC-1"}}
 	for _, cmd := range commands {
+		// These fixtures implement the legacy locator, including its team-only URL contract.
+		if cmd[1] == "tree" || cmd[0] == "context" || cmd[1] == "list" {
+			cmd = append(cmd, "--locator-version", "1")
+		}
 		for _, scope := range []string{"team", "workspace", "both", "default"} {
 			t.Run(strings.Join(cmd[:2], "-")+"/"+scope+strings.Join(cmd[3:], ""), func(t *testing.T) {
 				calls := 0
@@ -100,7 +104,7 @@ func runKeyCommand(c contextIO, args []string) error {
 }
 
 func TestUserWorkReferenceInvalidPageBeforeStorage(t *testing.T) {
-	for _, args := range [][]string{{"work", "body", "SC-1", "--workspace", "workspace-one"}, {"work", "body", "SC-1", "--kind", "backlog", "--workspace", "workspace-one"}, {"work", "comments", "SC-1", "--workspace", "workspace-one", "--page", "0"}, {"work", "comments", "SC-1", "--workspace", "workspace-one", "--kind", "component", "--page", "2"}, {"work", "replies", "SC-1", "--workspace", "workspace-one", "--comment-id", "SC-2"}, {"work", "get", "work-one", "--team-id", "team-one", "--workspace", "workspace-one"}} {
+	for _, args := range [][]string{{"work", "body", "SC-1", "--workspace", "workspace-one"}, {"work", "body", "SC-1", "--kind", "backlog", "--workspace", "workspace-one"}, {"work", "comments", "SC-1", "--workspace", "workspace-one", "--page", "0"}, {"work", "comments", "SC-1", "--workspace", "workspace-one", "--kind", "component", "--page", "2"}, {"work", "replies", "SC-1", "--workspace", "workspace-one", "--comment-id", "SC-2"}, {"work", "get", "work-one", "--team-id", "team-one", "--workspace", "workspace-one", "--locator-version", "1"}} {
 		h := newContextHarness(t, nil)
 		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
 			t.Fatal("invalid request opened credentials")

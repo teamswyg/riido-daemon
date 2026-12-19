@@ -2,7 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -24,7 +27,19 @@ func TestSprintCommandPreview(t *testing.T) {
 		{[]string{"remove-work", "s"}, false},
 	} {
 		h := newContextHarness(t, nil)
-		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { t.Fatal("opened session"); return nil, nil }
+		h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) {
+			if tc.args[0] != "create" || !tc.valid {
+				t.Fatal("unexpected read")
+			}
+			return commentService(t, func(w http.ResponseWriter, r *http.Request) {
+				var q struct{ Query string }
+				if err := json.NewDecoder(r.Body).Decode(&q); err != nil || !strings.Contains(q.Query, "previewCLISprint(") {
+					t.Error("unexpected operation")
+					return
+				}
+				fmt.Fprint(w, `{"data":{"previewCLISprint":{"scheduled":true,"startDate":"2026-12-20T15:00:00Z","endDate":"2027-01-03T15:00:00Z"}}}`)
+			}), nil
+		}
 		args := append(slices.Clone(tc.args), "--workspace", "ws", "--team-id", "team", "--dry-run", "--json")
 		if err := runSprint(h.io, args); (err == nil) != tc.valid {
 			t.Fatalf("%v: %v", tc.args, err)

@@ -19,6 +19,10 @@ func ValidWorkRevision(value string) bool {
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
+	ClearParent          bool      `json:"clearParent,omitempty"`
+	BacklogOnly          bool      `json:"backlogOnly,omitempty"`
+	Urgent               *string   `json:"urgent,omitempty"`
+	Importance           *int      `json:"importance,omitempty"`
 	ExpectedBodyRevision string    `json:"expectedBodyRevision,omitempty"`
 	StartDate            *string   `json:"startDate,omitempty"`
 	EndDate              *string   `json:"endDate,omitempty"`
@@ -44,6 +48,10 @@ func (fields WorkFields) HasAssignments() bool {
 	return fields.MemberIDs != nil || fields.LabelIDs != nil || fields.AddMember != nil || fields.RemoveMember != nil || fields.AddLabel != nil || fields.RemoveLabel != nil
 }
 
+func (fields WorkFields) HasPlanning() bool {
+	return fields.Estimate != nil || fields.ClearEstimate || fields.Urgent != nil || fields.Importance != nil
+}
+
 func (fields WorkFields) HasDates() bool {
 	return fields.StartDate != nil || fields.EndDate != nil || fields.ClearStartDate || fields.ClearEndDate
 }
@@ -63,10 +71,10 @@ type WorkChange struct {
 }
 
 func (change WorkChange) Scope() string {
-	if change.ParentTaskID != nil {
+	if change.ParentTaskID != nil || change.ClearParent {
 		return WorkHierarchyScope
 	}
-	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
+	if change.Action == "UPDATE" && change.HasPlanning() {
 		return PlanningManageScope
 	}
 	if change.Action == "UPDATE" && change.HasDates() {

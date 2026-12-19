@@ -85,5 +85,41 @@ func (r Reader) SprintGet(ctx context.Context, team, id string) (*Sprint, error)
 	if json.Unmarshal(data.Item, &s) != nil || !s.valid() || id != "" && s.ID != id {
 		return nil, ErrInvalidResponse
 	}
+	// Current only contains the identity and dates. Read counts from the same
+	// sprint under the same read session, never infer zero from omitted fields.
+	if id == "" && (s.Tasks == nil || s.Completed == nil) {
+		return r.SprintGet(ctx, team, s.ID)
+	}
 	return &s, nil
+}
+
+type SprintPreview struct {
+	Scheduled bool    `json:"scheduled"`
+	StartDate *string `json:"startDate"`
+	EndDate   *string `json:"endDate"`
+}
+
+func (r Reader) PreviewSprint(ctx context.Context, workspace, team string) (*SprintPreview, error) {
+	const query = "query RiidoCLIPreviewSprint($workspaceId:String!,$teamId:String!){previewCLISprint(workspaceId:$workspaceId,teamId:$teamId){scheduled startDate endDate}}"
+	var data struct {
+		Preview *SprintPreview `json:"previewCLISprint"`
+	}
+	if err := r.read(ctx, query, map[string]string{"workspaceId": workspace, "teamId": team}, &data); err != nil {
+		return nil, err
+	}
+	v := data.Preview
+	if v == nil {
+		return nil, ErrInvalidResponse
+	}
+	if v.Scheduled {
+		if v.StartDate == nil || v.EndDate == nil {
+			return nil, ErrInvalidResponse
+		}
+		start, e1 := time.Parse(time.RFC3339, *v.StartDate)
+		end, e2 := time.Parse(time.RFC3339, *v.EndDate)
+		if e1 != nil || e2 != nil || !end.After(start) {
+			return nil, ErrInvalidResponse
+		}
+	}
+	return v, nil
 }

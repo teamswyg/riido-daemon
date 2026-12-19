@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
@@ -66,7 +67,32 @@ func (c contextIO) runWorkMove(raw []string) error {
 		return fail("저장하려면 --confirm과 요청 키를 함께 지정하세요.")
 	}
 	if !args.Bool("--confirm") {
-		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": false, "workspaceId": args.Workspace, "work": ref.Reference, "move": move})
+		data := map[string]any{"mode": "user", "completed": false, "workspaceId": args.Workspace, "work": ref.Reference, "move": move}
+		if args.Bool("--dry-run") {
+			session, err := c.openUserSession(args)
+			if err != nil {
+				return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+			defer cancel()
+			ref.WorkspaceID, ref.TeamID, ref.LocatorVersion = args.Workspace, move.TeamID, 2
+			w, err := session.WorkV2(ctx, ref)
+			if err != nil {
+				return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+			}
+			data["currentRelations"] = map[string]any{"task": w.Task, "project": w.Project, "milestone": w.Milestone}
+			data["mayDetachParent"] = w.Task != nil
+			if w.Task != nil {
+				detail += " · 상위 작업 " + cliui.Safe(w.Task.ID)
+			}
+			if w.Project != nil {
+				detail += " · 기존 프로젝트 " + cliui.Safe(w.Project.ID)
+			}
+			if w.Milestone != nil {
+				detail += " · 기존 목표 " + cliui.Safe(w.Milestone.ID)
+			}
+		}
+		env := contextcli.NewEnvelope(id, data)
 		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "WORK_MOVE_RELATIONS", Message: "소속 변경 시 상위 작업이나 목표 연결이 풀릴 수 있습니다. 저장 전에 work tree로 관계를 확인하세요."})
 		return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "작업 소속 변경 미리보기 · %s\n워크스페이스 %s · 팀 %s\n%s", ref.Reference, args.Workspace, move.TeamID, detail)

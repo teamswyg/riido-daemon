@@ -18,7 +18,7 @@ func TestResumeLoginRequiresLiveMatchingAccount(t *testing.T) {
 	}{
 		{"match", false, true, 1},
 		{"account changed", true, false, 1},
-		{"temporary failure", true, false, 1},
+		{"temporary failure", true, false, 2},
 		{"origin changed", true, false, 0},
 		{"legacy", false, false, 0},
 		{"logged out", false, false, 0},

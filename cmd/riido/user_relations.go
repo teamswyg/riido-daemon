@@ -25,7 +25,7 @@ func (c contextIO) runUserRelations(raw []string) error {
 	if args.HasValue("--cursor") || args.HasValue("--page") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "사용자 관계 조회는 페이지 옵션을 지원하지 않습니다", "작업 ID와 팀 ID 또는 표시 키와 워크스페이스/팀 범위를 지정하세요"))
 	}
-	work, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	work, team, cliErr := workDetailTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}

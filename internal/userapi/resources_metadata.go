@@ -22,7 +22,7 @@ type ResourceMetadataLimitError struct {
 func (e *ResourceMetadataLimitError) Error() string { return ErrResourceMetadataTooLarge.Error() }
 func (e *ResourceMetadataLimitError) Unwrap() error { return ErrResourceMetadataTooLarge }
 
-func (r Reader) workMetadata(ctx context.Context, id, team string, first *ReadBodyPage) (workMetadata, error) {
+func (r Reader) workMetadataFor(ctx context.Context, id, team string, first *ReadBodyPage, l *WorkLocator) (workMetadata, error) {
 	var metadata workMetadata
 	if !validDeferredPart(first, id, "component", "metadata", nil) {
 		return metadata, ErrInvalidResponse
@@ -45,13 +45,25 @@ func (r Reader) workMetadata(ctx context.Context, id, team string, first *ReadBo
 			break
 		}
 		q.Offset = *page.NextOffset
-		next, err := r.Body(ctx, q)
+		var next ReadBodyPage
+		var err error
+		if l == nil {
+			next, err = r.Body(ctx, q)
+		} else {
+			var b ReadBodyPageV2
+			b, err = r.BodyV2(ctx, *l, q)
+			next = b.ReadBodyPage
+		}
 		if err != nil {
 			return metadata, err
 		}
 		page = next
 	}
-	canonical, err := json.Marshal([]string{"riido-read-part.v1", "component", id, team, "metadata", "{}", "riido_metadata", "json", raw.String()})
+	identity := []string{"riido-read-part.v1", "component", id, team, "metadata", "{}", "riido_metadata", "json", raw.String()}
+	if l != nil {
+		identity = append([]string{"riido-read-part.v2", l.WorkspaceID}, identity[1:]...)
+	}
+	canonical, err := json.Marshal(identity)
 	if err != nil {
 		return metadata, ErrInvalidResponse
 	}

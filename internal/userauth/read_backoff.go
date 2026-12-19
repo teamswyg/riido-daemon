@@ -8,13 +8,18 @@ import (
 	"time"
 )
 
-// A fixed read can be replayed once on explicit server advice. Do not hold a
+// Replay a fixed read at most once. Respect explicit server advice. Do not hold a
 // protected session lock indefinitely or retry earlier than the server allows.
 func waitForReadRetry(ctx context.Context, res *http.Response) (bool, error) {
-	if res.StatusCode != http.StatusTooManyRequests && res.StatusCode != http.StatusServiceUnavailable {
+	gateway := res.StatusCode == http.StatusBadGateway || res.StatusCode == http.StatusServiceUnavailable || res.StatusCode == http.StatusGatewayTimeout
+	if !gateway && res.StatusCode != http.StatusTooManyRequests {
 		return false, nil
 	}
-	wait, ok := readRetryDelay(res.Header.Get("Retry-After"), time.Now())
+	header := res.Header.Get("Retry-After")
+	wait, ok := readRetryDelay(header, time.Now())
+	if gateway && header == "" {
+		wait, ok = 350*time.Millisecond, true
+	}
 	if !ok || wait > 5*time.Second {
 		return false, nil
 	}

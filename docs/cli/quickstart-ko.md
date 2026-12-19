@@ -643,7 +643,7 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 ## 개발 빌드 · 여러 작업을 확인한 뒤 한 번에 변경하기
 
-work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다.
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
 
 ```sh
 riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
@@ -783,4 +783,18 @@ work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 �
 
 권한 거절과 한도 초과는 재로그인으로 해결되지 않을 수 있습니다. 요청한 작업과 계정의 권한, 요금제와 사용량을 확인하세요. 응답을 받지 못했다면 먼저 저장 여부를 확인하세요. 429는 서버가 알려 준 대기 시간을 지키고, 503은 잠시 후 같은 입력과 키로만 재시도하세요. 마지막 실패의 종료 코드를 호출자에게 전달하세요.
 
-대기 생성에는 --urgent와 --label-ids를 쓸 수 있습니다. intake list는 --status, --urgent, --label-ids, --created-by-ids를 지원합니다. 백로그의 긴급도와 중요도는 context get 응답의 backlogDetails에서 확인합니다. 일반 작업 상세에는 이 두 값이 없습니다. 보관한 작업은 Riido 웹의 보관함에서 확인한 뒤 work restore로 복원합니다. 휴지통 항목은 work delete-preview에서 대상과 최신 버전을 확인하고, work delete로 브라우저에서 한 건씩 승인합니다. 버전이 달라졌다면 이전 승인 링크를 재사용하지 마세요.
+대기 생성에는 --urgent와 --label-ids를 쓸 수 있습니다. intake list는 --status, --urgent, --label-ids, --created-by-ids를 지원합니다. 백로그의 긴급도와 중요도는 context get 응답의 backlogDetails에서 확인합니다. 일반 작업은 work get에서 두 값을 확인합니다. 보관한 작업은 work list --archived로 조회한 뒤 work restore로 복원합니다. 휴지통 항목은 work delete-preview에 작업 번호 또는 항목 ID를 입력해 확인하세요. 작업 번호 조회는 미리보기만 지원합니다. 영구 삭제는 확인한 targetId와 version으로 work delete를 실행해 브라우저에서 한 건씩 승인합니다. 버전이 달라졌다면 이전 승인 링크를 재사용하지 마세요.
+
+## 작업의 관계와 계획을 함께 확인하기
+
+작업 트리와 브랜치, 맥락, 연결된 저장소·자료·회의 목록은 기본적으로 워크스페이스 기준으로 조회합니다. work get --fields id,title,canEdit처럼 필요한 항목만 출력할 수 있습니다. work move --dry-run에서 기존 연결과 상위 작업이 해제될 가능성을 먼저 확인하세요. 상위 작업만 해제하려면 work update --clear-parent를 사용하세요.
+
+현재 스프린트의 진행률은 같은 스프린트 상세에서 확인합니다. sprint create --dry-run에서 예정 기간을 확인하세요. work list --sprint-id로 연결된 작업을, --archived로 보관한 작업만 조회합니다. --query로 작업 번호 또는 제목을 검색합니다. 다음 페이지에서도 같은 필터를 유지하세요.
+
+work update에서 --urgent와 --importance로 긴급도와 중요도를 변경합니다. --add-label 또는 --remove-label을 반복해 라벨을 여러 개 선택할 수 있습니다. 제목·기간·추정치를 함께 요청하면 권한별로 나누어 저장합니다. 일부만 성공하면 각 단계의 상태와 키로 저장 결과를 확인하세요. 본문은 읽었던 버전으로 따로 저장하세요.
+
+자동화에서는 AUTH_REQUIRED 오류와 함께 warnings의 코드를 확인하세요. LOGIN_REQUIRED는 로그인, REAUTH_REQUIRED는 재인증, WRITE_CONSENT_REQUIRED는 현재 워크스페이스의 쓰기 승인, DEVICE_CONFIRMATION_REQUIRED는 기기 확인이 필요합니다. 일반 조회에서 대기 시간이 없는 502·503·504 응답은 남은 시간이 충분하면 한 차례만 다시 조회합니다. 쓰기 요청은 자동으로 반복하지 않습니다.
+
+일반 작업 댓글·답글의 body에는 저장된 HTML이 유지됩니다. 서버가 붙이는 CLI 표시 형식과 일치하면 inputText에 표시를 제외한 텍스트를, sourceLabel에 출처 문구를 제공합니다. 이 문구는 작성자나 사용 도구를 증명하지 않습니다.
+
+work search에서 정확한 작업 번호가 첫 페이지에 없고 다음 페이지가 남아 있으면 현재 권한으로 번호를 직접 확인합니다. 찾은 결과는 exactMatch에 별도로 표시합니다. search.items와 nextCursor는 기존 페이지 범위를 유지합니다. 일괄 저장 후에는 같은 작업 목록·동작·요청 키로 work batch --dry-run을 다시 실행해 작업별 저장 결과를 확인하세요.

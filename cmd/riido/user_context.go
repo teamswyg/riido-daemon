@@ -26,7 +26,11 @@ func (c contextIO) runUserContext(raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	if version, _ := userLocatorVersion(args); version == 2 {
+	version, err := relatedReadVersion(ctx, session, &args, work, team)
+	if err != nil {
+		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
+	if version == 2 {
 		scope, err := session.ContextV2(ctx, userV2Reference(args, work, team))
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
@@ -58,5 +62,5 @@ func userContextArguments(args contextcli.Args) (string, string, *contextcli.CLI
 	if args.HasValue("--cursor") {
 		return "", "", contextcli.Fail(contextcli.CodeUnsupported, "사용자 맥락 조회에 스냅샷 cursor를 사용할 수 없습니다", "작업 키나 ID를 지정하세요")
 	}
-	return userWorkTarget(args, args.Value("--work"))
+	return relatedWorkTarget(args, args.Value("--work"))
 }

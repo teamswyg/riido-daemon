@@ -18,6 +18,10 @@ const filteredTeamWorkListQuery = `query RiidoCLIFilteredTeamWork($workspaceId:S
  getCLIWorkList(workspaceId:$workspaceId,teamId:$teamId,mine:$mine,memberId:$memberId,statusId:$statusId,labelId:$labelId,limit:$limit,cursor:$cursor,projectId:$projectId,startFrom:$startFrom,startBefore:$startBefore,dueFrom:$dueFrom,dueBefore:$dueBefore,sort:$sort){workspaceId teamId items{id key title componentType statusId statusName startDate endDate} nextCursor}
 }`
 
+const scopedTeamWorkListQuery = `query RiidoCLIFilteredTeamWork($workspaceId:String!,$teamId:String!,$mine:Boolean!,$memberId:String,$statusId:String,$labelId:String,$limit:Int!,$cursor:String,$projectId:String,$startFrom:String,$startBefore:String,$dueFrom:String,$dueBefore:String,$sort:String,$archived:Boolean! = false,$sprintId:String,$query:String){
+ getCLIWorkList(workspaceId:$workspaceId,teamId:$teamId,mine:$mine,memberId:$memberId,statusId:$statusId,labelId:$labelId,limit:$limit,cursor:$cursor,projectId:$projectId,startFrom:$startFrom,startBefore:$startBefore,dueFrom:$dueFrom,dueBefore:$dueBefore,sort:$sort,archived:$archived,sprintId:$sprintId,query:$query){workspaceId teamId items{id key title componentType statusId statusName startDate endDate} nextCursor}
+}`
+
 var (
 	teamWorkID     = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	teamDateCursor = regexp.MustCompile(`^work-list\.v2\.[A-Za-z0-9_-]{43}\.(_|-?[0-9]{1,18})\.([A-Za-z0-9_-]{1,64})$`)
@@ -25,6 +29,9 @@ var (
 )
 
 type TeamWorkListRequest struct {
+	Archived    bool   `json:"archived,omitempty"`
+	SprintID    string `json:"sprintId,omitempty"`
+	Query       string `json:"query,omitempty"`
 	WorkspaceID string `json:"workspaceId"`
 	TeamID      string `json:"teamId"`
 	Mine        bool   `json:"mine"`
@@ -42,10 +49,10 @@ type TeamWorkListRequest struct {
 }
 
 func (q TeamWorkListRequest) Valid() bool {
-	if !teamWorkID.MatchString(q.WorkspaceID) || !teamWorkID.MatchString(q.TeamID) || q.Limit < 1 || q.Limit > 100 {
+	if len(q.Query) > 512 || !teamWorkID.MatchString(q.WorkspaceID) || !teamWorkID.MatchString(q.TeamID) || q.Limit < 1 || q.Limit > 100 {
 		return false
 	}
-	for _, value := range []string{q.MemberID, q.StatusID, q.LabelID, q.ProjectID} {
+	for _, value := range []string{q.MemberID, q.StatusID, q.LabelID, q.ProjectID, q.SprintID} {
 		if value != "" && !teamWorkID.MatchString(value) {
 			return false
 		}
@@ -164,6 +171,9 @@ func (r Reader) TeamWorkList(ctx context.Context, q TeamWorkListRequest) (*TeamW
 	query := teamWorkListQuery
 	if q.ProjectID != "" || q.StartFrom != "" || q.StartBefore != "" || q.DueFrom != "" || q.DueBefore != "" || q.dateSorted() {
 		query = filteredTeamWorkListQuery
+	}
+	if q.SprintID != "" || q.Archived || q.Query != "" {
+		query = scopedTeamWorkListQuery
 	}
 	if err := r.read(ctx, query, q, &data); err != nil {
 		return nil, err
