@@ -18,7 +18,7 @@
       "name": "completion",
       "root_help": "public",
       "owner": "cmd/riido, internal/clicompletion",
-      "boundary": "Static human-terminal command/flag/enum completion for bash/zsh/fish/PowerShell. Generator and stdin-framed private query do not open settings, credentials, daemon or API. No dynamic object IDs or path fallback. Internal runtime commands and currently unavailable user leaves are excluded.",
+      "boundary": "Static human-terminal command/flag/enum completion for bash/zsh/fish/PowerShell. The installation channel selects riido or riido-staging for both registration and callback. Shell functions are distinct so both scripts can be loaded together. Generator and stdin-framed private query do not open settings, credentials, daemon or API. No dynamic object IDs or path fallback. Internal runtime commands and currently unavailable user leaves are excluded.",
       "subcommands": [
         "bash",
         "zsh",
@@ -477,7 +477,7 @@
       "name": "setup",
       "root_help": "public",
       "owner": "cmd/riido",
-      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Provider login remains with its owner.",
+      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Setup help explains tool selection, checking Claude Code installation and sign-in, and how to confirm or cancel installation. Help never probes or installs a tool. Provider login remains with its owner.",
       "subcommands": [],
       "usage_tokens": [
         "riido setup"
@@ -1532,11 +1532,19 @@
         },
         {
           "kind": "paragraph",
-          "text": "RIID-9215 Login stays read-only. An interactive first write in a workspace can offer missing work:write, work:manage (including archive and restore), work:dates, comment:write and reaction:write permissions together. The initiating permission is required. All offered extras start checked and can be deselected before approval. Offer the bundle only if all five slots for this API, login, origin and workspace are absent. After a partial grant ask only for a missing permission when required. A previous server can ignore the offer header and return its normal single permission. No new login is needed for existing approved users."
+          "text": "RIID-9295 Login stays read-only. The first interactive workspace write can request one explicit browser decision for the initiating permission and up to 18 optional workspace permissions, including planning, hierarchy and agent execution. The CLI lists only permissions it understands. Options start checked and the user may clear any or all. Never reissue a stored permission, expand an existing grant, or treat an unselected permission as approved. A declined option is requested only when needed. Keep all one-time operations, permanent deletion, organization changes and recovery separate. The new X-Riido-Workspace-Scopes header is ignored by older APIs, preserving a single-scope approval without retries."
         },
         {
           "kind": "paragraph",
-          "text": "The browser confirms the actual subset. One installation proof covers the decision through its authorization code. Each selected permission receives a separately refreshable and revocable single-scope grant with its original protected store namespace. Do not replace a concurrent approval. No write runs until validation and storage finish. Agent execution, session access, projects, meetings, documents, organization changes, permanent deletion and device operations are outside this group. No retry of a submitted write or change to OS presence policy."
+          "text": "On upgrade, a valid grant does not trigger consent. On the next missing permission, exclude stored permissions and do not preselect missing members of the original five if any of that group is stored. Serialize interactive selection per workspace and login. Only a completed offer leaves an empty, non-authorizing local marker named by a digest of the API, authentication origin, login and workspace in the private lock directory. Never use the marker as evidence of consent. No credentials or permissions go into it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "For the same API, login, device and workspace, reuse each selected grant in its own protected slot. New access tokens last at most 24 hours, bounded by the original seven-day grant deadline. Existing signed expiry, live revocation checks, single-use confirmations and installation keys remain in force. On macOS, after a successful interactive everyday write or execution with an existing grant and a live protected helper session, renew eligible expired sibling grants under that same confirmation. Skip unselected, rejected, missing, valid or mismatched credentials. Never initiate consent, replay the write, or start another protected session for this work. Each scope rotates under its own lock with the usual recovery protocol. A failure must not invalidate the command result or start device recovery. The command-local helper serves at most 128 requests per session, allowing up to five protected calls per rotation across one login and 19 work permissions. Status and access-cache calls remain isolated. The ten-minute upper bound and end-of-command invalidation still apply."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The browser confirms the actual subset. One installation proof covers the decision through its authorization code. Each selected permission receives a separately refreshable and revocable single-scope grant with its original protected store namespace. Do not replace a concurrent approval. No write runs until validation and storage finish. Organization changes, permanent deletion and device operations are outside this group. No retry of a submitted write or change to OS presence policy."
         },
         {
           "kind": "paragraph",

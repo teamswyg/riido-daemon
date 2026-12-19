@@ -38,7 +38,8 @@ func (c *Client) createBoundInstallationIntent(ctx context.Context, key Installa
 		return result, failure("INVALID_CONFIG")
 	}
 	if len(optional) > 0 {
-		request.Header.Set("X-Riido-Optional-Scopes", strings.Join(optional, " "))
+		// A v1 server ignores this header and keeps the required scope alone.
+		request.Header.Set("X-Riido-Workspace-Scopes", strings.Join(optional, " "))
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")

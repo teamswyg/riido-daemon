@@ -28,7 +28,7 @@ func TestWorkspaceSelectionRequiresDistinctOfferedBrowserGrants(t *testing.T) {
 			}
 		})
 	}
-	for _, bad := range [][]string{{WorkWriteScope}, {"agent:execute"}, {CommentWriteScope, CommentWriteScope}} {
+	for _, bad := range [][]string{{WorkWriteScope}, {"org:admin"}, {"read"}, {CommentWriteScope, CommentWriteScope}} {
 		if validOffer(main.Scope, bad) {
 			t.Fatal("invalid scope offered")
 		}

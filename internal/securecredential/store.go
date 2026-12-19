@@ -26,6 +26,7 @@ var (
 )
 
 type Store struct {
+	renewal *renewalSession
 	// ProtectedRequest is an optional per-command flag shared by bound copies.
 	// It records an interactive dispatch, never whether the OS showed a prompt.
 	ProtectedRequest *atomic.Bool
@@ -168,6 +169,9 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 		s.observeProtectedRequest(op)
 		return s.systemTransport(ctx, body)
 	}
+	if s.renewal != nil {
+		return s.renewal.invoke(ctx, s, op, body)
+	}
 	verify := s.verify
 	if verify == nil {
 		verify = verifyHelper
@@ -177,17 +181,12 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 	}
 	run := s.run
 	if run == nil && s.SharedSession && s.Interactive && sessionSupported {
-		conn, err := sharedSession(ctx, s.HelperPath)
+		key := sessionKey(s.HelperPath, op)
+		conn, err := sharedSession(ctx, s.HelperPath, key)
 		if err != nil {
 			return nil, ErrUnavailable
 		}
-		s.observeProtectedRequest(op)
-		output, err := conn.roundTrip(ctx, body)
-		if err != nil || len(output) > maxMessageBytes {
-			dropSession(s.HelperPath, conn)
-			return nil, helperInvocationError(err)
-		}
-		return output, nil
+		return s.sessionRoundTrip(ctx, key, op, conn, body)
 	}
 	if run == nil {
 		run = runHelper

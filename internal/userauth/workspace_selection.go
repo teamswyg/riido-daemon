@@ -5,10 +5,15 @@ import (
 	"slices"
 )
 
-// EverydayWriteScopes is intentionally smaller than the full set of durable
-// scopes. None of the execution or administrative approvals are eligible.
+// This is the explicit list of durable workspace permissions. One-off
+// operations, account login and device repair never use this offer.
 func EverydayWriteScopes() []string {
-	return []string{WorkWriteScope, WorkManageScope, WorkDatesScope, CommentWriteScope, ReactionWriteScope}
+	return []string{
+		WorkWriteScope, WorkManageScope, WorkDatesScope, CommentWriteScope, ReactionWriteScope,
+		PlanningManageScope, WorkHierarchyScope, WorkRelationsScope, WorkMaterialsScope, DocumentManageScope,
+		CommentManageScope, ProjectManageScope, MeetingEditScope, MeetingOrganizeScope,
+		MeetingScheduleScope, MeetingTrashScope, NotificationManageScope, AgentExecuteScope, SessionWriteScope,
+	}
 }
 
 func validOffer(required string, scopes []string) bool {

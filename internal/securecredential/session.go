@@ -40,25 +40,39 @@ var (
 	sessionSupported = runtime.GOOS == "darwin"
 )
 
-func sharedSession(ctx context.Context, path string) (sessionConn, error) {
+// Keep selection compatible with older helpers limited to 64 requests.
+// A full renewal fits the current 128-request limit in each session.
+// Only the protected helper may prompt. Never share user presence across commands.
+func sessionKey(path, op string) string {
+	switch op {
+	case "status":
+		return path + "\x00status"
+	case "access-load", "access-save", "access-delete":
+		return path + "\x00access"
+	default:
+		return path
+	}
+}
+
+func sharedSession(ctx context.Context, path, key string) (sessionConn, error) {
 	sessionsMu.Lock()
 	defer sessionsMu.Unlock()
-	if current, ok := sessions[path]; ok {
+	if current, ok := sessions[key]; ok {
 		return current, nil
 	}
 	started, err := startSession(ctx, path)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
-	sessions[path] = started
+	sessions[key] = started
 	return started, nil
 }
 
-func dropSession(path string, conn sessionConn) {
+func dropSession(key string, conn sessionConn) {
 	sessionsMu.Lock()
 	defer sessionsMu.Unlock()
-	if sessions[path] == conn {
-		delete(sessions, path)
+	if sessions[key] == conn {
+		delete(sessions, key)
 	}
 	conn.close()
 }

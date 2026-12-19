@@ -60,8 +60,10 @@ func ShellWords(prefix string) []string {
 	if len(words) < 2 || len(words) > 513 {
 		return nil
 	}
-	if command := path.Base(words[0]); command != "riido" && command != "riido.exe" {
+	switch path.Base(words[0]) {
+	case "riido", "riido.exe", "riido-staging", "riido-staging.exe":
+		return words[1:]
+	default:
 		return nil
 	}
-	return words[1:]
 }

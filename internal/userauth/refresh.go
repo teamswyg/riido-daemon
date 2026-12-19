@@ -70,6 +70,11 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		m.rememberAccess(ctx, credential)
 		return credential, nil
 	}
+	return m.rotateLocked(ctx, credential, generation)
+}
+
+// Called only with this grant's lock held, after checking its identity.
+func (m *Manager) rotateLocked(ctx context.Context, credential Credential, generation uint64) (Credential, error) {
 	if credential.RefreshToken == "" {
 		if err := m.store.Delete(ctx); err != nil {
 			return Credential{}, storageError(err)
@@ -105,6 +110,9 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 	if credential.Binding != nil {
 		binding := *credential.Binding
 		fresh.Binding = &binding
+	}
+	if fresh.Scope != "" && credential.Scope != "" && fresh.Scope != credential.Scope {
+		return Credential{}, failure("INVALID_RESPONSE")
 	}
 	if fresh.Scope == "" {
 		fresh.Scope = credential.Scope
