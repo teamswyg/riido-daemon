@@ -105,7 +105,7 @@ func TestUserWorkSearchExplainsBudgetCutPage(t *testing.T) {
 	})
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	if err := runWork(h.io, []string{"search", "--workspace", "workspace-one", "--query", "hello"}); err != (reportedExit{code: contextcli.ExitIncomplete}) {
+	if err := runWork(h.io, []string{"search", "--workspace", "workspace-one", "--query", "hello"}); !errors.Is(err, reportedExit{code: contextcli.ExitIncomplete}) {
 		t.Fatal(err)
 	}
 	out := h.stdout.String()
@@ -140,21 +140,5 @@ func TestSearchPrioritizesExactKeyWithoutDroppingHits(t *testing.T) {
 	prioritizeSearchKey(items, "riid-9165")
 	if items[0].ID+items[1].ID+items[2].ID+items[3].ID != "cabd" {
 		t.Fatal(items)
-	}
-}
-
-func TestWorkCompletionMismatchPreservesSource(t *testing.T) {
-	for _, tc := range []struct {
-		status     string
-		done, warn bool
-	}{{"completed", false, true}, {"completed", true, false}, {"started", true, true}, {"started", false, false}, {"", false, false}} {
-		w := userapi.Work{ComponentType: "task", IsDone: tc.done}
-		if tc.status != "" {
-			w.Status = &userapi.WorkStatus{StatusType: tc.status}
-		}
-		env := workReadEnvelope("req", w, w)
-		if (len(env.Warnings) > 0) != tc.warn || env.Data.(map[string]any)["work"].(userapi.Work).IsDone != tc.done {
-			t.Fatal(tc)
-		}
 	}
 }

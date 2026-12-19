@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -48,20 +49,20 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 	id := args.Positionals[0]
 	session, e := c.openUserSession(args)
 	if e != nil {
-		return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
+		return c.fail(args.JSON, rid, deletionError(args, e))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, c.canDecide(args)))
 	defer cancel()
 	completed, e := session.PermanentDeletionCompleted(ctx, args.Workspace, id, version)
 	if e != nil {
-		return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
+		return c.fail(args.JSON, rid, deletionError(args, e))
 	}
 	var address string
 	var opened bool
 	if !completed && !args.Bool("--status") {
 		preview, e := session.PermanentDeletionPreview(ctx, args.Workspace, id, userapi.ActivityPagination{Page: "1", Limit: "1"}, version)
 		if e != nil {
-			return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
+			return c.fail(args.JSON, rid, deletionError(args, e))
 		}
 		if preview.OutsideTrash != 0 {
 			return c.fail(args.JSON, rid, contextcli.Fail(contextcli.CodeConflict, fmt.Sprintf("휴지통 밖에 하위 항목 %d개가 있습니다", preview.OutsideTrash), "하위 항목을 먼저 정리한 뒤 delete-preview로 다시 확인하세요"))
@@ -95,7 +96,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 			address, opened, e = session.OpenDeletionConfirmation(ctx, args.Workspace, id, version, !args.NoInput && !args.JSON)
 		}
 		if e != nil {
-			return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
+			return c.fail(args.JSON, rid, deletionError(args, e))
 		}
 		if opened {
 			fmt.Fprintln(c.stderr, humanTerminal(c.stderr).ApprovalSignal("waiting"), "영구 삭제 결과를 기다립니다.")
@@ -107,16 +108,19 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 				case <-ticker.C:
 					completed, e = session.PermanentDeletionCompleted(ctx, args.Workspace, id, version)
 					if e != nil && ctx.Err() == nil {
-						return c.fail(args.JSON, rid, userAuthErrorFor(args, e))
+						return c.fail(args.JSON, rid, deletionError(args, e))
 					}
 				}
 			}
 		}
 	}
 	result := struct {
+		WorkspaceID     string `json:"workspaceId"`
+		ComponentID     string `json:"componentId"`
+		Version         string `json:"version"`
 		Completed       bool   `json:"completed"`
 		ConfirmationURL string `json:"confirmationUrl,omitempty"`
-	}{completed, address}
+	}{args.Workspace, id, version, completed, address}
 	if completed {
 		result.ConfirmationURL = ""
 	}
@@ -126,6 +130,7 @@ func (c contextIO) runDeletionConfirmation(raw []string) error {
 			fmt.Fprintln(w, "영구 삭제가 완료됐습니다.")
 			return
 		}
+		fmt.Fprintf(w, "삭제 대상 %s · 워크스페이스 %s · 버전 %s\n", id, args.Workspace, version)
 		printPendingDeletion(w, address, opened, deletionFollowUp(args, id, version, true))
 	})
 }
@@ -151,4 +156,14 @@ func printPendingDeletion(w io.Writer, address string, opened bool, command stri
 		fmt.Fprintln(w, address)
 	}
 	fmt.Fprintln(w, "완료 확인", command)
+}
+
+func deletionError(args contextcli.Args, err error) *contextcli.CLIError {
+	switch {
+	case errors.Is(err, userapi.ErrConflict):
+		return contextcli.Fail(contextcli.CodeConflict, "삭제 대상 또는 버전이 변경되었습니다", "work delete-preview로 항목과 새 버전을 다시 확인하고 승인하세요. 이전 링크는 재사용하지 마세요.")
+	case errors.Is(err, userapi.ErrNotFound):
+		return contextcli.Fail(contextcli.CodeNotFound, "휴지통에서 대상을 찾을 수 없습니다", "이미 삭제하거나 복원했는지 확인하세요. 휴지통에 남은 대상은 work delete-preview로 다시 확인하세요.")
+	}
+	return userAuthErrorFor(args, err)
 }

@@ -117,6 +117,16 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 	if status == http.StatusUnauthorized {
 		return "", ErrReauthRequired
 	}
+	if field == "applyCLIWorkChange" {
+		switch status {
+		case http.StatusTooManyRequests:
+			return "", failure("WORK_CHANGE_RATE_LIMITED")
+		case http.StatusNotFound:
+			return "", failure("WORK_CHANGE_NOT_FOUND")
+		case http.StatusConflict:
+			return "", failure("WORK_CHANGE_CONFLICT")
+		}
+	}
 	if status == http.StatusForbidden {
 		return "", failure("WORK_CHANGE_DENIED")
 	}
@@ -135,6 +145,16 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 		for _, issue := range out.Errors {
 			if issue.Extensions.Code == "authentication_required" {
 				return "", ErrReauthRequired
+			}
+		}
+		if field == "applyCLIWorkChange" {
+			switch out.Errors[0].Extensions.Code {
+			case "not_found":
+				return "", failure("WORK_CHANGE_NOT_FOUND")
+			case "rate_limited":
+				return "", failure("WORK_CHANGE_RATE_LIMITED")
+			case "resource_exhausted", "plan_limit_exceeded":
+				return "", failure("WORK_CHANGE_LIMIT")
 			}
 		}
 		switch out.Errors[0].Extensions.Code {

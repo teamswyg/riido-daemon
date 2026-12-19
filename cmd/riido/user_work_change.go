@@ -295,8 +295,16 @@ func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, work
 			switch apiErr.Code {
 			case "WORK_CHANGE_UNCONFIRMED":
 				return c.fail(args.JSON, id, unconfirmedChange("작업 저장 결과를 확인할 수 없습니다. 다시 저장하기 전에 아래 명령으로 결과를 조회하세요.", workReceiptFollowUp(args, workspace, team, key)))
+			case "WORK_CHANGE_NOT_FOUND":
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeNotFound, "작업 또는 템플릿을 찾을 수 없습니다", "워크스페이스·팀·대상 ID와 work templates 목록을 확인하세요"))
+			case "WORK_CHANGE_RATE_LIMITED":
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeRateLimited, "작업 변경 요청이 너무 많습니다", "잠시 기다린 후 같은 입력과 요청 키로 재시도하세요"))
+			case "WORK_CHANGE_LIMIT":
+				limit := contextcli.Fail(contextcli.CodeRateLimited, "작업 생성 또는 변경 한도를 초과했습니다", "워크스페이스 요금제와 사용량을 확인하세요")
+				limit.NoRetry = true
+				return c.fail(args.JSON, id, limit)
 			case "WORK_CHANGE_DENIED":
-				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업을 변경할 권한이 없습니다", "로그인 계정과 워크스페이스 및 팀을 확인하세요"))
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodePermissionDenied, "작업 변경 요청이 거절되었습니다", "계정과 팀 권한을 확인하세요. 권한이 있다면 워크스페이스 요금제와 사용 한도도 확인하세요"))
 			case "WORK_CHANGE_CONFLICT":
 				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "작업이 변경됐거나 이미 사용한 요청 키입니다", "본문은 document get으로 다시 읽고 변경을 합치세요. 같은 키로 이미 저장했는지는 work receipt로 확인하세요"))
 			case "WORK_CHANGE_INVALID":
