@@ -14,6 +14,12 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
+func authRequired(reason, message, next string) *contextcli.CLIError {
+	e := contextcli.Fail(contextcli.CodeAuthRequired, message, next)
+	e.Reason = reason
+	return e
+}
+
 func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	interactive := "개인 터미널에서 같은 명령을 실행하세요."
 	if args.NoInput {
@@ -21,9 +27,9 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	}
 	switch {
 	case errors.Is(err, standalonecli.ErrWriteRefreshRequired):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 권한을 갱신해야 합니다", "같은 요청 키로 다시 실행하세요. 기존 동의로 갱신을 먼저 시도합니다")
+		return authRequired("WRITE_REFRESH_REQUIRED", "쓰기 권한을 갱신해야 합니다", "같은 요청 키로 다시 실행하세요. 기존 동의로 갱신을 먼저 시도합니다")
 	case errors.Is(err, standalonecli.ErrWriteConsentRequired):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "이 워크스페이스의 쓰기 권한 승인이 필요합니다", interactive+" 승인 창에서 이 워크스페이스의 쓰기 권한을 확인하세요.")
+		return authRequired("WRITE_CONSENT_REQUIRED", "이 워크스페이스의 쓰기 권한 승인이 필요합니다", interactive+" 승인 창에서 이 워크스페이스의 쓰기 권한을 확인하세요.")
 	case errors.Is(err, standalonecli.ErrDesktopUnavailable):
 		return contextcli.Fail(contextcli.CodeUnavailable, "이 환경의 Riido Desktop 인증을 열 수 없습니다", "호환되는 Riido 앱 설치·로그인을 확인하거나 "+browserLoginFollowUp(args)+" 를 실행하세요")
 	case errors.Is(err, cliconfig.ErrInvalid), errors.Is(err, cliconfig.ErrUnavailable), errors.Is(err, cliconfig.ErrConflict):
@@ -38,12 +44,14 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 		return contextcli.Fail(contextcli.CodeIncomplete, "대화 응답이 16 MiB 한도를 초과해 조회를 완료하지 못했습니다", "현재 API는 대화 페이지 조회를 지원하지 않습니다. Riido 화면에서 확인하세요")
 	case errors.Is(err, userapi.ErrThreadNotRetained):
 		return contextcli.Fail(contextcli.CodeNotFound, "현재 권한으로 볼 수 있는 서버 보관분에 해당 대화가 없습니다", "작업·대화 ID를 확인하세요. 과거에 대화가 없었다는 의미는 아닙니다")
-	case errors.Is(err, userauth.ErrNotAuthenticated), errors.Is(err, userauth.ErrReauthRequired), errors.Is(err, userapi.ErrAuthentication):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "Riido CLI 로그인이 필요하거나 만료되었습니다", loginFollowUp(args))
+	case errors.Is(err, userauth.ErrNotAuthenticated):
+		return authRequired("LOGIN_REQUIRED", "Riido CLI 로그인이 필요합니다", loginFollowUp(args))
+	case errors.Is(err, userauth.ErrReauthRequired), errors.Is(err, userapi.ErrAuthentication):
+		return authRequired("REAUTH_REQUIRED", "기존 로그인을 사용할 수 없어 다시 로그인해야 합니다", loginFollowUp(args))
 	case errors.Is(err, userauth.ErrConfirmationCancelled):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인을 취소했습니다", "계속하려면 같은 명령을 다시 실행하세요")
+		return authRequired("DEVICE_CONFIRMATION_CANCELLED", "기기에서 본인 확인을 취소했습니다", "계속하려면 같은 명령을 다시 실행하세요")
 	case errors.Is(err, userauth.ErrStoreLocked):
-		return contextcli.Fail(contextcli.CodeAuthRequired, "기기에서 본인 확인이 필요합니다", interactive+" 기기에서 본인을 확인하세요.")
+		return authRequired("DEVICE_CONFIRMATION_REQUIRED", "기기에서 본인 확인이 필요합니다", interactive+" 기기에서 본인을 확인하세요.")
 	case errors.Is(err, securecredential.ErrUnavailable):
 		switch runtime.GOOS {
 		case "linux":
@@ -75,7 +83,7 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 		if !args.JSON && cliconfig.ValidProfile(args.Profile) {
 			next = userFollowUp(args, "auth status")
 		}
-		return contextcli.Fail(contextcli.CodeAuthRequired, "요청 중 CLI 인증이 변경되었습니다", next+" 이후 다시 실행하세요")
+		return authRequired("SESSION_CHANGED", "요청 중 CLI 인증이 변경되었습니다", next+" 이후 다시 실행하세요")
 	case errors.Is(err, standalonecli.ErrLogoutRemoteIncomplete):
 		return contextcli.Fail(contextcli.CodeIncomplete, "로컬 자격은 삭제했으나 서버 인증 폐기를 확인하지 못했습니다", "서버 연결의 폐기 상태를 확인하세요")
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

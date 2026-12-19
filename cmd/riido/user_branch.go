@@ -27,7 +27,7 @@ func (c contextIO) runUserBranch(raw []string) error {
 	if len(args.Positionals) != 1 || args.HasValue("--cursor") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "작업 키, ID 또는 URL 한 개가 필요합니다", "riido work branch --help"))
 	}
-	id, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	id, team, cliErr := relatedWorkTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}
@@ -37,7 +37,10 @@ func (c contextIO) runUserBranch(raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	version, _ := userLocatorVersion(args)
+	version, err := relatedReadVersion(ctx, session, &args, id, team)
+	if err != nil {
+		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
 	name, err := session.Branch(ctx, userapi.WorkReferenceRequest{Reference: id, TeamID: team, WorkspaceID: args.Workspace, LocatorVersion: version})
 	if err != nil {
 		return c.fail(args.JSON, requestID, workReadError(args, err))

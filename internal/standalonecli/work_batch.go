@@ -21,6 +21,8 @@ type WorkBatchRequest struct {
 }
 
 type WorkBatchItem struct {
+	Before     string `json:"before,omitempty"`
+	After      string `json:"after,omitempty"`
 	Action     string `json:"action"`
 	ID         string `json:"id"`
 	Key        string `json:"key"`
@@ -77,6 +79,9 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 			item, err := q.resolve(ctx, r, ref)
 			if err != nil || seen[item.ID] {
 				code := "PREFLIGHT_FAILED"
+				if item.Status == "blocked" {
+					code = item.Code
+				}
 				if err == nil {
 					code = "DUPLICATE_TARGET"
 					err = userapi.ErrInvalidRequest
@@ -84,7 +89,11 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 				for j, target := range q.Targets[i:] {
 					failed := WorkBatchItem{Action: q.Action, Key: target, Status: "not_attempted"}
 					if j == 0 {
-						failed.Status, failed.Code = "failed", code
+						if item.Status == "blocked" {
+							failed = item
+						} else {
+							failed.Status, failed.Code = "failed", code
+						}
 					}
 					result.Items = append(result.Items, failed)
 				}
@@ -158,6 +167,19 @@ func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref str
 			return empty, userapi.ErrConflict
 		}
 		item.Status = "already_saved"
+		return item, nil
+	}
+	detail, err := r.WorkV2(ctx, t.Locator())
+	if err != nil {
+		return empty, err
+	}
+	if detail.UpdatedAt != item.UpdatedAt {
+		return empty, userapi.ErrConflict
+	}
+	detail.Work.CanEdit = detail.CanEdit
+	previewBatchItem(&item, detail.Work)
+	if item.Status == "blocked" {
+		return item, userapi.ErrInvalidRequest
 	}
 	return item, nil
 }
@@ -168,7 +190,7 @@ func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g 
 	var failed bool
 	for i := range result.Items {
 		item := &result.Items[i]
-		if item.Status == "already_saved" {
+		if item.Status != "pending" {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
@@ -196,4 +218,40 @@ func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g 
 		return ErrBatchIncomplete
 	}
 	return nil
+}
+
+func previewBatchItem(item *WorkBatchItem, w userapi.Work) {
+	if w.Status != nil {
+		item.Before = w.Status.StatusType
+	}
+	if item.Before == "backlog" || item.Before == "intake" {
+		item.Status, item.Code = "blocked", "NOT_ACTIVE_TASK"
+		return
+	}
+	if w.CanEdit != nil && !*w.CanEdit {
+		item.Status, item.Code = "blocked", "READ_ONLY"
+		return
+	}
+	if w.IsArchived && item.Action != "RESTORE" && item.Action != "ARCHIVE" {
+		item.Status, item.Code = "blocked", "ARCHIVED"
+		return
+	}
+	switch item.Action {
+	case "START":
+		item.After = "inProgress"
+	case "DONE":
+		item.After = "completed"
+	case "ARCHIVE", "RESTORE":
+		item.Before = "active"
+		if w.IsArchived {
+			item.Before = "archived"
+		}
+		item.After = "archived"
+		if item.Action == "RESTORE" {
+			item.After = "active"
+		}
+	}
+	if item.Before == item.After && !(item.Action == "DONE" && !w.IsDone) {
+		item.Status = "unchanged"
+	}
 }

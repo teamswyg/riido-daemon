@@ -40,8 +40,12 @@ func TestUserActivityErrorsKeepSanitizedExitCodes(t *testing.T) {
 				t.Fatalf("exit=%d want=%d", got, tc.exit)
 			}
 			env := decodeEnvelope(t, h.stdout.Bytes())
-			if calls != 1 || env.Data != nil || env.Error == nil || strings.Contains(h.stdout.String()+h.stderr.String(), "private-") {
-				t.Fatal("error leaked data or retried")
+			wantCalls := 1
+			if tc.status == 503 {
+				wantCalls = 2
+			}
+			if calls != wantCalls || env.Data != nil || env.Error == nil || strings.Contains(h.stdout.String()+h.stderr.String(), "private-") {
+				t.Fatal("error leaked data or unexpected retry count")
 			}
 		})
 	}

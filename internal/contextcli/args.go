@@ -24,6 +24,7 @@ var (
 
 // ArgSpec declares the command-specific flags and positional arity.
 type ArgSpec struct {
+	RepeatValues    []string // Collect all occurrences, preserving order.
 	UniqueValues    []string // Reject repeated occurrences of these value flags.
 	Values          []string
 	Bools           []string
@@ -55,6 +56,7 @@ type Options struct {
 
 // Args is the parsed command line.
 type Args struct {
+	Repeated map[string][]string
 	Options
 
 	WorkURL     *WorkURL
@@ -110,6 +112,12 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 					return Args{}, Failf(CodeUsage, "%s 옵션에 값이 필요합니다", name)
 				}
 				value = args[i]
+			}
+			if slices.Contains(spec.RepeatValues, name) {
+				if parsed.Repeated == nil {
+					parsed.Repeated = make(map[string][]string)
+				}
+				parsed.Repeated[name] = append(parsed.Repeated[name], value)
 			}
 			parsed.values[name] = value
 			if name == "--auth-origin" && spec.AllowAuthOrigin || name == "--profile" && spec.AllowProfile || name == "--team" && spec.AllowTeam {

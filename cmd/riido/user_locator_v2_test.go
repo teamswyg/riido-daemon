@@ -51,6 +51,9 @@ func TestUserWorkspaceLocatorV2Commands(t *testing.T) {
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
 			args := append(append([]string{}, tc.args...), "--workspace", "workspace-one", "--locator-version", "2", "--json")
+			if tc.name == "tree" {
+				args = append(append([]string{}, tc.args...), "--workspace", "workspace-one", "--json")
+			}
 			if err := runWork(h.io, args); err != nil {
 				t.Fatal(err, h.stdout.String())
 			}

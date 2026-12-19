@@ -53,6 +53,7 @@ type CLIError struct {
 	Code       ErrorCode
 	Message    string
 	NextAction string
+	Reason     string // Optional stable code for clients handling a shared exit status.
 	// NoRetry prevents retries for limits that cannot recover in this execution.
 	NoRetry bool
 }

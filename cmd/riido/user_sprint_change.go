@@ -104,6 +104,24 @@ func (cmd sprintCommand) run(c contextIO, raw []string) error {
 			return fail("중복 방지 키를 확인하세요")
 		}
 	}
+	if args.Bool("--dry-run") && cmd.name == "create" {
+		session, err := c.openUserSession(args)
+		if err != nil {
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
+		defer cancel()
+		plan, err := session.PreviewSprint(ctx, ch.WorkspaceID, ch.TeamID)
+		if err != nil {
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+		}
+		if !plan.Scheduled {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "진행 중인 반복 일정이 없습니다", "팀에서 스프린트 반복 일정을 시작한 뒤 다시 미리보기 하세요"))
+		}
+		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch, "schedule": plan}), func(w io.Writer, _ any) {
+			fmt.Fprintf(w, "반복 일정 기준 예상 기간 (UTC) · %s ~ %s (종료 시각 제외)\n", *plan.StartDate, *plan.EndDate)
+		})
+	}
 	if args.Bool("--dry-run") {
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch}), func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "미리보기 · %s · 워크스페이스 %s · 팀 %s · %s %s\n", cmd.summary, ch.WorkspaceID, ch.TeamID, cliui.Safe(ch.SprintID), cliui.Safe(ch.WorkID))

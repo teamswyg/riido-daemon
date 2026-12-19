@@ -13,3 +13,7 @@ func (s *Service) SprintList(ctx context.Context, team string, p userapi.Activit
 func (s *Service) SprintGet(ctx context.Context, team, id string) (*userapi.Sprint, error) {
 	return s.reader.SprintGet(ctx, team, id)
 }
+
+func (s *Service) PreviewSprint(ctx context.Context, workspace, team string) (*userapi.SprintPreview, error) {
+	return s.reader.PreviewSprint(ctx, workspace, team)
+}

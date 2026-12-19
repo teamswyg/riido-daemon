@@ -74,6 +74,10 @@ func (c contextIO) batchFailure(id string, a contextcli.Args, result standalonec
 	}
 	reason := userCPReadError(a, err)
 	for i, item := range result.Items {
+		if item.Status == "blocked" {
+			reason = contextcli.Fail(contextcli.CodeUsage, "일괄 변경할 수 없는 대상이 있습니다", "항목별 code와 현재 상태를 확인하고 해당 항목을 제외하세요")
+			break
+		}
 		if item.Code == "PREFLIGHT_FAILED" || item.Code == "DUPLICATE_TARGET" {
 			if item.Code == "DUPLICATE_TARGET" {
 				reason = contextcli.Fail(contextcli.CodeUsage, "같은 작업을 두 번 지정했습니다", "중복 대상을 제거하고 --dry-run을 다시 실행하세요")

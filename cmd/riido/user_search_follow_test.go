@@ -142,3 +142,25 @@ func TestSearchPrioritizesExactKeyWithoutDroppingHits(t *testing.T) {
 		t.Fatal(items)
 	}
 }
+
+func TestSearchExactKeyOutsideScanPreservesCursor(t *testing.T) {
+	service := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ Variables map[string]any }
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		if b.Variables["reference"] == "SC-1" && b.Variables["workspaceId"] == "workspace-one" {
+			w.Write([]byte(`{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v1","workspaceId":"workspace-one","teamId":"team-one","id":"work-one","key":"SC-1","keyNumber":"1","componentType":"task"}}}`))
+			return
+		}
+		if b.Variables["cursor"] != nil {
+			w.WriteHeader(500)
+			return
+		}
+		w.Write([]byte(`{"data":{"searchWorkspaceWork":{"schemaVersion":"riido-work-search.v1","workspaceId":"workspace-one","query":"sc-1","limit":20,"complete":false,"nextCursor":"cGFnZS10d28","items":[]}}}`))
+	})
+	h := newContextHarness(t, nil)
+	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
+	err := runWork(h.io, []string{"search", "--workspace", "workspace-one", "--query", "SC-1", "--json"})
+	if !errors.Is(err, reportedExit{code: contextcli.ExitIncomplete}) || !strings.Contains(h.stdout.String(), `"exactMatch"`) || !strings.Contains(h.stdout.String(), "cGFnZS10d28") {
+		t.Fatalf("%v %s", err, h.stdout.String())
+	}
+}

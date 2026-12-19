@@ -43,6 +43,8 @@ type WorkParent struct {
 	KeyNumber *string `json:"keyNumber"`
 }
 type Work struct {
+	Urgent             *string      `json:"urgent"`
+	Importance         *int         `json:"importance"`
 	CanEdit            *bool        `json:"canEdit,omitempty"`
 	Task               *WorkParent  `json:"task"`
 	Project            *WorkParent  `json:"project"`

@@ -18,6 +18,10 @@ func TestUserWorkReferenceCommandTargetsAndCurrentAccess(t *testing.T) {
 	version := "sha256:" + strings.Repeat("a", 64)
 	commands := [][]string{{"work", "get", "SC-1"}, {"work", "tree", "SC-1"}, {"work", "relations", "SC-1"}, {"work", "comments", "SC-1"}, {"work", "replies", "SC-1", "--comment-id", "parent-one"}, {"work", "activity", "SC-1"}, {"work", "body", "SC-1", "--version", version}, {"work", "comments", "SC-1", "--kind", "component"}, {"work", "replies", "SC-1", "--kind", "component", "--comment-id", "parent-one"}, {"context", "get", "--work", "SC-1"}, {"resource", "list", "--work", "SC-1"}, {"repo", "list", "--work", "SC-1"}, {"meeting", "list", "--work", "SC-1"}}
 	for _, cmd := range commands {
+		// These fixtures implement the legacy locator, including its team-only URL contract.
+		if cmd[1] == "tree" || cmd[0] == "context" || cmd[1] == "list" {
+			cmd = append(cmd, "--locator-version", "1")
+		}
 		for _, scope := range []string{"team", "workspace", "both", "default"} {
 			t.Run(strings.Join(cmd[:2], "-")+"/"+scope+strings.Join(cmd[3:], ""), func(t *testing.T) {
 				calls := 0

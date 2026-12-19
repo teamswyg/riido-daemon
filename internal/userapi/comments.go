@@ -3,8 +3,10 @@ package userapi
 import (
 	"context"
 	"encoding/json"
+	"html"
 	"math"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -33,6 +35,28 @@ type Comment struct {
 	SlackMessageURL   *string                `json:"slackMessageUrl"`
 	IsFromDiscord     bool                   `json:"isFromDiscord"`
 	DiscordMessageURL *string                `json:"discordMessageUrl"`
+}
+
+// Keep the server HTML intact. Only split the canonical escaped CLI template.
+// The footer can also be typed by a person and must never be trusted as proof.
+func (c Comment) MarshalJSON() ([]byte, error) {
+	type wire Comment
+	const label = "CLI로 작성 (출처 미확인)"
+	const suffix = "</p><p>" + label + "</p>"
+	body, start := strings.CutPrefix(c.Body, "<p>")
+	body, end := strings.CutSuffix(body, suffix)
+	if !start || !end {
+		return json.Marshal(wire(c))
+	}
+	text := html.UnescapeString(strings.ReplaceAll(body, "<br>", "\n"))
+	if strings.ReplaceAll(html.EscapeString(text), "\n", "<br>") != body {
+		return json.Marshal(wire(c))
+	}
+	return json.Marshal(struct {
+		wire
+		InputText   string `json:"inputText"`
+		SourceLabel string `json:"sourceLabel"`
+	}{wire(c), text, label})
 }
 
 type CommentAuthor struct {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ type backlogCommand struct {
 var backlogWrites = []backlogCommand{
 	{"convert", "백로그를 같은 ID의 작업으로 전환합니다.", "<ID>", nil},
 	{"create", "백로그 항목을 추가합니다.", "--section-id <ID> --title <제목>", []string{"--section-id", "--title"}},
-	{"update", "제목을 수정하거나 다른 섹션으로 옮깁니다.", "<ID> [--title <제목>] [--section-id <ID>]", []string{"--title", "--section-id"}},
+	{"update", "제목을 수정하거나 다른 섹션으로 옮깁니다.", "<ID> [--title <제목>] [--section-id <ID>] 또는 --label-ids <IDs>", []string{"--title", "--section-id", "--label-ids"}},
 	{"cancel", "백로그 항목을 취소합니다.", "<ID> [--reason <사유>]", []string{"--reason"}},
 	{"restore", "취소한 항목을 복구합니다.", "<ID>", nil},
 	{"delete", "항목을 휴지통으로 옮깁니다.", "<ID>", nil},
@@ -104,6 +105,38 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			return fail("제목과 섹션 ID가 필요합니다")
 		}
 	case "update":
+		if args.HasValue("--label-ids") {
+			if ch.Title != nil || ch.SectionID != "" {
+				return fail("라벨 변경은 제목이나 섹션 이동과 별도로 요청하세요")
+			}
+			ref, issue := workChangeReference(args, ch.BacklogID)
+			if issue != nil {
+				return c.fail(args.JSON, id, issue)
+			}
+			ids := []string{}
+			if args.Value("--label-ids") != "" {
+				for _, label := range strings.Split(args.Value("--label-ids"), ",") {
+					if !workChangeID.MatchString(label) || slices.Contains(ids, label) {
+						return fail("라벨 ID와 중복 여부를 확인하세요")
+					}
+					ids = append(ids, label)
+				}
+			}
+			plan := workChangePreview{Action: workCommandUpdate, WorkspaceID: ch.WorkspaceID, TeamID: ch.TeamID, Reference: ch.BacklogID, targetRequest: ref, Changes: userauth.WorkFields{BacklogOnly: true, LabelIDs: &ids}, DryRun: true}
+			key := id
+			if args.HasValue("--idempotency-key") {
+				key = args.Value("--idempotency-key")
+			}
+			if !workRequestKey.MatchString(key) {
+				return fail("요청 키를 확인하세요")
+			}
+			if !args.Bool("--dry-run") {
+				return c.submitWorkChange(id, args, plan, key)
+			}
+			return c.succeed(args.JSON, contextcli.NewEnvelope(id, plan), func(w io.Writer, _ any) {
+				fmt.Fprintf(w, "백로그 %s의 라벨을 %d개로 교체합니다.\n", cliui.Safe(ch.BacklogID), len(ids))
+			})
+		}
 		if ch.Title == nil && ch.SectionID == "" {
 			return fail("새 제목 또는 이동할 섹션 ID가 필요합니다")
 		}
