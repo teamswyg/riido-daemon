@@ -234,29 +234,6 @@ func completionCatalog() []clicompletion.Command {
 		return nil
 	}})
 	result = append(result, clicompletion.Command{Path: string(mainCommandVersion)})
-	legacy := func(path, values string) {
-		cmd := clicompletion.Command{Path: path, Flags: []string{"--help", "-h"}, Values: map[string][]string{}}
-		for name := range strings.FieldsSeq(values) {
-			cmd.Values[name] = nil
-		}
-		result = append(result, cmd)
-	}
-	legacy(string(mainCommandServe), "--socket --transport --task-db")
-	for _, sub := range []apiCommand{apiCommandStatus, apiCommandTasks} {
-		legacy(string(mainCommandAPI)+" "+string(sub), "--socket --transport")
-	}
-	legacy(string(mainCommandAPI)+" "+string(apiCommandReviewDemo), "--channel --review-demo-consent-granted --socket --transport")
-	legacy(string(mainCommandTask)+" "+string(taskCommandList), "--task-db")
-	for _, root := range []mainCommand{mainCommandAPI, mainCommandTask} {
-		transport := "--task-db"
-		if root == mainCommandAPI {
-			transport = "--socket --transport"
-		}
-		base := transport + " --approval-id --provider --decision-llm --command-id --actor --source"
-		legacy(string(root)+" transition", base+" --to --event --reason")
-		legacy(string(root)+" evidence", base+" --command --exit-code --result --summary --validation-gate --provider-run-id --provider-run-result")
-		legacy(string(root)+" validate", base+" --command --workdir --timeout-seconds --validation-gate")
-	}
 	slices.SortFunc(result, func(a, b clicompletion.Command) int { return strings.Compare(a.Path, b.Path) })
 	return result
 }
