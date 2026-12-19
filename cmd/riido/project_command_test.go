@@ -163,3 +163,22 @@ func TestProjectChangeError(t *testing.T) {
 		t.Fatalf("consent guidance changed %#v", got)
 	}
 }
+
+func TestChangeLimitsDistinguishRetryPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		code  string
+		retry bool
+		hint  string
+	}{
+		{"WORK_CHANGE_LIMIT", false, "요금제"},
+		{"WORK_CHANGE_RATE_LIMITED", true, "재시도"},
+	} {
+		err := &userauth.Error{Code: tc.code}
+		args := contextcli.Args{}
+		for _, got := range []*contextcli.CLIError{userAuthErrorFor(args, err), projectChangeError(args, err, projectCreateUsage("project"))} {
+			if got.Code != contextcli.CodeRateLimited || got.ExitCode() != contextcli.ExitRateLimited || got.Retryable() != tc.retry || !strings.Contains(got.NextAction, tc.hint) {
+				t.Errorf("%s: got %#v", tc.code, got)
+			}
+		}
+	}
+}

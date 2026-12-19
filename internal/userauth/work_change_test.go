@@ -73,3 +73,25 @@ func TestMeetingEditConflict(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanLimitRequiresExplicitReason(t *testing.T) {
+	for _, tc := range []struct{ code, reason, want string }{
+		{"permission_denied", "plan_limit_exceeded", "WORK_CHANGE_LIMIT"},
+		{"permission_denied", "", "WORK_CHANGE_DENIED"},
+		{"permission_denied", "unknown", "WORK_CHANGE_DENIED"},
+		{"authentication_required", "plan_limit_exceeded", "REAUTH_REQUIRED"},
+		{"rate_limited", "", "WORK_CHANGE_RATE_LIMITED"},
+	} {
+		for _, field := range []string{"applyCLIWorkChange", "applyCLIProjectChange"} {
+			raw := []byte(`{"errors":[{"message":"요금제 한도","extensions":{"code":"` + tc.code + `","reason":"` + tc.reason + `"}}]}`)
+			_, err := changeResult(raw, http.StatusOK, nil, field, nil)
+			if tc.code == "authentication_required" && errors.Is(err, ErrReauthRequired) {
+				continue
+			}
+			var e *Error
+			if !errors.As(err, &e) || e.Code != tc.want {
+				t.Errorf("%s %+v got %v", field, tc, err)
+			}
+		}
+	}
+}

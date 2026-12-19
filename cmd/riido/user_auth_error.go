@@ -91,6 +91,14 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 	}
 	var authErr *userauth.Error
 	if errors.As(err, &authErr) {
+		if authErr.Code == "WORK_CHANGE_RATE_LIMITED" {
+			return contextcli.Fail(contextcli.CodeRateLimited, "변경 요청이 너무 많습니다", "잠시 기다린 후 같은 입력과 요청 키로 재시도하세요")
+		}
+		if authErr.Code == "WORK_CHANGE_LIMIT" {
+			limit := contextcli.Fail(contextcli.CodeRateLimited, "워크스페이스의 생성 또는 변경 한도를 초과했습니다", "워크스페이스 요금제와 사용량을 확인하세요")
+			limit.NoRetry = true
+			return limit
+		}
 		if authErr.Code == "DESKTOP_UNAVAILABLE" {
 			return userAuthErrorFor(args, standalonecli.ErrDesktopUnavailable)
 		}

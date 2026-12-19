@@ -128,13 +128,11 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 	if status == http.StatusConflict && (field == "applyCLIWorkChange" || field == "applyCLIMeetingEdit") {
 		return "", failure("WORK_CHANGE_CONFLICT")
 	}
-	if field == "applyCLIWorkChange" {
-		switch status {
-		case http.StatusTooManyRequests:
-			return "", failure("WORK_CHANGE_RATE_LIMITED")
-		case http.StatusNotFound:
-			return "", failure("WORK_CHANGE_NOT_FOUND")
-		}
+	if status == http.StatusTooManyRequests {
+		return "", failure("WORK_CHANGE_RATE_LIMITED")
+	}
+	if field == "applyCLIWorkChange" && status == http.StatusNotFound {
+		return "", failure("WORK_CHANGE_NOT_FOUND")
 	}
 	if status == http.StatusForbidden {
 		return "", failure("WORK_CHANGE_DENIED")
@@ -143,7 +141,8 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 		Data   map[string]string `json:"data"`
 		Errors []struct {
 			Extensions struct {
-				Code string `json:"code"`
+				Code   string `json:"code"`
+				Reason string `json:"reason"`
 			} `json:"extensions"`
 		} `json:"errors"`
 	}
@@ -156,17 +155,18 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 				return "", ErrReauthRequired
 			}
 		}
-		if field == "applyCLIWorkChange" {
-			switch out.Errors[0].Extensions.Code {
-			case "not_found":
-				return "", failure("WORK_CHANGE_NOT_FOUND")
-			case "rate_limited":
-				return "", failure("WORK_CHANGE_RATE_LIMITED")
-			case "resource_exhausted", "plan_limit_exceeded":
-				return "", failure("WORK_CHANGE_LIMIT")
-			}
+		ext := out.Errors[0].Extensions
+		if ext.Code == "permission_denied" && ext.Reason == "plan_limit_exceeded" {
+			return "", failure("WORK_CHANGE_LIMIT")
 		}
-		switch out.Errors[0].Extensions.Code {
+		if field == "applyCLIWorkChange" && ext.Code == "not_found" {
+			return "", failure("WORK_CHANGE_NOT_FOUND")
+		}
+		switch ext.Code {
+		case "rate_limited":
+			return "", failure("WORK_CHANGE_RATE_LIMITED")
+		case "resource_exhausted", "plan_limit_exceeded":
+			return "", failure("WORK_CHANGE_LIMIT")
 		case "permission_denied", "not_found":
 			return "", failure("WORK_CHANGE_DENIED")
 		case "conflict":
