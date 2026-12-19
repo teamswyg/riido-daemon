@@ -10,9 +10,9 @@ import (
 	"unicode/utf8"
 )
 
-const workSearchQuery = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber updatedAt matchedFields}}}`
+const workSearchQuery = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber isDone updatedAt matchedFields}}}`
 
-const workSearchV2Query = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit,locatorVersion:2){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber updatedAt matchedFields}}}`
+const workSearchV2Query = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit,locatorVersion:2){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber isDone updatedAt matchedFields}}}`
 
 type WorkSearchRequest struct {
 	WorkspaceID, Query, Cursor string
@@ -32,6 +32,7 @@ func (q WorkSearchRequest) Valid() bool {
 }
 
 type WorkSearchItem struct {
+	IsDone        *bool    `json:"isDone"`
 	Kind          string   `json:"kind"`
 	ID            string   `json:"id"`
 	TeamID        *string  `json:"teamId"`

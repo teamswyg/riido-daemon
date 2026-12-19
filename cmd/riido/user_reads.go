@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func (c contextIO) runUserWhoami(raw []string) error {
@@ -73,11 +74,24 @@ func (c contextIO) runUserWork(raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
-		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "work": result}), workV2View(c.stdout, result))
+		return c.succeed(args.JSON, workReadEnvelope(requestID, result, result.Work), workV2View(c.stdout, result))
 	}
 	result, err := session.Work(ctx, work, team, args.Workspace)
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "work": result}), workView(c.stdout, result))
+	return c.succeed(args.JSON, workReadEnvelope(requestID, result, result), workView(c.stdout, result))
+}
+
+func workReadEnvelope(id string, data any, w userapi.Work) contextcli.Envelope {
+	env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "work": data})
+	if (w.ComponentType == "task" || w.ComponentType == "subtask") && w.Status != nil {
+		switch w.Status.StatusType {
+		case "completed", "started", "unstarted", "backlog", "in_progress", "todo":
+			if (w.Status.StatusType == "completed") != w.IsDone {
+				env.Warnings = append(env.Warnings, contextcli.Warning{Code: "WORK_COMPLETION_MISMATCH", Message: "작업 상태와 isDone 값이 다릅니다. 재처리 전에 팀과 완료 여부를 확인하세요."})
+			}
+		}
+	}
+	return env
 }
