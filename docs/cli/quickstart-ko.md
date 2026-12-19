@@ -12,16 +12,16 @@
 
 표의 ‘지원’은 해당 설치본이 명령과 옵션을 인식한다는 뜻입니다. 실제 조회와 변경에는 서버 지원과 계정 권한이 필요합니다. `riido capabilities`에서 실행 모드를 확인하세요. `user`는 개인 터미널, `agent`는 에이전트 실행을 뜻합니다. 세부 옵션은 `riido work create --help`처럼 확인하세요.
 
-| 명령과 옵션 | 운영 v0.1.57 | staging v0.1.43 |
+| 명령과 옵션 | 운영 v0.1.57 | staging v0.1.60 |
 | --- | --- | --- |
 | 작업 검색 · `work search` | 지원 | 지원 |
-| AI 도구 확인 · `setup --check` | 지원 | 미지원 |
-| 작업 관계 · `work relations add`, `remove` | 지원 | 미지원 |
-| 참여자·라벨 변경 · `work update` | 지원 | 미지원 |
-| 상위 작업 설정 · `--parent` | 지원 | 미지원 |
-| 날짜 지정·해제 · `--start-date`, `--end-date` | 지원 | 미지원 |
-| 기간 필터 · `work list`, `work mine` | 지원 | 미지원 |
-| 템플릿 조회·적용 · `work create --template-id` | 지원 | 미지원 |
+| AI 도구 확인 · `setup --check` | 지원 | 지원 |
+| 작업 관계 · `work relations add`, `remove` | 지원 | 지원 |
+| 참여자·라벨 변경 · `work update` | 지원 | 지원 |
+| 상위 작업 설정 · `--parent` | 지원 | 지원 |
+| 날짜 지정·해제 · `--start-date`, `--end-date` | 지원 | 지원 |
+| 기간 필터 · `work list`, `work mine` | 지원 | 지원 |
+| 템플릿 조회·적용 · `work create --template-id` | 지원 | 지원 |
 
 ## 1. macOS·Linux에 CLI 설치하기
 
