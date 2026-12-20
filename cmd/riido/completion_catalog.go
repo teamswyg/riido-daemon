@@ -166,7 +166,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandDocument)+" history", "--team-id --workspace --page --limit")
 	user(string(mainCommandDocument)+" version", "--team-id --workspace --version-id")
 	user("meeting cards", "--workspace --team-id --page --limit")
-	user("meeting links", "--workspace --team-id --page --limit")
+	user("meeting links", "--workspace --team-id --page --limit --link-id")
 	user("meeting templates", "--workspace --team-id --query --page --limit")
 	const meetingWriteFlags = "--workspace --team-id --idempotency-key"
 	const scheduleFlags = meetingWriteFlags + " --start --expected-updated-at"

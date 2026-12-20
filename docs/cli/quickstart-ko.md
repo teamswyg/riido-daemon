@@ -920,3 +920,11 @@ riido intake list --team-id "$TEAM" --status accepted,rejected --urgent high,cri
 riido context get --work "$ID" --workspace "$WS" --team-id "$TEAM" --include detail,body,comments --comments-limit 3 --budget-chars 8000 --digest --json --profile staging
 riido work get "$ID" --workspace "$WS" --team-id "$TEAM" --view compact --known-digest "$DIGEST" --json --profile staging
 ```
+
+## 미팅의 링크 한 건 찾기
+
+미팅에 연결된 링크의 ID를 알면 --link-id로 해당 미팅 안에서만 조회합니다. 페이지와 개수 옵션은 함께 지정하지 마세요.
+
+```sh
+riido meeting links "$MEETING_ID" --workspace "$WS" --team-id "$TEAM" --link-id "$LINK_ID" --json --profile staging
+```
