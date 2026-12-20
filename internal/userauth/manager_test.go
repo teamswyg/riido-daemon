@@ -187,11 +187,11 @@ func TestAPIRejectsOtherOriginBeforeCredentialAccess(t *testing.T) {
 }
 
 func TestRefreshRevokedDeletesCredentialButNetworkDoesNot(t *testing.T) {
-	for _, status := range []int{400, 503} {
+	for _, status := range []int{http.StatusBadRequest, http.StatusTooManyRequests, http.StatusServiceUnavailable} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(status)
-				if status == 400 {
+				if status != http.StatusServiceUnavailable {
 					fmt.Fprint(w, `{"error":"invalid_grant","error_description":"secret"}`)
 				}
 			}))
@@ -205,10 +205,10 @@ func TestRefreshRevokedDeletesCredentialButNetworkDoesNot(t *testing.T) {
 			if err == nil {
 				t.Fatal("failed refresh returned success")
 			}
-			if status == 400 && (!errors.Is(err, ErrReauthRequired) || store.present) {
+			if status == http.StatusBadRequest && (!errors.Is(err, ErrReauthRequired) || store.present) {
 				t.Fatal("revoked authentication retained")
 			}
-			if status == 503 && !store.present {
+			if status != http.StatusBadRequest && !store.present {
 				t.Fatal("temporary failure erased authentication")
 			}
 		})

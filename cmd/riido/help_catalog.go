@@ -67,9 +67,14 @@ var commandHelpCatalog = map[string]commandHelp{
 	"project":   {name: "project", summary: "프로젝트를 만들거나 수정하고 보관·복구합니다.", usage: "riido project <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "프로젝트 생성", projectCreateUsage("project"), nil, "riido project create --workspace <ID> --title '새 프로젝트' --dry-run"}, {"edit", "프로젝트 제목·본문·일정 수정", projectEditUsage("project"), nil, "riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "프로젝트 보관", projectArchiveUsage("project", "archive"), nil, ""}, {"restore", "프로젝트 복구", projectArchiveUsage("project", "restore"), nil, ""}}},
 	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --project-id <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·본문·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
 	"setup": {
-		name: "setup", summary: "AI 도구를 선택하고 설치 상태를 확인합니다.", usage: "riido setup [--check] [도구]",
-		notes: []string{"도구 이름을 생략하면 목록을 볼 수 있어요. 설치가 필요하면 사용할 명령을 보여주고 실행할지 물어봐요."},
-		flags: []helpEntry{{"--check", "설치 상태만 확인"}}, examples: []string{"riido setup", "riido setup claude", "riido setup --check"},
+		name: "setup", summary: "AI 도구를 선택하거나 설치 및 로그인 상태를 확인합니다.", usage: setupUsage,
+		notes: []string{
+			"터미널에서 riido setup을 실행하고 목록에서 도구 번호를 선택하세요.",
+			"설치 명령이 표시되면 y를 입력하고 Enter를 눌러 설치하세요.",
+			"Enter만 누르면 설치를 취소합니다.",
+		},
+		flags:    []helpEntry{{"--check", "설치와 로그인 상태만 확인합니다. Claude Code는 --check claude를 사용하세요."}},
+		examples: []string{"riido setup", "riido setup --check claude", "riido setup claude", "riido setup --check"},
 	},
 	"doctor": {
 		name: "doctor", summary: "설치·연결 상태를 진단합니다.", usage: "riido doctor [옵션]",

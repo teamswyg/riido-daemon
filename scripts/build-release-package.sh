@@ -43,8 +43,16 @@ trap 'rm -rf "$package_dir" "$archive_stage"' EXIT
 binary="riido"
 [ "$goos" != windows ] || binary="riido.exe"
 if [ "$goos" = linux ]; then export CGO_ENABLED=0; fi
-GOOS="$goos" GOARCH="$goarch" go build \
+if [ "$goos" = darwin ] && { [[ "${GITHUB_REF:-}" = refs/tags/v* ]] || [ -n "${RIIDO_CLI_SIGNED_EXECUTABLE:-}" ]; }; then
+  : "${RIIDO_CLI_SIGNED_EXECUTABLE:?signed CLI input required}"
+  [ -n "$helper_bundle" ] || exit 1
+  scripts/build-macos-cli.sh "$goarch" "$version" "$package_dir/$binary"
+  scripts/verify-macos-cli.sh "$RIIDO_CLI_SIGNED_EXECUTABLE" "$package_dir/$binary"
+  cp "$RIIDO_CLI_SIGNED_EXECUTABLE" "$package_dir/$binary"
+else
+  GOOS="$goos" GOARCH="$goarch" go build \
   -trimpath -ldflags "$ldflags" -o "$package_dir/$binary" ./cmd/riido
+fi
 if [ "$goos" = linux ]; then
   mkdir -p "$package_dir/linux-custody"
   cp packaging/linux-cli-custody/* "$package_dir/linux-custody/"

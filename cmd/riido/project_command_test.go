@@ -149,7 +149,7 @@ func TestProjectChangeError(t *testing.T) {
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			err := fmt.Errorf("private-workspace: %w", &userauth.Error{Code: tc.code})
-			got := projectChangeError(contextcli.Args{}, err, projectEditUsage("milestone"))
+			got := projectChangeError(contextcli.Args{Positionals: []string{"target-id"}}, err, projectEditUsage("milestone"))
 			msg := got.Message + " " + got.NextAction
 			if got.Code != tc.want || got.ExitCode() != tc.exit || got.Retryable() || !strings.Contains(msg, tc.hint) || strings.Contains(msg, "private-workspace") {
 				t.Fatalf("unexpected response %#v", got)
@@ -180,5 +180,27 @@ func TestChangeLimitsDistinguishRetryPolicy(t *testing.T) {
 				t.Errorf("%s: got %#v", tc.code, got)
 			}
 		}
+	}
+}
+
+func TestProjectVersionGuidance(t *testing.T) {
+	for _, kind := range []string{"project", "milestone"} {
+		for _, action := range []string{"edit", "archive", "restore"} {
+			h := newContextHarness(t, nil)
+			if err := runProjectManagement(h.io, kind, []string{action, "--help"}); err != nil {
+				t.Fatal(err)
+			}
+			for _, hint := range []string{"riido work get <ID> --workspace <WORKSPACE-ID> --locator-version 2 --json", "--with-updated-at", "work options " + kind + "s"} {
+				if !strings.Contains(h.stdout.String(), hint) {
+					t.Fatal(h.stdout.String())
+				}
+			}
+		}
+	}
+	err := &userauth.Error{Code: "WORK_CHANGE_CONFLICT"}
+	create := projectChangeError(contextcli.Args{}, err, projectCreateUsage("project"))
+	edit := projectChangeError(contextcli.Args{Positionals: []string{"target-id"}}, err, projectEditUsage("milestone"))
+	if strings.Contains(create.NextAction, "work get") || !strings.Contains(edit.NextAction, "riido work get") || !strings.Contains(edit.NextAction, "--locator-version 2") {
+		t.Fatal(create, edit)
 	}
 }

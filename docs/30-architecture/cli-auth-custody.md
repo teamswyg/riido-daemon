@@ -4,6 +4,10 @@
 
 [Back to CLI Surface SSOT](../cli-surface.md)
 
+RIID-9411. After successful exchange or protected recovery, a supported Mac can keep a separate rotating renewal credential. Only a verified release CLI and its signed helper can use this device-only Keychain item while unlocked. Never copy the protected refresh token, installation key or pending device state into it. Keep the existing protected record readable by previous releases. Bind renewal to the same login, account, installation, API and scope. During ordinary use, renew expired access under the credential lock, persist the retry secret before sending and commit the replacement before publishing access. No timer, browser fallback on network failure, mutation replay, new scope, or device recovery. Eligible grants expire after 90 idle days. Server-side logout, removal, high-risk presence checks and the 24-hour access ceiling still apply.
+
+A 408, 429 or 5xx token response leaves the login and pending renewal intact, even if the body reports an invalid token. Surface the temporary error and resume the same renewal on the next command. Follow the [MCP authentication continuity policy](https://github.com/teamswyg/riido-mcp-server/blob/main/docs/auth-continuity.md) for distinguishing outages from revocation. Access lifetime and idle expiry are independent of usage log retention. A missing item or an older helper without renewal support can use the existing protected login. If the store fails, is locked or the user cancels, stop without opening a second prompt.
+
 RIID-5971 (parent RIID-5900). Browser OAuth remains usable without Desktop. Desktop authorization is a separate login origin, not another installation key.
 
 **Protected records**

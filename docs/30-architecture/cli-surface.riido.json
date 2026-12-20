@@ -18,7 +18,7 @@
       "name": "completion",
       "root_help": "public",
       "owner": "cmd/riido, internal/clicompletion",
-      "boundary": "Static human-terminal command/flag/enum completion for bash/zsh/fish/PowerShell. Generator and stdin-framed private query do not open settings, credentials, daemon or API. No dynamic object IDs or path fallback. Internal runtime commands and currently unavailable user leaves are excluded.",
+      "boundary": "Static human-terminal command/flag/enum completion for bash/zsh/fish/PowerShell. The installation channel selects riido or riido-staging for both registration and callback. Shell functions are distinct so both scripts can be loaded together. Generator and stdin-framed private query do not open settings, credentials, daemon or API. No dynamic object IDs or path fallback. Internal runtime commands and currently unavailable user leaves are excluded.",
       "subcommands": [
         "bash",
         "zsh",
@@ -435,7 +435,7 @@
       "name": "project",
       "root_help": "public",
       "owner": "cmd/riido, internal/userauth",
-      "boundary": "Create or edit a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
+      "boundary": "Create or edit a workspace project after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the exact six-digit fractional UTC updatedAt from work get --locator-version 2 --workspace <ID>. For older servers use work options projects or milestones with --with-updated-at. After a conflict, read the current detail and review changes before retrying. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
       "subcommands": [
         "create",
         "edit",
@@ -456,7 +456,7 @@
       "name": "milestone",
       "root_help": "public",
       "owner": "cmd/riido, internal/userauth",
-      "boundary": "New milestones require a parent project ID. Create or edit a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the updatedAt returned by work options projects or milestones with --with-updated-at. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
+      "boundary": "New milestones require a parent project ID. Create or edit a workspace milestone after a preview and separate project management consent. The server enforces the same workspace role and parent selection as the web. Edit by stable ID and the exact six-digit fractional UTC updatedAt from work get --locator-version 2 --workspace <ID>. For older servers use work options projects or milestones with --with-updated-at. After a conflict, read the current detail and review changes before retrying. Projects accept start and due dates. Milestones accept a due date. Body changes take Markdown text or a file and the editor revision from riido document get, so a concurrent browser edit is preserved. Omitted fields are preserved. Archive and restore require the selected ID, its last update, a preview or confirmation, and current access to every affected item.",
       "subcommands": [
         "create",
         "edit",
@@ -477,7 +477,7 @@
       "name": "setup",
       "root_help": "public",
       "owner": "cmd/riido",
-      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Provider login remains with its owner.",
+      "boundary": "User-selected provider setup uses the bridge adapter's local detection. A foreground user can confirm the displayed package manager command for a missing tool. Piped input and --check only inspect installation status. Setup help explains tool selection, checking Claude Code installation and sign-in, and how to confirm or cancel installation. Help never probes or installs a tool. Provider login remains with its owner.",
       "subcommands": [],
       "usage_tokens": [
         "riido setup"
@@ -1438,6 +1438,14 @@
       "title": "CLI Authentication Custody",
       "path": "docs/30-architecture/cli-auth-custody.md",
       "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "RIID-9411. After successful exchange or protected recovery, a supported Mac can keep a separate rotating renewal credential. Only a verified release CLI and its signed helper can use this device-only Keychain item while unlocked. Never copy the protected refresh token, installation key or pending device state into it. Keep the existing protected record readable by previous releases. Bind renewal to the same login, account, installation, API and scope. During ordinary use, renew expired access under the credential lock, persist the retry secret before sending and commit the replacement before publishing access. No timer, browser fallback on network failure, mutation replay, new scope, or device recovery. Eligible grants expire after 90 idle days. Server-side logout, removal, high-risk presence checks and the 24-hour access ceiling still apply."
+        },
+        {
+          "kind": "paragraph",
+          "text": "A 408, 429 or 5xx token response leaves the login and pending renewal intact, even if the body reports an invalid token. Surface the temporary error and resume the same renewal on the next command. Follow the [MCP authentication continuity policy](https://github.com/teamswyg/riido-mcp-server/blob/main/docs/auth-continuity.md) for distinguishing outages from revocation. Access lifetime and idle expiry are independent of usage log retention. A missing item or an older helper without renewal support can use the existing protected login. If the store fails, is locked or the user cancels, stop without opening a second prompt."
+        },
         {
           "kind": "paragraph",
           "text": "RIID-5971 (parent RIID-5900). Browser OAuth remains usable without Desktop. Desktop authorization is a separate login origin, not another installation key."

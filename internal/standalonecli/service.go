@@ -72,7 +72,7 @@ func New(config Config) (*Service, error) {
 	if config.AuthOrigin != userauth.AuthOriginBrowser && config.AuthOrigin != userauth.AuthOriginDesktop {
 		return nil, &userauth.Error{Code: "INVALID_CONFIG"}
 	}
-	client, err := userauth.NewClient(userauth.Config{ClientID: "riido-cli", Resource: origin, Scopes: []string{"read"}, HTTPClient: config.HTTPClient, Endpoints: userauth.Endpoints{AuthorizeURL: origin + "/oauth/authorize", TokenURL: origin + "/oauth/token", RevokeURL: origin + "/oauth/revoke"}})
+	client, err := userauth.NewClient(userauth.Config{Rolling: userauth.RollingClient(), ClientID: "riido-cli", Resource: origin, Scopes: []string{"read"}, HTTPClient: config.HTTPClient, Endpoints: userauth.Endpoints{AuthorizeURL: origin + "/oauth/authorize", TokenURL: origin + "/oauth/token", RevokeURL: origin + "/oauth/revoke"}})
 	if err != nil {
 		return nil, err
 	}
