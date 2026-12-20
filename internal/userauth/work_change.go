@@ -84,7 +84,7 @@ func (change WorkChange) Scope() string {
 		return WorkManageScope
 	}
 	switch change.Action {
-	case "ARCHIVE", "RESTORE":
+	case "ARCHIVE", "RESTORE", "TRASH":
 		return WorkManageScope
 	default:
 		return WorkWriteScope

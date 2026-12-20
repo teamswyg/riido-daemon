@@ -10,6 +10,7 @@ import (
 type workCommand string
 
 const (
+	workCommandTrash     workCommand = "trash"
 	workCommandReceipt   workCommand = "receipt"
 	workCommandCreate    workCommand = "create"
 	workCommandUpdate    workCommand = "update"
@@ -46,9 +47,13 @@ func runWork(c contextIO, args []string) error {
 		return c.runContextRead(agentExplicitWorkCall(sub), args[1:])
 	}
 	switch sub {
+	case "convert":
+		return workConvert.run(c, args[1:])
+	case "priorities", "changes":
+		return c.runInspect(string(sub), args[1:])
 	case "templates", "template":
 		return c.runWorkTemplates(sub, args[1:])
-	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
+	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandTrash, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
 	case "move":
 		return c.runWorkMove(args[1:])

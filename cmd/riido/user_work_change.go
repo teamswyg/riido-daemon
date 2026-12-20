@@ -26,6 +26,7 @@ var workChangeID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 var workRequestKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 var workChangeUsage = map[workCommand]string{
+	workCommandTrash:   "riido work trash <KEY|ID> --workspace <ID> --team-id <ID> [--dry-run | --confirm --idempotency-key <KEY>] (하위 작업 포함)",
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
@@ -49,7 +50,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	id := contextcli.NewRequestID()
 	usage := workChangeUsage[action]
 	fields := []string{"--team-id", "--idempotency-key"}
-	if action != workCommandArchive && action != workCommandRestore {
+	if action != workCommandArchive && action != workCommandRestore && action != workCommandTrash {
 		fields = append(fields, "--status-id")
 	}
 	create := action == workCommandCreate
@@ -61,6 +62,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
 	bools := []string{"--dry-run"}
+	if action == workCommandTrash {
+		bools = append(bools, "--confirm")
+	}
 	if create || edit {
 		bools = append(bools, "--prompt")
 	}
@@ -84,6 +88,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if !workChangeID.MatchString(args.Workspace) || !workChangeID.MatchString(args.Value("--team-id")) {
 		return fail("대상 워크스페이스와 팀 ID가 필요합니다")
+	}
+	if action == workCommandTrash && (args.Bool("--dry-run") == args.Bool("--confirm") || args.Bool("--confirm") && !args.HasValue("--idempotency-key")) {
+		return fail("하위 작업도 휴지통으로 이동합니다. --dry-run 또는 --confirm과 중복 방지 키를 지정하세요.")
 	}
 	if args.Bool("--prompt") && (args.Value("--description-file") != "-" || args.NoInput) {
 		return fail("--prompt는 --description-file - 로 본문을 읽는 대화형 실행에서만 사용하세요")

@@ -9,6 +9,16 @@ import (
 )
 
 type MeetingEdit struct {
+	Description      *string `json:"description,omitempty"`
+	Location         *string `json:"location,omitempty"`
+	Online           *bool   `json:"online,omitempty"`
+	AllDay           *bool   `json:"allDay,omitempty"`
+	Color            *string `json:"color,omitempty"`
+	PaletteID        *string `json:"paletteId,omitempty"`
+	ClearDescription *bool   `json:"clearDescription,omitempty"`
+	ClearLocation    *bool   `json:"clearLocation,omitempty"`
+	ClearColor       *bool   `json:"clearColor,omitempty"`
+
 	WorkspaceID       string  `json:"workspaceId"`
 	TeamID            string  `json:"teamId"`
 	ExpectedUserID    string  `json:"expectedUserId,omitempty"`
@@ -37,17 +47,20 @@ func (q MeetingEdit) Valid() bool {
 			return false
 		}
 	}
+	if !q.metadataValid() {
+		return false
+	}
 	if q.Action == "CREATE" {
 		start, e1 := time.Parse(time.RFC3339Nano, q.StartTime)
 		end, e2 := time.Parse(time.RFC3339Nano, q.EndTime)
 		return q.MeetingID == "" && q.TargetID == "" && strings.TrimSpace(q.Title) != "" && q.Body == nil && q.ExpectedRevision == nil && q.ExpectedUpdatedAt == "" && e1 == nil && e2 == nil && end.After(start)
 	}
-	if !threadReadID(q.MeetingID) || len(q.MeetingID) > 128 || q.StartTime != "" || q.EndTime != "" {
+	if !threadReadID(q.MeetingID) || len(q.MeetingID) > 128 {
 		return false
 	}
 	if q.Action == "RENAME" {
 		_, err := time.Parse(time.RFC3339Nano, q.ExpectedUpdatedAt)
-		return err == nil && q.TargetID == "" && strings.TrimSpace(q.Title) != "" && q.Body == nil && q.ExpectedRevision == nil
+		return err == nil && q.TargetID == "" && (strings.TrimSpace(q.Title) != "" || q.hasMetadata() || q.StartTime != "" || q.EndTime != "") && q.Body == nil && q.ExpectedRevision == nil
 	}
 	if q.Title != "" || q.ExpectedUpdatedAt != "" {
 		return false
@@ -81,4 +94,36 @@ func (c *Client) EditMeeting(ctx context.Context, grant Credential, q MeetingEdi
 	}
 	const op = "mutation CLIEditMeeting($input:CLIMeetingEditInput!){applyCLIMeetingEdit(change:$input)}"
 	return c.submitPlanningOrWorkChange(ctx, grant, MeetingEditScope, op, "applyCLIMeetingEdit", q, expected)
+}
+
+func (q MeetingEdit) hasMetadata() bool {
+	return q.Description != nil || q.Location != nil || q.Online != nil || q.AllDay != nil || q.Color != nil || q.PaletteID != nil || q.ClearDescription != nil || q.ClearLocation != nil || q.ClearColor != nil
+}
+
+func (q MeetingEdit) metadataValid() bool {
+	if q.Action != "CREATE" && q.Action != "RENAME" {
+		return !q.hasMetadata() && q.StartTime == "" && q.EndTime == ""
+	}
+	if q.Title != "" && strings.TrimSpace(q.Title) == "" {
+		return false
+	}
+	for _, s := range []*string{q.Description, q.Location, q.Color, q.PaletteID} {
+		if s != nil && (len(*s) > 65536 || strings.ContainsRune(*s, 0)) {
+			return false
+		}
+	}
+	if q.Color != nil && (q.PaletteID != nil || len(*q.Color) > 128 || *q.Color == "") || q.PaletteID != nil && (len(*q.PaletteID) > 128 || *q.PaletteID == "") {
+		return false
+	}
+	for _, c := range []struct {
+		clear *bool
+		set   bool
+	}{{q.ClearDescription, q.Description != nil}, {q.ClearLocation, q.Location != nil}, {q.ClearColor, q.Color != nil || q.PaletteID != nil}} {
+		if c.clear != nil && (!*c.clear || c.set || q.Action != "RENAME") {
+			return false
+		}
+	}
+	start, e1 := time.Parse(time.RFC3339Nano, q.StartTime)
+	end, e2 := time.Parse(time.RFC3339Nano, q.EndTime)
+	return (q.StartTime == "" || e1 == nil) && (q.EndTime == "" || e2 == nil) && (q.StartTime == "" || q.EndTime == "" || end.After(start))
 }

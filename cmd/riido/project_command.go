@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
@@ -58,8 +59,17 @@ func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
 			spec.Values = append(spec.Values, "--start-date")
 			spec.Bools = append(spec.Bools, "--clear-start-date")
 		}
+	case "trash", "delete":
+		if sub == "trash" && kind == "project" || sub == "delete" && kind == "milestone" {
+			spec.Bools = append(spec.Bools, "--ack-milestone-deletion")
+			usage = projectRemoveUsage(kind)
+		}
 	case "archive", "restore":
 		usage = projectArchiveUsage(kind, sub)
+	}
+	if sub == "create" || sub == "edit" {
+		spec.Values = append(spec.Values, "--attributes")
+		usage += " [--attributes JSON]"
 	}
 	spec.UniqueValues = spec.Values
 	return spec, usage
@@ -73,7 +83,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	}
 	spec, usage := projectCommandSpec(kind, sub)
 	if usage == "" {
-		usage = projectCreateUsage(kind) + "\n" + projectEditUsage(kind) + "\n" + projectArchiveUsage(kind, "archive") + "\n" + projectArchiveUsage(kind, "restore")
+		usage = projectCreateUsage(kind) + "\n" + projectEditUsage(kind) + "\n" + projectArchiveUsage(kind, "archive") + "\n" + projectArchiveUsage(kind, "restore") + "\n" + projectRemoveUsage(kind)
 		if len(raw) == 1 && (sub == "--help" || sub == "-h") {
 			fmt.Fprintln(c.stdout, usage)
 			return nil
@@ -99,7 +109,14 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "프로젝트와 목표는 개인 CLI에서 관리할 수 있습니다.", usage))
 	}
-	q := userauth.ProjectChange{WorkspaceID: args.Workspace, Kind: kind, Action: map[string]string{"create": "CREATE", "edit": "UPDATE", "archive": "ARCHIVE", "restore": "RESTORE"}[sub], Key: args.Value("--idempotency-key")}
+	q := userauth.ProjectChange{WorkspaceID: args.Workspace, Kind: kind, Action: map[string]string{"create": "CREATE", "edit": "UPDATE", "archive": "ARCHIVE", "restore": "RESTORE", "trash": "TRASH", "delete": "TRASH"}[sub], Key: args.Value("--idempotency-key")}
+	if args.HasValue("--attributes") {
+		a, ok := userauth.ParseCLIAttributes(kind+"."+strings.ToLower(q.Action), args.Value("--attributes"))
+		if !ok {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "속성 키와 JSON을 확인하세요.", usage))
+		}
+		q.Attributes = a
+	}
 	if args.HasValue("--title") {
 		title := args.Value("--title")
 		q.Title = &title
@@ -140,11 +157,20 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목표를 만들 프로젝트를 --project-id로 지정하세요.", usage))
 	}
 	confirm := args.Bool("--confirm")
+	if q.Action == "TRASH" && confirm && !args.Bool("--ack-milestone-deletion") {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목표는 영구 삭제됩니다. 영향을 확인한 후 --ack-milestone-deletion을 지정하세요.", usage))
+	}
 	if !q.Valid() || confirm && (args.Bool("--dry-run") || q.Key == "") {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스, 변경할 내용과 실행 옵션을 확인하세요.", usage))
 	}
 	if !confirm {
 		impact := ""
+		if q.Action == "TRASH" {
+			impact = "목표가 영구 삭제되며 연결된 작업에서 목표가 해제됩니다."
+			if kind == "project" {
+				impact = "프로젝트와 하위 작업을 휴지통에 보내고 연결된 목표는 영구 삭제합니다."
+			}
+		}
 		if sub == "archive" {
 			impact = "이 항목과 연결된 하위 목표·작업을 함께 보관합니다."
 		}
@@ -160,7 +186,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			if kind == "milestone" {
 				label = "목표"
 			}
-			action := map[string]string{"create": "생성", "edit": "수정", "archive": "보관", "restore": "복구"}[sub]
+			action := map[string]string{"create": "생성", "edit": "수정", "archive": "보관", "restore": "복구", "trash": "휴지통 이동", "delete": "영구 삭제"}[sub]
 			fmt.Fprintf(w, "%s %s 미리보기\n", label, action)
 			if q.ComponentID != nil {
 				fmt.Fprintf(w, "대상 %s\n마지막 수정 시각 %s\n", *q.ComponentID, q.ExpectedUpdatedAt)
@@ -171,6 +197,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			fmt.Fprintf(w, "워크스페이스 %s\n", q.WorkspaceID)
 			if q.Description != nil {
 				fmt.Fprintf(w, "바꿀 본문 (%d바이트)\n%s\n", len(*q.Description), *q.Description)
+			}
+			if q.Attributes != nil {
+				fmt.Fprintf(w, "속성 %q\n", fmt.Sprint(q.Attributes))
 			}
 			if q.Title != nil {
 				fmt.Fprintf(w, "제목 %q\n", *q.Title)
@@ -222,4 +251,12 @@ func projectChangeError(args contextcli.Args, err error, usage string) *contextc
 		}
 	}
 	return userAuthErrorFor(args, err)
+}
+
+func projectRemoveUsage(kind string) string {
+	action := "trash"
+	if kind == "milestone" {
+		action = "delete"
+	}
+	return projectArchiveUsage(kind, action) + " [--ack-milestone-deletion] (목표 영구 삭제)"
 }

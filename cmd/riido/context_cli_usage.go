@@ -45,16 +45,20 @@ func printContextUsage(w io.Writer) {
 }
 
 func printWorkUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+workConvert.usage())
 	fmt.Fprintln(w, "  "+workMoveUsage)
 	fmt.Fprintln(w, "  "+workBatchUsage)
 	fmt.Fprintln(w, "  "+workReceiptUsage)
-	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore} {
+	for _, action := range []workCommand{workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandTrash, workCommandArchive, workCommandRestore} {
 		fmt.Fprintln(w, "  "+workChangeUsage[action])
 	}
 	fmt.Fprintln(w, "  "+deletionPreviewUsage)
 	fmt.Fprintln(w, "  "+deletionConfirmationUsage)
 	fmt.Fprintln(w, "  보관한 작업은 work list --archived로 찾아 work restore로 복원하세요. 휴지통은 delete-preview로 확인한 한 건씩 승인합니다.")
-	fmt.Fprintln(w, "  riido work options <teams|projects|milestones> --workspace <ID> [--page N] [--limit 1..100] [--json]")
+	for _, k := range []string{"workspace-members", "priorities", "changes"} {
+		fmt.Fprintln(w, "  "+inspectUsage[k])
+	}
+	fmt.Fprintln(w, "  riido work options <teams|project-teams|projects|milestones> --workspace <ID> [--page N] [--limit 1..100] [--json]")
 	fmt.Fprintln(w, "  riido work options <members|statuses|labels|priorities|estimates> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]")
 	fmt.Fprintln(w, "    프로젝트·목표의 수정 시각과 보관 여부를 보려면 --with-updated-at를 지정하세요.")
 	fmt.Fprintln(w, "  "+workTemplatesUsage)
@@ -160,6 +164,8 @@ func printDoctorUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido project create --workspace <ID> --title <TEXT> [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [본문 옵션] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido project restore <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
+	fmt.Fprintln(w, "  "+projectRemoveUsage("project"))
+	fmt.Fprintln(w, "  "+projectRemoveUsage("milestone"))
 	fmt.Fprintln(w, "  riido project archive <ID> --workspace <ID> --expected-updated-at <TIME> [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido milestone create --workspace <ID> --title <TEXT> --project-id <ID> [--dry-run|--confirm --idempotency-key <KEY>]")
 	fmt.Fprintln(w, "  riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [본문 옵션] [일정 옵션] [--dry-run|--confirm --idempotency-key <KEY>]")

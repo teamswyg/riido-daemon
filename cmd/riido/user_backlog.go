@@ -21,6 +21,9 @@ func runBacklog(c contextIO, raw []string) error {
 		return nil
 	}
 	if len(raw) > 0 {
+		if raw[0] == "get" {
+			return c.runInspect("backlog", raw[1:])
+		}
 		if raw[0] == "list" {
 			return runBacklogList(c, raw[1:])
 		}
