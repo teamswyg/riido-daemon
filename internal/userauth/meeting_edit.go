@@ -9,6 +9,8 @@ import (
 )
 
 type MeetingEdit struct {
+	MemberID         *string `json:"memberId,omitempty"`
+	InputFormat      *string `json:"inputFormat,omitempty"`
 	Description      *string `json:"description,omitempty"`
 	Location         *string `json:"location,omitempty"`
 	Online           *bool   `json:"online,omitempty"`
@@ -36,6 +38,12 @@ type MeetingEdit struct {
 }
 
 func (q MeetingEdit) Valid() bool {
+	if q.MemberID != nil && (q.Action != "ADD_CARD" || strings.TrimSpace(*q.MemberID) == "" || len(*q.MemberID) > 128) {
+		return false
+	}
+	if q.InputFormat != nil && ((q.Action != "ADD_CARD" && q.Action != "EDIT_CARD") || (*q.InputFormat != "html" && *q.InputFormat != "text" && *q.InputFormat != "markdown")) {
+		return false
+	}
 	if !threadReadID(q.WorkspaceID) || !threadReadID(q.TeamID) || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key || len(q.Title) > 4096 || !utf8.ValidString(q.Title) || strings.ContainsRune(q.Title, 0) {
 		return false
 	}

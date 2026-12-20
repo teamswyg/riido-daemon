@@ -163,7 +163,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "workspace use", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 현재 멤버십과 로그인 세션 확인 후 프로필 기본 워크스페이스를 저장합니다; 권한을 부여하지 않습니다"},
 		{Name: "workspace list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 현재 활성 멤버인 워크스페이스 ID·이름·demo만 조회합니다; 기본 50/최대 100, --cursor로 같은 limit 이어 읽기; getCLIWorkspaces 배포 필요"},
 		{Name: "thread list", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업·워크스페이스 ID로 현재 서버 보관 대화 요약을 조회합니다; 별도 monolith ticket/CP authorizer 활성화 필요, 전체 과거 기록 보장 없음; agent mode는 실행 lease와 현재 작업 권한으로 조회하며 explicit-read API 배포가 필요합니다"},
-		{Name: "thread show", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 대화 ID와 작업·워크스페이스 ID로 현재 서버 보관 메시지를 조회합니다; 매번 같은 권한을 재확인하며 16 MiB 초과 exit 9, 페이지 없음; agent mode는 현재 실행 요청자의 권한으로 조회합니다"},
+		{Name: "thread show", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 대화 ID와 작업·워크스페이스 ID로 현재 서버 보관 메시지를 조회합니다; 매번 같은 권한을 재확인하며 16 MiB 이내 보관분을 사용자 모드에서 --limit과 --cursor로 이어 읽기; agent mode는 현재 실행 요청자의 권한으로 조회합니다"},
 		{Name: "repo list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; --work ID와 --team-id로 저장된 저장소·PR 메타데이터를 조회합니다; 로컬 Git/GitHub/SSH 인증은 사용·확인하지 않습니다; 큰 메타데이터 자동 이어 읽기 한도 16 MiB, 초과 시 work body 사용; agent mode는 exit 8입니다"},
 		{Name: "resource list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; --work ID와 --team-id로 링크·첨부·Figma 참조를 조회합니다; 큰 메타데이터 자동 이어 읽기 한도 16 MiB, 초과 시 work body 사용; agent mode는 exit 8입니다"},
 		{Name: "session link", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업 스레드에 외부 세션을 연결하고 lease ID를 발급받습니다."},
@@ -243,6 +243,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 	}
 	commands = append(commands, CommandCapability{Name: "work delete-preview", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "휴지통 항목의 영구 삭제 영향을 조회합니다."})
 	commands = append(commands, CommandCapability{Name: "work delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "휴지통 밖 하위 항목이 없을 때 브라우저에서 건별 영구 삭제를 승인합니다."})
+	commands = append(commands, CommandCapability{Name: "work browse", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업과 프로젝트, 목표, 백로그를 필터와 정렬 조건으로 조회합니다."})
 	commands = append(commands, CommandCapability{Name: "work options", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "사용 가능한 팀·프로젝트·목표와 팀별 참여자·상태·라벨·우선순위의 이름과 ID, 팀 추정 방식을 조회합니다."})
 	for _, sub := range []string{"work list", "work mine"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 팀에서 작업 키와 제목을 페이지 단위로 조회합니다."})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
@@ -43,7 +44,7 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 		action, targetFlag = "DELETE_CARD", "--card-id"
 	case "card-convert":
 		action, targetFlag = "CONVERT_CARD", "--card-id"
-		values = append(values, "--title")
+		values = append(values, "--title", "--component-type", "--parent-id", "--destination-team-id", "--stage", "--status-id", "--member-ids", "--end-date", "--backlog-section-id", "--team-ids", "--lead-member-id", "--body")
 	}
 	if targetFlag != "" {
 		values = append(values, targetFlag)
@@ -67,6 +68,27 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 		return &v
 	}
 	q := userauth.MeetingChange{Action: action, TeamID: args.Value("--team-id"), WorkspaceID: args.Workspace, TargetID: args.Value(targetFlag), Key: args.Value("--idempotency-key"), URL: field("--url"), Name: field("--name"), Description: field("--description"), Title: field("--title")}
+	if command == "card-convert" {
+		for flag, key := range map[string]string{"--component-type": "componentType", "--parent-id": "parentId", "--destination-team-id": "destinationTeamId", "--stage": "stage", "--status-id": "statusId", "--member-ids": "memberIds", "--end-date": "endDate", "--backlog-section-id": "backlogSectionId", "--team-ids": "teamIds", "--lead-member-id": "leadMemberId", "--body": "body"} {
+			if !args.HasValue(flag) {
+				continue
+			}
+			if q.Destination == nil {
+				q.Destination = map[string]any{"componentType": "task"}
+			}
+			v := args.Value(flag)
+			if key == "memberIds" || key == "teamIds" {
+				ids := []string{}
+				if v != "" {
+					ids = strings.Split(v, ",")
+				}
+				q.Destination[key] = ids
+			} else {
+				q.Destination[key] = v
+			}
+		}
+	}
+
 	if len(args.Positionals) == 1 {
 		q.MeetingID = args.Positionals[0]
 	}

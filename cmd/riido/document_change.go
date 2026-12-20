@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
@@ -16,7 +17,7 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	id := contextcli.NewRequestID()
 	spec := contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--kind", "--team-id", "--expected-revision", "--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}}
 	if cmd == "edit" {
-		spec.Values = append(spec.Values, "--description", "--file")
+		spec.Values = append(spec.Values, "--input-format", "--return-content", "--description", "--file")
 		spec.Bools = append(spec.Bools, "--clear")
 	} else {
 		spec.Values = append(spec.Values, "--version-id")
@@ -40,6 +41,13 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 		q.DocumentID = a.Positionals[0]
 	}
 	if cmd == "edit" {
+		if a.HasValue("--input-format") {
+			v := a.Value("--input-format")
+			q.InputFormat = &v
+		}
+		if a.HasValue("--return-content") && a.Value("--return-content") != "true" && a.Value("--return-content") != "false" {
+			return fail("--return-content true 또는 false를 지정하세요.")
+		}
 		count := 0
 		if a.HasValue("--description") {
 			count++
@@ -110,6 +118,19 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 		return c.fail(a.JSON, id, documentChangeError(a, err))
 	}
 	result["completed"] = true
+	if a.Value("--return-content") == "true" {
+		h, e := svc.DocumentHistory(ctx, userapi.DocumentHistoryRequest{Workspace: q.WorkspaceID, Team: q.TeamID, Document: q.DocumentID, Page: 1, Limit: 1})
+		if e == nil && h.ResourceID != "" {
+			b, e := svc.DocumentBody(ctx, q.TeamID, q.Kind, h.ResourceID)
+			if e == nil && b.DocumentID == q.DocumentID {
+				result["content"] = *b.Content
+				result["revision"] = b.Revision
+			}
+		}
+		if _, ok := result["content"]; !ok {
+			result["warning"] = "저장 후 최신 본문을 확인할 수 없습니다. document get으로 재조회하세요."
+		}
+	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "문서 %s의 본문을 저장했습니다.\n", q.DocumentID) })
 }
 

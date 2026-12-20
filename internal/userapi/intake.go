@@ -7,20 +7,32 @@ import (
 )
 
 const intakeListQuery = `query RiidoCLIIntakeList($team:String!,$options:IntakeP03GetIntakesInput!){
- getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt urgent intakeLabels{id labelOrder label{id labelName}}} meta{total currentPage lastPage nextPage prevPage}}
+ getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt urgent createdBy{id status workspaceProfile{nickname status avatar{fileLocation}}} intakeLabels{id labelOrder label{id labelName}}} meta{total currentPage lastPage nextPage prevPage}}
 }`
 
 const intakeGetQuery = `query RiidoCLIIntakeGet($team:String!,$id:String!,$body:Boolean!){
- getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent intakeLabels{id labelOrder label{id labelName}} endDate estimate intakeReviewId reviewSnapshotAvailable assignee{id} document @include(if:$body){id content}}
+ getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent intakeLabels{id labelOrder label{id labelName}} endDate estimate intakeReviewId reviewSnapshotAvailable createdBy{id status workspaceProfile{nickname status avatar{fileLocation}}} assignee{id status workspaceProfile{nickname status avatar{fileLocation}}} document @include(if:$body){id content}}
 }`
 
+type IntakeMember struct {
+	ID      string `json:"id"`
+	Status  string `json:"status"`
+	Profile *struct {
+		Nickname string `json:"nickname"`
+		Status   string `json:"status"`
+		Avatar   *struct {
+			Location string `json:"fileLocation"`
+		} `json:"avatar"`
+	} `json:"workspaceProfile"`
+}
 type IntakeSummary struct {
-	Urgent       *string     `json:"urgent"`
-	IntakeLabels []WorkLabel `json:"intakeLabels"`
-	ID           string      `json:"id"`
-	Title        string      `json:"title"`
-	Status       string      `json:"status"`
-	CreatedAt    string      `json:"createdAt"`
+	CreatedBy    *IntakeMember `json:"createdBy,omitempty"`
+	Urgent       *string       `json:"urgent"`
+	IntakeLabels []WorkLabel   `json:"intakeLabels"`
+	ID           string        `json:"id"`
+	Title        string        `json:"title"`
+	Status       string        `json:"status"`
+	CreatedAt    string        `json:"createdAt"`
 }
 
 type IntakeDocument struct {
@@ -29,12 +41,10 @@ type IntakeDocument struct {
 }
 
 type IntakeDetail struct {
-	IntakeReviewID          *string `json:"intakeReviewId,omitempty"`
-	ReviewSnapshotAvailable bool    `json:"reviewSnapshotAvailable"`
-	Assignee                *struct {
-		ID string `json:"id"`
-	} `json:"assignee,omitempty"`
-	Document *IntakeDocument `json:"document,omitempty"`
+	IntakeReviewID          *string         `json:"intakeReviewId,omitempty"`
+	ReviewSnapshotAvailable bool            `json:"reviewSnapshotAvailable"`
+	Assignee                *IntakeMember   `json:"assignee,omitempty"`
+	Document                *IntakeDocument `json:"document,omitempty"`
 	IntakeSummary
 	UpdatedAt string `json:"updatedAt"`
 
@@ -54,6 +64,7 @@ func ValidIntakePagination(page ActivityPagination) bool {
 }
 
 type IntakeFilters struct {
+	Start, End                                string
 	Order                                     string
 	Urgents, Statuses, LabelIDs, CreatedByIDs []string
 }
@@ -64,6 +75,12 @@ func (r Reader) IntakeList(ctx context.Context, team string, page ActivityPagina
 	}
 	number, limit, _ := CommentPagination(page).valid()
 	options := map[string]any{"page": page.Page, "limit": page.Limit, "closed": strconv.FormatBool(closed)}
+	if filters.Start != "" {
+		options["createdAtStart"] = filters.Start
+	}
+	if filters.End != "" {
+		options["createdAtEnd"] = filters.End
+	}
 	if filters.Order != "" {
 		options["orderByOption"] = filters.Order
 	}

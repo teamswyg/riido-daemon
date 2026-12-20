@@ -928,3 +928,25 @@ riido work get "$ID" --workspace "$WS" --team-id "$TEAM" --view compact --known-
 ```sh
 riido meeting links "$MEETING_ID" --workspace "$WS" --team-id "$TEAM" --link-id "$LINK_ID" --json --profile staging
 ```
+
+## 목록과 상세 조회
+
+- `work options`에서 팀과 참여자를 함께 보려면 `teams --include-members`를, 여러 종류를 보려면 `--kinds labels,statuses`를 사용합니다. `labels --is-removed true`로 제거된 라벨을 확인합니다.
+- `work browse --view full`은 상위 항목과 참여자, 라벨 정보를 제공합니다. 백로그에는 `--urgent`와 `--importance` 필터를 지정할 수 있습니다.
+- `thread list`와 `thread show`의 사용자 모드에서 `--limit`와 응답의 `nextCursor`를 `--cursor`에 지정해 보관된 내용을 이어 읽습니다. 작업과 대화가 바뀌거나 앞쪽 내용이 변경되면 첫 페이지부터 조회합니다.
+- `sprint list`는 생성 시각과 현재 여부를 포함합니다. `sprint get`은 릴리스 노트 순서와 문서 참조도 반환합니다.
+
+## 상위 구조와 본문 편집
+
+- work create는 --project-id, --milestone-id, --parent 중 하나로 상위 항목을 지정합니다. 새 상위 구조를 함께 만들려면 --at-once를 사용합니다. --is-template은 템플릿 생성, --template-id는 기존 템플릿 적용입니다.
+- work create와 work update에서 --board-order로 보드 순서를 지정합니다. work update의 --component-order는 작업 순서입니다.
+- milestone edit의 --project-id로 목표를 이동합니다. project edit과 milestone edit은 --add-member, --remove-member, --add-label, --remove-label을 지원합니다. 현재 수정 시각을 --expected-updated-at에 전달하세요.
+- 프로젝트와 목표의 댓글은 comment add와 comment reply에 --workspace, --work, --locator-version 2를 지정합니다.
+- document get은 --representation readonly_markdown으로 본문을 읽습니다. HTML을 저장할 때는 --input-format html을 지정하고 변경 전 리비전을 전달하세요. document edit의 --return-content true는 변경 후 현재 본문을 다시 읽습니다.
+
+## 미팅과 에이전트
+
+- meeting get --workspace ID --view full로 연결 항목과 구독 정보를 조회합니다. --include-body false로 본문을 생략할 수 있습니다.
+- meeting card-add에서 --member-id와 --input-format을 지정합니다. meeting card-convert의 --component-type과 --destination-team-id 등으로 전환 대상과 소속을 선택합니다.
+- agents start에서 --via-comment와 --agent-name을 사용하면 작업 댓글에 지정한 이름으로 에이전트를 멘션하고 실행을 요청합니다. 실행 승인과 비용이 발생할 수 있습니다. --dry-run으로 먼저 확인하세요.
+- thread list와 thread show에서 --limit과 응답의 nextCursor를 --cursor에 전달해 이어 읽습니다. 대상이나 목록이 바뀌면 처음부터 다시 조회하세요.

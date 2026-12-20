@@ -30,7 +30,7 @@ var backlogWrites = []backlogCommand{
 	{"restore", "취소한 항목을 복구합니다.", "<ID>", nil},
 	{"delete", "항목을 휴지통으로 옮깁니다.", "<ID>", nil},
 	{"section-create", "섹션을 만듭니다.", "--name <이름>", []string{"--name"}},
-	{"section-rename", "섹션 이름을 바꿉니다.", "<섹션-ID> --name <이름>", []string{"--name"}},
+	{"section-rename", "섹션 이름을 바꿉니다.", "<섹션-ID> --name <이름> [--position N]", []string{"--name", "--position"}},
 	{"section-move", "섹션 순서를 바꿉니다. 첫 위치는 1입니다.", "<섹션-ID> --position <순서>", []string{"--position"}},
 	{"section-delete", "섹션을 삭제합니다. 항목을 함께 휴지통으로 옮기려면 --include-items를 지정하세요.", "<섹션-ID> [--include-items]", nil},
 }
@@ -151,9 +151,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			break
 		}
 		if args.HasValue("--label-ids") {
-			if ch.Title != nil || ch.SectionID != "" || ch.Attributes != nil {
-				return fail("라벨 변경은 제목이나 섹션 이동과 별도로 요청하세요")
-			}
+
 			ref, issue := workChangeReference(args, ch.BacklogID)
 			if issue != nil {
 				return c.fail(args.JSON, id, issue)
@@ -166,6 +164,10 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 					}
 					ids = append(ids, label)
 				}
+			}
+			if ch.Title != nil || ch.SectionID != "" || ch.Attributes != nil {
+				ch.LabelIDs = &ids
+				break
 			}
 			plan := workChangePreview{Action: workCommandUpdate, WorkspaceID: ch.WorkspaceID, TeamID: ch.TeamID, Reference: ch.BacklogID, targetRequest: ref, Changes: userauth.WorkFields{BacklogOnly: true, LabelIDs: &ids}, DryRun: true}
 			key := id
@@ -189,6 +191,10 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 		if ch.Title == nil {
 			return fail("--name으로 섹션 이름을 지정하세요")
 		}
+		if !args.HasValue("--position") {
+			break
+		}
+		fallthrough
 	case "section-move":
 		pos, err := strconv.ParseInt(args.Value("--position"), 10, 32)
 		if err != nil || pos < 1 {
@@ -212,6 +218,9 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	}
 	if args.Bool("--dry-run") {
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch}), func(w io.Writer, _ any) {
+			if ch.LabelIDs != nil {
+				fmt.Fprintf(w, "교체할 라벨 %q\n", *ch.LabelIDs)
+			}
 			if ch.Attributes != nil || ch.Action == "LABELS" || cmd.name == "convert-work" {
 				fmt.Fprintf(w, "%s %q +%q -%q\n", ch.Action, fmt.Sprint(ch.Attributes), ch.AddLabelIDs, ch.RemoveLabelIDs)
 			}

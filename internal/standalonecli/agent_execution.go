@@ -8,6 +8,9 @@ import (
 )
 
 type AgentExecutionResult struct {
+	CommentID      string               `json:"comment_id,omitempty"`
+	ViaComment     bool                 `json:"via_comment,omitempty"`
+	AgentName      string               `json:"agent_name,omitempty"`
 	PreviewOffline bool                 `json:"-"`
 	WorkspaceID    string               `json:"workspace_id"`
 	TeamID         string               `json:"team_id"`
@@ -67,6 +70,7 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 				return err
 			}
 		}
+		result.ViaComment, result.AgentName = in.ViaComment, in.AgentName
 		result.WorkspaceID, result.TeamID = w, in.TeamID
 		result.Action, result.DryRun, result.Execution = in.Action, dry, preview
 		return nil
@@ -75,6 +79,11 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 		return result, err
 	}
 	err = s.withWriteApproval(ctx, userauth.AgentExecuteScope, result.WorkspaceID, parent, func(c *userauth.Client, g userauth.Credential) error {
+		if in.ViaComment {
+			id, e := c.RequestAgentMention(ctx, g, in, actor, parent)
+			result.CommentID = id
+			return e
+		}
 		v, e := c.ExecuteAgent(ctx, g, in, actor, parent)
 		result.Execution = v
 		return e

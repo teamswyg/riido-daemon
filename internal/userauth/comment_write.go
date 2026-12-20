@@ -36,17 +36,18 @@ func IsWriteScope(value string) bool {
 }
 
 type CommentWrite struct {
-	Emoji          string `json:"emoji,omitempty"`
-	ComponentID    string `json:"componentId"`
-	TeamID         string `json:"teamId"`
-	ExpectedUserID string `json:"expectedUserId"`
-	Body           string `json:"body,omitempty"`
-	Key            string `json:"idempotencyKey"`
-	ParentID       string `json:"parentId,omitempty"`
-	Action         string `json:"action,omitempty"`
-	WorkspaceID    string `json:"workspaceId,omitempty"`
-	ParentGrantID  string `json:"parentGrantId,omitempty"`
-	CommentID      string `json:"commentId,omitempty"`
+	WorkspaceLocator bool   `json:"-"`
+	Emoji            string `json:"emoji,omitempty"`
+	ComponentID      string `json:"componentId"`
+	TeamID           string `json:"teamId"`
+	ExpectedUserID   string `json:"expectedUserId"`
+	Body             string `json:"body,omitempty"`
+	Key              string `json:"idempotencyKey"`
+	ParentID         string `json:"parentId,omitempty"`
+	Action           string `json:"action,omitempty"`
+	WorkspaceID      string `json:"workspaceId,omitempty"`
+	ParentGrantID    string `json:"parentGrantId,omitempty"`
+	CommentID        string `json:"commentId,omitempty"`
 }
 
 func (q CommentWrite) Scope() string {

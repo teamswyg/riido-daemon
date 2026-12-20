@@ -12,6 +12,8 @@ import (
 )
 
 type AgentExecution struct {
+	ViaComment   bool   `json:"-"`
+	AgentName    string `json:"-"`
 	WorkspaceID  string `json:"workspace_id"`
 	TeamID       string `json:"team_id"`
 	TaskID       string `json:"task_id"`
@@ -40,6 +42,9 @@ var (
 )
 
 func (in AgentExecution) Valid() bool {
+	if in.AgentName != "" && !in.ViaComment || in.ViaComment && (in.Action != "agent-start" || len(in.AgentName) > 256 || len(in.AgentID) > 128 || strings.ContainsAny(in.AgentName, "\r\n\x00") || !utf8.ValidString(in.AgentName)) {
+		return false
+	}
 	for _, id := range []string{in.WorkspaceID, in.TeamID, in.TaskID, in.AgentID} {
 		if !cliExecutionID.MatchString(id) {
 			return false
@@ -67,7 +72,7 @@ func validExecutionTarget(thread, assignment, run string) bool {
 
 func (c *Client) ExecuteAgent(ctx context.Context, grant Credential, in AgentExecution, actor, parent string) (AgentResult, error) {
 	var empty AgentResult
-	if !in.Valid() {
+	if !in.Valid() || in.ViaComment {
 		return empty, failure("UNSAFE_REQUEST")
 	}
 	thread := in.ThreadID
@@ -113,4 +118,12 @@ func (c *Client) ExecuteAgent(ctx context.Context, grant Credential, in AgentExe
 	default:
 		return empty, failure("RUN_UNAVAILABLE")
 	}
+}
+
+func (c *Client) RequestAgentMention(ctx context.Context, g Credential, in AgentExecution, actor, parent string) (string, error) {
+	if !in.Valid() || !in.ViaComment || parent == "" || actor == "" {
+		return "", failure("UNSAFE_REQUEST")
+	}
+	input := map[string]string{"teamId": in.TeamID, "workspaceId": in.WorkspaceID, "taskId": in.TaskID, "agentId": in.AgentID, "agentName": in.AgentName, "instruction": in.Message, "requestId": in.Key, "expectedUserId": actor, "parentGrantId": parent}
+	return c.submitPlanningOrWorkChange(ctx, g, AgentExecuteScope, "mutation RequestCLIAgentWork($input:CLIAgentMentionInput!){requestCLIAgentWork(input:$input)}", "requestCLIAgentWork", input, nil)
 }

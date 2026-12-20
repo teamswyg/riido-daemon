@@ -47,7 +47,7 @@ func (c contextIO) runUserWhoami(raw []string) error {
 
 func (c contextIO) runUserWork(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--locator-version", "--fields", "--view", "--known-digest"}, Bools: []string{"--digest"}}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--locator-version", "--include-body", "--fields", "--view", "--known-digest"}, Bools: []string{"--digest"}}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -59,7 +59,7 @@ func (c contextIO) runUserWork(raw []string) error {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "작업 키나 ID가 필요합니다", "riido work get --help"))
 	}
 	sel, ok := readSelectionArgs(args)
-	if !ok || sel.compact && args.HasValue("--fields") {
+	if !ok || !validBodyView(args) || sel.compact && args.HasValue("--fields") {
 		return c.fail(args.JSON, requestID, selectionUsage())
 	}
 	var fields []string
@@ -92,6 +92,10 @@ func (c contextIO) runUserWork(raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
+		if args.Value("--include-body") == "false" {
+			result.Description = ""
+			result.Document = nil
+		}
 		if len(fields) > 0 {
 			return c.projectWork(requestID, result, result.Work, fields, sel)
 		}
@@ -103,6 +107,10 @@ func (c contextIO) runUserWork(raw []string) error {
 	result, err := session.Work(ctx, work, team, args.Workspace)
 	if err != nil {
 		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
+	if args.Value("--include-body") == "false" {
+		result.Description = ""
+		result.Document = nil
 	}
 	if len(fields) > 0 {
 		return c.projectWork(requestID, result, result, fields, sel)

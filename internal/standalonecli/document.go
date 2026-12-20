@@ -7,8 +7,8 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-func (s *Service) DocumentBody(ctx context.Context, team, kind, id string) (userapi.DocumentBody, error) {
-	return s.reader.DocumentBody(ctx, team, kind, id)
+func (s *Service) DocumentBody(ctx context.Context, team, kind, id string, representation ...string) (userapi.DocumentBody, error) {
+	return s.reader.DocumentBody(ctx, team, kind, id, representation...)
 }
 
 func (s *Service) DocumentHistory(ctx context.Context, q userapi.DocumentHistoryRequest) (userapi.DocumentHistoryPage, error) {

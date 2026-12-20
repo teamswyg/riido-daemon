@@ -14,18 +14,22 @@ func (q MeetingReadRequest) Valid() bool {
 }
 
 type ReadMeeting struct {
-	Summary         *ReadResourceSummary `json:"summary,omitempty"`
-	ContentPage     *ReadBodyPage        `json:"contentPage,omitempty"`
-	ID              string               `json:"id"`
-	TeamID          string               `json:"teamId"`
-	Status          string               `json:"status"`
-	Details         json.RawMessage      `json:"details"`
-	Labels          []json.RawMessage    `json:"labels"`
-	Board           *ReadMeetingBoard    `json:"board"`
-	Body            *ReadBodyPage        `json:"body"`
-	DescriptionBody *ReadBodyPage        `json:"descriptionBody"`
-	AlternateBody   *ReadBodyPage        `json:"alternateBody"`
-	PartsStatus     []*ReadPartStatus    `json:"partsStatus"`
+	WebLinks               *[]MeetingLink       `json:"webLinks,omitempty"`
+	LinkedComponents       json.RawMessage      `json:"linkedComponents,omitempty"`
+	NotificationSubscribed *bool                `json:"notificationSubscribed,omitempty"`
+	IsOnline               *bool                `json:"isOnline,omitempty"`
+	Summary                *ReadResourceSummary `json:"summary,omitempty"`
+	ContentPage            *ReadBodyPage        `json:"contentPage,omitempty"`
+	ID                     string               `json:"id"`
+	TeamID                 string               `json:"teamId"`
+	Status                 string               `json:"status"`
+	Details                json.RawMessage      `json:"details"`
+	Labels                 []json.RawMessage    `json:"labels"`
+	Board                  *ReadMeetingBoard    `json:"board"`
+	Body                   *ReadBodyPage        `json:"body"`
+	DescriptionBody        *ReadBodyPage        `json:"descriptionBody"`
+	AlternateBody          *ReadBodyPage        `json:"alternateBody"`
+	PartsStatus            []*ReadPartStatus    `json:"partsStatus"`
 }
 
 type ReadPartStatus struct {

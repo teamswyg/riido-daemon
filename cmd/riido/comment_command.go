@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	commentOrigin      = "작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다. 서버가 댓글과 답글에 CLI 출처를 자동으로 표시합니다."
+	commentOrigin      = "프로젝트와 목표의 댓글·답글은 --locator-version 2 --workspace <ID>를 지정하세요. 작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다. 서버가 댓글과 답글에 CLI 출처를 자동으로 표시합니다."
 	commentTarget      = " --work <KEY|ID> [--workspace <WORKSPACE-ID>] [--team-id <TEAM-ID>]"
 	commentOptions     = " --idempotency-key <KEY> [--dry-run] [--json]"
 	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT> [--once]" + commentOptions
@@ -36,9 +36,11 @@ func runComment(c contextIO, raw []string) error {
 	var usage string
 	switch action {
 	case "add":
+		values = append(values, "--locator-version")
 		usage = commentAddUsage
 		values = append(values, "--body")
 	case "reply":
+		values = append(values, "--locator-version")
 		usage = commentReplyUsage
 		values = append(values, "--parent-id", "--body")
 	case "update":
@@ -90,7 +92,7 @@ func runComment(c contextIO, raw []string) error {
 		}
 		service = service.WithOneTimeConfirmation(c.confirmDecision(ctx, fmt.Sprintf("작업 %q에 내 이름으로 댓글을 한 번 작성할까요? (y/N)", target), false))
 	}
-	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{Emoji: args.Value("--emoji"), Action: strings.ToUpper(action), Body: body, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
+	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{WorkspaceLocator: args.Value("--locator-version") == "2", Emoji: args.Value("--emoji"), Action: strings.ToUpper(action), Body: body, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
 	if writeErr != nil {
 		if isDecisionError(writeErr) {
 			return c.decisionError(writeErr)

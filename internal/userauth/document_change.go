@@ -8,6 +8,7 @@ import (
 )
 
 type DocumentChange struct {
+	InputFormat      *string `json:"inputFormat,omitempty"`
 	WorkspaceID      string  `json:"workspaceId"`
 	TeamID           string  `json:"teamId"`
 	DocumentID       string  `json:"documentId"`
@@ -21,6 +22,10 @@ type DocumentChange struct {
 }
 
 func (q DocumentChange) Valid() bool {
+	if q.InputFormat != nil && (q.Description == nil || *q.InputFormat != "html" && *q.InputFormat != "markdown") {
+		return false
+	}
+
 	if !threadReadID(q.WorkspaceID) || !threadReadID(q.TeamID) || !threadReadID(q.DocumentID) || len(q.ExpectedRevision) != 64 || strings.ToLower(q.ExpectedRevision) != q.ExpectedRevision || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key {
 		return false
 	}
