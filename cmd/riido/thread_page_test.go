@@ -1,8 +1,9 @@
 package main
 
 import (
-	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func TestPageBindsScopeAndPrefix(t *testing.T) {

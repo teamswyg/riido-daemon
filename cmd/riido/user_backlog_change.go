@@ -151,7 +151,6 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			break
 		}
 		if args.HasValue("--label-ids") {
-
 			ref, issue := workChangeReference(args, ch.BacklogID)
 			if issue != nil {
 				return c.fail(args.JSON, id, issue)

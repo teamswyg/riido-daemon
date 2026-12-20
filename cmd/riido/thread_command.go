@@ -130,26 +130,34 @@ func parseThreadPage(a contextcli.Args) (int, int, bool) {
 	n, err := strconv.Atoi(prefix)
 	return limit, n, ok && err == nil && n > 0 && n <= 1<<24 && len(digest) == 32
 }
+
 func historyPage[T any](h *userapi.RetainedHistory, thread string, items *[]T, offset, limit int, cursor string) (string, bool) {
 	if offset < 0 || offset > len(*items) {
 		return "", false
 	}
 	token := func(n int) string {
-		b, _ := json.Marshal([]any{h.WorkspaceID, h.TaskID, thread, (*items)[:n]})
+		b, err := json.Marshal([]any{h.WorkspaceID, h.TaskID, thread, (*items)[:n]})
+		if err != nil {
+			return ""
+		}
 		sum := sha256.Sum256(b)
 		return fmt.Sprintf("%d.%x", n, sum[:16])
 	}
-	if offset > 0 && token(offset) != cursor {
+	if offset > 0 && (cursor == "" || token(offset) != cursor) {
 		return "", false
 	}
 	end := min(len(*items), offset+limit)
 	if end < len(*items) {
 		h.NextCursor = token(end)
+		if h.NextCursor == "" {
+			return "", false
+		}
 	}
 	h.ProjectionComplete = offset == 0 && end == len(*items)
 	*items = (*items)[offset:end]
 	return h.NextCursor, true
 }
+
 func pageHistory(result any, offset, limit int, cursor string) (string, bool) {
 	if limit == 0 {
 		return "", true

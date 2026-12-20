@@ -57,7 +57,6 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	edit := action == workCommandUpdate
 	if create {
 		fields = append(fields, "--template-id", "--project-id", "--milestone-id")
-
 	}
 	if create || edit {
 		fields = append(fields, "--input-format", "--board-order")

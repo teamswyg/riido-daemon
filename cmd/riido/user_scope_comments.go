@@ -149,7 +149,10 @@ func compactComments(items any) []json.RawMessage {
 		for _, k := range []string{"workspaceAuthor", "reactions", "slackMessageUrl", "discordMessageUrl", "lastUpdatedBy"} {
 			delete(row, k)
 		}
-		b, _ := json.Marshal(row)
+		b, err := json.Marshal(row)
+		if err != nil {
+			return nil
+		}
 		out = append(out, b)
 	}
 	return out

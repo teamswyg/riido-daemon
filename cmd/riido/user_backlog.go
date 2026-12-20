@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -112,6 +113,7 @@ func backlogFilters(a contextcli.Args) ([]string, []int) {
 	}
 	return u, v
 }
+
 func sectionArgs(a contextcli.Args) (*userapi.SectionFilter, bool) {
 	o := userapi.SectionFilter{Page: 1, Limit: 20, Query: a.Value("--query"), Conversed: a.Value("--conversed")}
 	if a.HasValue("--cursor") {
@@ -139,5 +141,5 @@ func sectionArgs(a contextcli.Args) (*userapi.SectionFilter, bool) {
 			return nil, false
 		}
 	}
-	return &o, !(filtered && o.Flat) && o.Page > 0 && o.Limit > 0 && o.Limit <= 100
+	return &o, (!filtered || !o.Flat) && o.Page > 0 && o.Limit > 0 && o.Limit <= 100
 }

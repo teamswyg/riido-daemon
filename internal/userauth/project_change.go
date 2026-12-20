@@ -75,7 +75,7 @@ func (q ProjectChange) Valid() bool {
 				return false
 			}
 			for _, id := range []*string{pair.add, pair.remove} {
-				if id != nil && !(threadReadID(*id) && len(*id) <= 128) {
+				if id != nil && (!threadReadID(*id) || len(*id) > 128) {
 					return false
 				}
 			}
@@ -83,7 +83,7 @@ func (q ProjectChange) Valid() bool {
 	}
 	if q.ProjectID != nil && q.Action != "CREATE" {
 		id := q.ProjectID
-		if q.Kind != "milestone" || q.Action != "UPDATE" || !(threadReadID(*id) && len(*id) <= 128) {
+		if q.Kind != "milestone" || q.Action != "UPDATE" || (!threadReadID(*id) || len(*id) > 128) {
 			return false
 		}
 	}
