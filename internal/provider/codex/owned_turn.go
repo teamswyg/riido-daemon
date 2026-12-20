@@ -37,8 +37,9 @@ func (d *protocolDriver) guardOwnedNotification(raw agentbridge.RawEvent) ([]age
 	p := params(raw)
 	thread, turn := threadIDFromParams(p), notificationTurnID(p)
 	method := codexMethod(strings.TrimPrefix(raw.Type, rawFrameNotificationPrefix))
-	if d.threadID == "" && thread != "" && (d.awaitingReply(codexMethodThreadStart) || d.awaitingReply(codexMethodThreadResume)) {
-		// Only our correlated response may establish the root thread identity.
+	if d.threadID == "" && (d.awaitingReply(codexMethodThreadStart) || d.awaitingReply(codexMethodThreadResume)) {
+		// No owned turn has been submitted yet. Unidentified notifications
+		// cannot establish identity, output, errors, or completion either.
 		return nil, true
 	}
 	if d.threadID != "" && thread != "" && thread != d.threadID {

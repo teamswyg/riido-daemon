@@ -21,7 +21,7 @@ func TestFirstAnswerSurvivesFailedConfirmationTransition(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fake.failNext("/v1/agents/jykim1/events", 1, http.StatusBadRequest)
+	fake.failNext("/v1/agents/"+textDeltaAgentBinding().AgentID+"/events", 1, http.StatusBadRequest)
 	if err := plane.ReportEvent(ctx, req.ID, agentbridge.Event{Kind: agentbridge.EventTextDelta, Text: "Only answer"}); err == nil {
 		t.Fatal("expected transition delivery failure")
 	}
@@ -76,6 +76,26 @@ func TestAnswerCompletionRequiresTextOrVerifiedResult(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestProgressWithoutParentAnswerCannotCompleteAssignment(t *testing.T) {
+	fake, plane, req := newTextDeltaFixture(t)
+	ctx := context.Background()
+	if err := plane.ReportEvent(ctx, req.ID, agentbridge.Event{Kind: agentbridge.EventProgress, Text: "Preparing the summary"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := plane.CompleteTask(ctx, req.ID, agentbridge.Result{Status: agentbridge.ResultCompleted}); err != nil {
+		t.Fatal(err)
+	}
+	last := fake.events[len(fake.events)-1]
+	if last.State != assignmentcontract.AssignmentFailed || last.EventType != assignmentcontract.EventAssignmentFailed || !strings.Contains(last.Message, "without an answer") {
+		t.Fatalf("progress became a completed answer: %+v", last)
+	}
+	for _, event := range fake.events {
+		if event.EventType == assignmentcontract.EventAssignmentCompleted {
+			t.Fatalf("published completion without a parent answer: %+v", event)
+		}
 	}
 }
 

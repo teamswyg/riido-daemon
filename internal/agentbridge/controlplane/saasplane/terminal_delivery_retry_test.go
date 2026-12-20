@@ -16,7 +16,7 @@ import (
 // the HTTP retry budget. The next supervisor attempt must replay the same key.
 func TestTerminalDeliveryKeepsKeyAfterExhaustedHTTPRetries(t *testing.T) {
 	fake, plane, req := newTextDeltaFixture(t)
-	plane.client = &http.Client{Transport: &lostTerminalAcknowledgements{remaining: 3}}
+	plane.client = &http.Client{Transport: &lostTerminalAcknowledgements{remaining: 3, next: plane.client.Transport}}
 	result := agentbridge.Result{Status: agentbridge.ResultCompleted, Output: "Finished answer"}
 	if err := plane.CompleteTask(context.Background(), req.ID, result); err == nil {
 		t.Fatal("expected exhausted transport retries")
@@ -38,10 +38,13 @@ func TestTerminalDeliveryKeepsKeyAfterExhaustedHTTPRetries(t *testing.T) {
 	}
 }
 
-type lostTerminalAcknowledgements struct{ remaining int }
+type lostTerminalAcknowledgements struct {
+	remaining int
+	next      http.RoundTripper
+}
 
 func (t *lostTerminalAcknowledgements) RoundTrip(r *http.Request) (*http.Response, error) {
-	response, err := http.DefaultTransport.RoundTrip(r)
+	response, err := t.next.RoundTrip(r)
 	if err != nil || t.remaining == 0 {
 		return response, err
 	}
