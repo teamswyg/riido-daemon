@@ -26,7 +26,7 @@ func (c contextIO) runUserTree(raw []string) error {
 	if slices.ContainsFunc([]string{"--cursor", "--page", "--budget"}, args.HasValue) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "작업 계층 조회는 범위·페이지 옵션을 지원하지 않습니다", "작업 ID와 팀 ID 또는 표시 키와 워크스페이스/팀 범위를 지정하세요. 하위 작업은 서버가 최대 10개 선택합니다"))
 	}
-	work, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	work, team, cliErr := relatedWorkTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}
@@ -37,7 +37,11 @@ func (c contextIO) runUserTree(raw []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 
-	if version, _ := userLocatorVersion(args); version == 2 {
+	version, err := relatedReadVersion(ctx, session, &args, work, team)
+	if err != nil {
+		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
+	if version == 2 {
 		tree, err := session.TreeV2(ctx, userV2Reference(args, work, team))
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
@@ -59,7 +63,7 @@ func (c contextIO) runUserTree(raw []string) error {
 	}
 	tree, err := session.Tree(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "tree": tree})
 	if tree.ContextStatus == "partial" {

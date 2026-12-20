@@ -47,3 +47,35 @@ func TestWorkOptionsProjectUpdatedAt(t *testing.T) {
 		t.Fatal(err, h.stdout.String(), h.stderr.String())
 	}
 }
+
+func TestWorkOptionScopeGuidance(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		hint string
+	}{
+		{[]string{"projects", "--team-id", "t1"}, "--team-id를 빼고"},
+		{[]string{"milestones", "--team-id", "t1"}, "--team-id를 빼고"},
+		{[]string{"teams", "--with-updated-at"}, "projects와 milestones"},
+		{[]string{"labels"}, "work options teams"},
+	} {
+		h := newContextHarness(t, nil)
+		args := append([]string{"options", "--workspace", "w1", "--json"}, tc.args...)
+		if err := runWork(h.io, args); err == nil || !strings.Contains(h.stdout.String(), tc.hint) {
+			t.Errorf("%v: %s %v", tc.args, h.stdout, err)
+		}
+	}
+}
+
+func TestWorkDiscoveryHelp(t *testing.T) {
+	for _, tc := range []struct{ command, hint string }{
+		{"options", "<teams|projects|milestones> --workspace"},
+		{"options", "<members|statuses|labels|priorities|estimates> --workspace <ID> --team-id"},
+		{"options", "work list --archived"},
+		{"delete", "터미널 대기가 끝난 뒤에도"},
+	} {
+		h := newContextHarness(t, nil)
+		if err := runWork(h.io, []string{tc.command, "--help"}); err != nil || !strings.Contains(h.stderr.String(), tc.hint) {
+			t.Errorf("%s help missing %q (%v)", tc.command, tc.hint, err)
+		}
+	}
+}

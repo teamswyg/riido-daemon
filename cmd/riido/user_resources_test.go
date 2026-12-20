@@ -121,7 +121,7 @@ func TestUserResourcesActualHTTPInlineAndDeferred(t *testing.T) {
 			service, calls := resourceHTTPFixture(t, deferred, 200)
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			if err := runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--json"}); err != nil {
+			if err := runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"}); err != nil {
 				t.Fatal(err)
 			}
 			env := decodeEnvelope(t, h.stdout.Bytes())
@@ -156,7 +156,7 @@ func TestUserResourcesTextEscapesRemoteValues(t *testing.T) {
 	service, _ := resourceHTTPFixture(t, false, 200)
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	if err := runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one"}); err != nil {
+	if err := runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1"}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.ContainsRune(h.stdout.String(), '\x1b') || strings.Contains(h.stdout.String(), "\n가짜 줄") || !strings.Contains(h.stdout.String(), "external.example") {
@@ -170,7 +170,7 @@ func TestUserResourcesContinuationPermissionAndRateErrors(t *testing.T) {
 			service, calls := resourceHTTPFixture(t, true, tc.status)
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			if got := exitCodeOf(t, runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--json"})); got != tc.exit {
+			if got := exitCodeOf(t, runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"})); got != tc.exit {
 				t.Fatalf("exit=%d", got)
 			}
 			env := decodeEnvelope(t, h.stdout.Bytes())
@@ -191,7 +191,7 @@ func TestUserResourcesModeAndArgumentsBeforeCredentials(t *testing.T) {
 		{"agent", agentVars(), []string{"list", "--work", "RIID-1"}, 8},
 		{"missing", nil, []string{"list"}, 2},
 		{"unscoped-key", nil, []string{"list", "--work", "RIID-1"}, 2},
-		{"cursor", nil, []string{"list", "--work", "work-one", "--team-id", "team-one", "--cursor", "x"}, 8},
+		{"cursor", nil, []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--cursor", "x"}, 8},
 		{"unknown", nil, []string{"get"}, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestUserResourcesLimitPreservesExecutableOriginalVersion(t *testing.T) {
 	service, calls, version := resourceHTTPFixtureWithPadding(t, true, http.StatusOK, strings.Repeat("x", 16<<20))
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	err := runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--json"})
+	err := runResource(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"})
 	if got := exitCodeOf(t, err); got != 9 {
 		t.Fatalf("exit=%d", got)
 	}

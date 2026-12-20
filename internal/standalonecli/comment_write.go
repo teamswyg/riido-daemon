@@ -74,8 +74,8 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 		if target.ID != work || (target.ComponentType != "task" && target.ComponentType != "subtask") {
 			return userapi.ErrInvalidRequest
 		}
-		if target.WorkspaceID != "" && workspace != "" && target.WorkspaceID != workspace {
-			return userapi.ErrInvalidResponse
+		if workspace != "" && (ref.Kind == contextcli.WorkRefID || target.WorkspaceID != "") && target.WorkspaceID != workspace {
+			return userapi.ErrPermission
 		}
 		if target.WorkspaceID != "" {
 			workspace = target.WorkspaceID

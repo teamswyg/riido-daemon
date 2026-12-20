@@ -13,7 +13,7 @@ import (
 
 func (c contextIO) runUserMeetingList(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--page", "--budget", "--query", "--from", "--until"}, AllowLimit: true}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--locator-version", "--page", "--budget", "--query", "--from", "--until"}, AllowLimit: true}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -27,7 +27,10 @@ func (c contextIO) runUserMeetingList(raw []string) error {
 	if slices.ContainsFunc([]string{"--cursor", "--page", "--budget", "--limit", "--query", "--from", "--until"}, args.HasValue) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "미팅 목록은 범위·페이지 옵션을 지원하지 않습니다", "작업 ID와 팀 ID 또는 표시 키와 워크스페이스/팀 범위를 지정하세요. 직접 연결된 미팅을 서버가 최대 5개 선택합니다"))
 	}
-	work, team, cliErr := userWorkTarget(args, args.Value("--work"))
+	if args.WorkURL != nil && args.WorkURL.Kind != "task" && args.WorkURL.Kind != "subtask" {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "작업 URL이 필요합니다", "프로젝트와 목표는 work get으로 조회하세요"))
+	}
+	work, team, cliErr := relatedWorkTarget(args, args.Value("--work"))
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}
@@ -37,7 +40,11 @@ func (c contextIO) runUserMeetingList(raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	list, err := session.Meetings(ctx, work, team, args.Workspace)
+	version, err := relatedReadVersion(ctx, session, &args, work, team)
+	if err != nil {
+		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
+	list, err := session.MeetingsForWork(ctx, work, team, args.Workspace, version)
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}

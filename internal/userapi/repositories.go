@@ -2,7 +2,10 @@ package userapi
 
 import "context"
 
-const repositoriesQuery = `query RiidoCLIRepositories($componentId:String!,$teamId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId){schemaVersion rootId teamId status works{id kind teamId reasons{kind relation source} repositories{id fullName isPrivate repositoryUrl source} github{id title number state htmlUrl updatedAt commentsCount aiShortSummary} partsStatus{name status complete} contentPage{` + readBodyFields + `}}}}`
+const (
+	repositoriesQuery   = `query RiidoCLIRepositories($componentId:String!,$teamId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId){schemaVersion rootId teamId status works{id kind teamId reasons{kind relation source} repositories{id fullName isPrivate repositoryUrl source} github{id title number state htmlUrl updatedAt commentsCount aiShortSummary} partsStatus{name status complete} contentPage{` + readBodyFields + `}}}}`
+	repositoriesQueryV2 = `query RiidoCLIRepositories($componentId:String!,$teamId:String!,$workspaceId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId,workspaceId:$workspaceId,locatorVersion:2){schemaVersion workspaceId rootId teamId status works{id kind workspaceId teamId reasons{kind relation source} repositories{id fullName isPrivate repositoryUrl source} github{id title number state htmlUrl updatedAt commentsCount aiShortSummary} partsStatus{name status complete} contentPage{` + readBodyFields + `}}}}`
+)
 
 type LinkedRepository struct {
 	ID            string  `json:"id"`
@@ -34,7 +37,18 @@ type RepositoryList struct {
 }
 
 func (r Reader) Repositories(ctx context.Context, id, teamID string) (*RepositoryList, error) {
-	m, err := r.readWorkMetadata(ctx, id, teamID, repositoriesQuery, []string{"repositories", "github"})
+	return r.repositoriesFor(ctx, id, teamID, nil)
+}
+
+func (r Reader) RepositoriesInWorkspace(ctx context.Context, l WorkLocator) (*RepositoryList, error) {
+	if !l.valid() || l.TeamID == nil {
+		return nil, ErrInvalidRequest
+	}
+	return r.repositoriesFor(ctx, l.ID, *l.TeamID, &l)
+}
+
+func (r Reader) repositoriesFor(ctx context.Context, id, teamID string, l *WorkLocator) (*RepositoryList, error) {
+	m, err := r.readWorkMetadata(ctx, id, teamID, l, repositoriesQuery, []string{"repositories", "github"})
 	if err != nil {
 		return nil, err
 	}

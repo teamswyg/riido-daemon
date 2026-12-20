@@ -45,3 +45,11 @@ func (s *Service) submitProjectChange(ctx context.Context, q userauth.ProjectCha
 	})
 	return id, err
 }
+
+// MoveDestination resolves a workspace-owned destination independently of the
+// source task URL, with the same authenticated client and workspace.
+func (s *Service) MoveDestination(ctx context.Context, workspace, id string) (userapi.WorkV2, error) {
+	target := *s
+	target.workURL = nil
+	return target.WorkV2(ctx, userapi.WorkReferenceRequest{WorkspaceID: workspace, Reference: id, LocatorVersion: 2})
+}

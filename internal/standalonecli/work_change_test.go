@@ -154,10 +154,10 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	store.scope = userauth.WorkManageScope
 	store.write.credential.Scope = store.scope
 	markdown := "**검토**"
-	if _, err := service.ChangeWork(t.Context(), "UPDATE", "workspace-one", "team-one", "body-once", target, none, userauth.WorkFields{Description: &markdown}); err != nil {
+	if _, err := service.ChangeWork(t.Context(), "UPDATE", "workspace-one", "team-one", "body-once", target, none, userauth.WorkFields{Description: &markdown, ExpectedBodyRevision: bodyVersion}); err != nil {
 		t.Fatal(err)
 	}
-	if bodyReads != 1 || len(saves) != 3 || saves[2].ExpectedBodyRevision != bodyVersion || saves[2].Scope() != userauth.WorkManageScope || saves[2].Description == nil || *saves[2].Description != markdown {
+	if bodyReads != 0 || len(saves) != 3 || saves[2].ExpectedBodyRevision != bodyVersion || saves[2].Scope() != userauth.WorkManageScope || saves[2].Description == nil || *saves[2].Description != markdown {
 		t.Fatal("missing body revision or approval binding")
 	}
 	store.scope = userauth.WorkHierarchyScope

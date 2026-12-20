@@ -104,7 +104,7 @@ func completionCatalog() []clicompletion.Command {
 	user("work templates", "--workspace --team-id")
 	user("work template get", "--workspace --team-id")
 	user("work create", "--template-id --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--dry-run", "--prompt")
-	user("work update", "--add-member --remove-member --add-label --remove-label --estimate --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-estimate", "--clear-start-date", "--clear-end-date", "--dry-run", "--prompt")
+	user("work update", "--urgent --importance --expected-revision --add-member --remove-member --add-label --remove-label --estimate --workspace --team-id --title --description --description-file --parent --start-date --end-date --timezone --member-ids --label-ids --priority-id --priority-score --status-id --idempotency-key", "--clear-parent", "--clear-estimate", "--clear-start-date", "--clear-end-date", "--dry-run", "--prompt")
 	user("work delete", "--workspace --version", "--status", "--dry-run")
 	user("work delete-preview", "--workspace --page --limit --version")
 	for _, sub := range []workCommand{workCommandArchive, workCommandRestore} {
@@ -114,9 +114,10 @@ func completionCatalog() []clicompletion.Command {
 		user("work "+string(sub), "--workspace --team-id --status-id --idempotency-key", "--dry-run")
 	}
 	for _, sub := range []workCommand{workCommandList, workCommandMine} {
-		user("work "+string(sub), "--team --team-id --workspace --cursor --limit --member-id --status-id --label-id --project-id --start-from --start-through --due-from --due-through --timezone --sort")
+		user("work "+string(sub), "--team --team-id --workspace --cursor --limit --member-id --status-id --label-id --project-id --sprint-id --query --start-from --start-through --due-from --due-through --timezone --sort", "--archived")
 	}
-	for _, sub := range []workCommand{workCommandGet, workCommandBranch, workCommandTree, workCommandRelations} {
+	user("work get", "--team-id --team --workspace --fields")
+	for _, sub := range []workCommand{workCommandBranch, workCommandTree, workCommandRelations} {
 		user(string(mainCommandWork)+" "+string(sub), "--team-id --team --workspace")
 	}
 	user(string(mainCommandWork)+" "+string(workCommandComments), "--team-id --team --workspace --page --limit --kind --version")
@@ -125,7 +126,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor")
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
-	user("intake list", "--team-id --page --limit", "--closed")
+	user("intake list", "--team-id --page --limit --urgent --status --label-ids --created-by-ids", "--closed")
 	for _, cmd := range sprintWrites {
 		user("sprint "+cmd.name, "--workspace --team-id --idempotency-key "+strings.Join(cmd.fields, " "), "--dry-run")
 	}
@@ -173,7 +174,7 @@ func completionCatalog() []clicompletion.Command {
 	user("meeting card-convert", meetingWriteFlags+" --card-id --title", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" body", body+" --board-cursor --board-limit")
 	user(string(mainCommandMeeting)+" get", "--team-id --team --cursor --limit")
-	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace --query --from --until --page --limit")
+	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace --locator-version --query --from --until --page --limit")
 	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
 	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
@@ -184,7 +185,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandResource)+" delete", "--work --team-id --team --workspace --file-id --version", "--confirm", "--status")
 	user(string(mainCommandResource)+" download", "--work --team-id --team --workspace --file-id --output", "--overwrite")
 	for _, root := range []mainCommand{mainCommandResource, mainCommandRepo} {
-		user(string(root)+" list", "--work --team-id --team --workspace")
+		user(string(root)+" list", "--work --team-id --team --workspace --locator-version")
 	}
 	for _, sub := range []string{"list", "show"} {
 		user(string(mainCommandThread)+" "+sub, "--work --workspace --team-id --team")
@@ -234,29 +235,6 @@ func completionCatalog() []clicompletion.Command {
 		return nil
 	}})
 	result = append(result, clicompletion.Command{Path: string(mainCommandVersion)})
-	legacy := func(path, values string) {
-		cmd := clicompletion.Command{Path: path, Flags: []string{"--help", "-h"}, Values: map[string][]string{}}
-		for name := range strings.FieldsSeq(values) {
-			cmd.Values[name] = nil
-		}
-		result = append(result, cmd)
-	}
-	legacy(string(mainCommandServe), "--socket --transport --task-db")
-	for _, sub := range []apiCommand{apiCommandStatus, apiCommandTasks} {
-		legacy(string(mainCommandAPI)+" "+string(sub), "--socket --transport")
-	}
-	legacy(string(mainCommandAPI)+" "+string(apiCommandReviewDemo), "--channel --review-demo-consent-granted --socket --transport")
-	legacy(string(mainCommandTask)+" "+string(taskCommandList), "--task-db")
-	for _, root := range []mainCommand{mainCommandAPI, mainCommandTask} {
-		transport := "--task-db"
-		if root == mainCommandAPI {
-			transport = "--socket --transport"
-		}
-		base := transport + " --approval-id --provider --decision-llm --command-id --actor --source"
-		legacy(string(root)+" transition", base+" --to --event --reason")
-		legacy(string(root)+" evidence", base+" --command --exit-code --result --summary --validation-gate --provider-run-id --provider-run-result")
-		legacy(string(root)+" validate", base+" --command --workdir --timeout-seconds --validation-gate")
-	}
 	slices.SortFunc(result, func(a, b clicompletion.Command) int { return strings.Compare(a.Path, b.Path) })
 	return result
 }

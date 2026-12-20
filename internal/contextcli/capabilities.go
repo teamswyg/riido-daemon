@@ -100,7 +100,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		userOnly("auth transfer", "연결을 현재 기기로 옮기거나 중단된 전환을 복구합니다."),
 		userOnly("work receipt", "요청 키로 작업 저장 결과를 확인합니다."),
 		userOnly("work move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다."),
-		userOnly("work batch", "같은 팀의 작업을 최대 25개까지 미리 확인하고 변경합니다."),
+		userOnly("work batch", "같은 팀의 작업을 최대 25개까지 미리 확인하고 변경합니다. 일부만 처리되면 종료 코드 9와 항목별 저장 결과를 확인하세요."),
 		userOnly("meeting cards", "미팅 안건과 수정 버전을 조회합니다."),
 		userOnly("meeting links", "미팅에 저장된 링크를 조회합니다."),
 		userOnly("meeting create", "팀 미팅을 만듭니다."),
@@ -145,6 +145,9 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		userOnly("agents send", "본인이 시작한 실행에 후속 메시지를 보냅니다."),
 		userOnly("agents stop", "본인이 시작한 실행을 확인하고 중지합니다."),
 		{Name: "completion", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: "bash/zsh/fish/PowerShell 사용자 터미널용 정적 자동완성 스크립트; 자격·설정·API 접근 없음"},
+		userOnly("config link", "현재 폴더의 작업 범위를 지정합니다."),
+		userOnly("config target", "현재 폴더의 작업 범위를 확인합니다."),
+		userOnly("config unlink", "현재 폴더의 작업 범위 설정을 해제합니다."),
 		{Name: "config list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "비밀값 없는 프로필 설정·환경변수와 출처를 표시합니다"},
 		{Name: "config get", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "프로필 설정·환경변수에서 한 값을 표시합니다"},
 		{Name: "config set", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "local/staging/production 프로필의 비밀값 없는 설정; 자격·권한은 저장하지 않습니다"},
@@ -225,7 +228,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		commands = append(commands, agentRead("work "+sub))
 	}
 	commands = append(commands, CommandCapability{Name: "work create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "팀에 작업을 만들고 --template-id로 문서 템플릿을 적용할 수 있습니다."})
-	commands = append(commands, CommandCapability{Name: "work update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "제목·상태를 변경하거나 작업 관리 권한으로 본문·참여자·라벨·우선순위·추정치를 편집합니다."})
+	commands = append(commands, CommandCapability{Name: "work update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "제목·상태를 변경하거나 작업 관리 권한으로 본문·참여자·라벨·우선순위·추정치를 편집합니다. 본문에는 읽을 때의 --expected-revision이 필요합니다."})
 	for _, sub := range []string{"work start", "work done"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "워크스페이스 작업 권한으로 제목이나 팀 상태를 변경합니다."})
 	}

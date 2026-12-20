@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	commentTarget      = " --work <KEY|ID> --workspace <WORKSPACE-ID>|--team-id <TEAM-ID>"
+	commentOrigin      = "작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다. 서버가 댓글과 답글에 CLI 출처를 자동으로 표시합니다."
+	commentTarget      = " --work <KEY|ID> [--workspace <WORKSPACE-ID>] [--team-id <TEAM-ID>]"
 	commentOptions     = " --idempotency-key <KEY> [--dry-run] [--json]"
 	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT> [--once]" + commentOptions
 	commentReplyUsage  = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT> [--once]" + commentOptions
@@ -27,7 +28,7 @@ func runComment(c contextIO, raw []string) error {
 	requestID := contextcli.NewRequestID()
 	fail := func(e *contextcli.CLIError) error { return c.fail(wantsJSON(raw), requestID, e) }
 	if len(raw) == 0 || isHelpArg(raw[0]) {
-		fmt.Fprintln(c.stderr, commentUsage)
+		fmt.Fprintln(c.stderr, commentUsage, "\n"+commentOrigin)
 		return nil
 	}
 	action := raw[0]
@@ -57,7 +58,7 @@ func runComment(c contextIO, raw []string) error {
 		return fail(err)
 	}
 	if args.Help {
-		fmt.Fprintln(c.stderr, usage)
+		fmt.Fprintln(c.stderr, usage, "\n"+commentOrigin)
 		return nil
 	}
 	dryRun := args.Bool("--dry-run")
@@ -65,7 +66,7 @@ func runComment(c contextIO, raw []string) error {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "댓글 변경은 사용자 모드에서 실행하세요", "사용자 프로필로 실행하세요"))
 	}
 
-	target, team, err := userWorkTarget(args, args.Value("--work"))
+	target, team, err := scopedWorkTarget(args, args.Value("--work"), true)
 	if err != nil {
 		return fail(err)
 	}
@@ -107,7 +108,11 @@ func runComment(c contextIO, raw []string) error {
 		}
 		return fail(userAuthErrorFor(args, writeErr))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, result), func(w io.Writer, _ any) {
+	env := contextcli.NewEnvelope(requestID, result)
+	if dryRun && (action == "add" || action == "reply" || action == "update") {
+		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "COMMENT_SOURCE", Message: "서버가 본문 끝에 CLI 출처를 자동으로 표시합니다."})
+	}
+	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 		if result.Emoji != "" {
 			if result.DryRun {
 				fmt.Fprintf(w, "반응 미리보기 · 작업 %q · 댓글 %q · %s\n", result.WorkID, result.TargetCommentID, result.Emoji)

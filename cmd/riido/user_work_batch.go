@@ -34,6 +34,21 @@ func (c contextIO) runWorkBatch(raw []string) error {
 	if !valid {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeUsage, fmt.Sprintf("작업 1~%d개와 요청 키를 지정하고 미리보기 또는 확인을 선택하세요", standalonecli.MaxWorkBatchSize), workBatchUsage))
 	}
+	seen := make(map[string]bool)
+	for i, target := range q.Targets {
+		if seen[target] {
+			result := standalonecli.WorkBatchResult{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action, Count: len(q.Targets), DryRun: a.Bool("--dry-run")}
+			for j, ref := range q.Targets {
+				item := standalonecli.WorkBatchItem{Key: ref, Action: q.Action, Status: "not_attempted"}
+				if i == j {
+					item.Status, item.Code = "failed", "DUPLICATE_TARGET"
+				}
+				result.Items = append(result.Items, item)
+			}
+			return c.batchFailure(id, a, result, userapi.ErrInvalidRequest)
+		}
+		seen[target] = true
+	}
 	s, err := c.openUserSession(a)
 	if err != nil {
 		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
@@ -47,18 +62,37 @@ func (c contextIO) runWorkBatch(raw []string) error {
 	if err == nil {
 		return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { printWorkBatch(w, a, result) })
 	}
-	if errors.Is(err, userapi.ErrConflict) {
+	return c.batchFailure(id, a, result, err)
+}
+
+func (c contextIO) batchFailure(id string, a contextcli.Args, result standalonecli.WorkBatchResult, err error) error {
+	if len(result.Items) == 0 && errors.Is(err, userapi.ErrConflict) {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeConflict, "일괄 변경 대상이나 버전이 미리보기와 다릅니다", "같은 요청 키로 --dry-run을 다시 실행하세요"))
 	}
 	if len(result.Items) == 0 {
 		return c.fail(a.JSON, id, userCPReadError(a, err))
 	}
-	reason := userAuthErrorFor(a, err)
+	reason := userCPReadError(a, err)
+	for i, item := range result.Items {
+		if item.Status == "blocked" {
+			reason = contextcli.Fail(contextcli.CodeUsage, "일괄 변경할 수 없는 대상이 있습니다", "항목별 code와 현재 상태를 확인하고 해당 항목을 제외하세요")
+			break
+		}
+		if item.Code == "PREFLIGHT_FAILED" || item.Code == "DUPLICATE_TARGET" {
+			if item.Code == "DUPLICATE_TARGET" {
+				reason = contextcli.Fail(contextcli.CodeUsage, "같은 작업을 두 번 지정했습니다", "중복 대상을 제거하고 --dry-run을 다시 실행하세요")
+			} else {
+				result.Items[i].Code = string(reason.Code)
+			}
+			break
+		}
+	}
 	if errors.Is(err, standalonecli.ErrWriteRefreshRequired) {
 		reason = contextcli.Fail(contextcli.CodeAuthRequired, "쓰기 인증이 중단되어 일괄 변경을 멈췄습니다", "같은 대상과 요청 키로 --dry-run을 다시 실행하고 새 확인 값을 사용하세요. 이미 저장한 항목은 건너뜁니다")
 	}
 	if errors.Is(err, standalonecli.ErrBatchIncomplete) {
-		reason = unconfirmedChange("일부 작업의 저장을 확인할 수 없습니다", "같은 대상과 요청 키로 --dry-run 후 새 확인 값을 사용하세요. 저장된 항목은 건너뜁니다.")
+		reason = contextcli.Fail(contextcli.CodeIncomplete, "일부 작업을 저장하지 못했거나 결과를 확인할 수 없습니다", "항목별 code와 work receipt로 저장 결과를 확인하고 같은 대상과 요청 키로 --dry-run을 다시 실행하세요. 저장된 항목은 건너뜁니다.")
+		reason.NoRetry = true
 	}
 	if a.JSON {
 		env := contextcli.FailureEnvelope(id, reason)
@@ -90,12 +124,10 @@ func parseWorkBatch(a contextcli.Args) (standalonecli.WorkBatchRequest, bool) {
 			return q, false
 		}
 	}
-	seen := make(map[string]bool)
 	for _, v := range q.Targets {
-		if ref, e := contextcli.ParseWorkspaceWorkRef(v); e != nil || ref.Value != v || seen[v] {
+		if ref, e := contextcli.ParseWorkspaceWorkRef(v); e != nil || ref.Value != v {
 			return q, false
 		}
-		seen[v] = true
 	}
 	return q, true
 }
@@ -108,7 +140,7 @@ func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.Work
 			fmt.Fprintln(w, workReceiptFollowUp(args, result.WorkspaceID, result.TeamID, v.RequestKey))
 		}
 	}
-	if result.DryRun {
+	if result.DryRun && result.Confirmation != "" {
 		fmt.Fprintf(w, "같은 입력에서 --dry-run을 --confirm %s 로 바꾸면 실행합니다. 취소하려면 여기서 종료하세요.\n", result.Confirmation)
 	}
 }

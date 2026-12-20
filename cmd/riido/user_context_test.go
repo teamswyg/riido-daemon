@@ -33,7 +33,7 @@ func TestUserContextCallsFixedScopeAPIAndPreservesProductFields(t *testing.T) {
 	})
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	if err := runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--json"}); err != nil {
+	if err := runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"}); err != nil {
 		t.Fatal(err)
 	}
 	env := decodeEnvelope(t, h.stdout.Bytes())

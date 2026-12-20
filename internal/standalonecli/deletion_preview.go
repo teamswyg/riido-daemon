@@ -12,6 +12,10 @@ func (s *Service) PermanentDeletionPreview(ctx context.Context, ws, id string, p
 	return s.reader.PermanentDeletionPreview(ctx, ws, id, page, version)
 }
 
+func (s *Service) TrashWorkKeyPreview(ctx context.Context, ws, key string, page userapi.ActivityPagination, version string) (*userapi.DeletionPreview, error) {
+	return s.reader.TrashWorkKeyPreview(ctx, ws, key, page, version)
+}
+
 func (s *Service) PermanentDeletionCompleted(ctx context.Context, ws, id, version string) (bool, error) {
 	return s.reader.PermanentDeletionCompleted(ctx, ws, id, version)
 }

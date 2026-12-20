@@ -302,11 +302,11 @@ Git 저장소에서 `riido config link --workspace "$WORKSPACE_ID" --team-id "$T
 
 ## 파일이나 파이프로 작업 본문 입력
 
-작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 빈 파일로 수정하면 기존 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
+작업을 만들거나 수정할 때 `--description-file`에 Markdown 파일 경로를 지정하세요. 파이프로 전달한 본문은 `--description-file -`로 읽습니다. UTF-8로 작성한 128 KiB 이하의 본문을 마지막 줄바꿈까지 그대로 사용합니다. 기존 본문을 수정할 때는 처음 읽은 revision을 --expected-revision으로 전달하세요. 빈 파일을 저장하면 본문이 비워집니다. `--dry-run --json`의 `changes.description`에서 저장할 내용을 확인할 수 있습니다. 터미널에서 파이프로 실제 저장할 때 기기 본인 확인이 필요하면 `--prompt`를 추가하세요. 백그라운드 실행이나 `--no-input`에서는 승인 창을 열지 않습니다.
 
 ```sh
 riido work create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "회의 정리" --description-file notes.md --dry-run --json --profile staging
-cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --dry-run --json --profile staging
+cat notes.md | riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --description-file - --expected-revision "$REVISION" --dry-run --json --profile staging
 ```
 
 ## 개발 빌드 · 작업 간 관계 연결과 해제
@@ -403,7 +403,11 @@ riido intake approve "$INTAKE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_I
 
 원하는 한 줄의 미리보기를 확인한 뒤 `--dry-run`을 빼고 저장하세요. 기존 요청을 편집하거나 승인할 때는 해당 요청 ID가 필요합니다.
 
-`approve`는 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보낼 때는 --to backlog와 --section-id를 함께 지정하세요. reject와 cancel로 요청을 닫고 restore로 다시 엽니다. delete는 열린 요청이나 거절한 요청을 휴지통으로 옮깁니다.
+열린 대기 요청에서 `intake get --body`를 실행하면 편집기의 최신 본문을 조회합니다. 승인하거나 닫은 요청은 검토 당시 본문을 보여 줍니다. 본문이 필요 없으면 `--body`를 생략하세요.
+
+`approve`는 연결된 작업 또는 백로그의 종류와 ID를 반환합니다. 백로그로 보내려면 `--to backlog`를 사용하세요. 특정 섹션으로 보내려면 `--section-id`를 추가하세요. 생략하면 기본 섹션에 배치합니다.
+
+`cancel`과 `reject`는 모두 요청을 닫고 상태를 `rejected`로 저장합니다. `intake list --closed --status rejected`로 조회할 수 있습니다. `restore`로 다시 열 수 있습니다. `delete`는 열려 있거나 닫힌 미승인 요청을 휴지통으로 옮깁니다.
 
 ## 개발 빌드 · 백로그와 스프린트 관리
 
@@ -438,7 +442,7 @@ riido sprint add-work "$SPRINT_ID" --work-id "$WORK_ID" --team-id "$TEAM_ID" --w
 
 ## 개발 빌드 · 휴지통에서 영구 삭제
 
-휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 첫 페이지부터 다시 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 브라우저에서 취소하면 항목은 휴지통에 남습니다. 터미널에서 대기가 끝난 뒤에도 브라우저에서 승인할 수 있습니다. 완료 메시지를 받지 못했다면 --status로 확인하세요. --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
+휴지통의 프로젝트·목표·작업·하위 작업에 영구 삭제를 적용하면 어떤 항목이 영향을 받는지 미리 조회할 수 있습니다. 휴지통 밖의 하위 항목도 따로 표시됩니다. 결과가 여러 페이지면 첫 페이지의 버전을 다음 페이지에 전달하세요. 목록이 바뀌면 --version 없이 work delete-preview로 첫 페이지부터 다시 확인하세요. 휴지통에 없으면 이미 복원하거나 영구 삭제했는지 확인하세요. 휴지통 밖 하위 항목을 먼저 정리한 후 미리보기의 version으로 브라우저 승인을 요청하세요. 브라우저에서 취소하면 항목은 휴지통에 남습니다. 확인 주소는 일회용 승인 수단이 아닙니다. 같은 주소를 다시 열어도 요청한 계정으로 로그인해 대상과 버전을 확인하고 직접 승인해야 합니다. --status의 completed가 false이면 아직 삭제 완료 기록이 없으며 취소와 대기를 구별할 수 없습니다. 터미널에서 대기가 끝난 뒤에도 브라우저에서 승인할 수 있습니다. 완료 메시지를 받지 못했다면 --status로 확인하세요. --no-input 또는 --json을 사용하면 승인 주소를 출력합니다.
 
 ```sh
 riido work delete-preview "$DELETED_ID" --workspace "$WORKSPACE_ID" --json --profile staging
@@ -573,7 +577,7 @@ riido comment react --work "$WORK_ID" --team-id "$TEAM_ID" --comment-id "$COMMEN
 
 ## 개발 빌드 · 미팅 검색과 반복 일정 설정
 
-연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다.
+연결된 작업이 없어도 팀의 미팅을 찾을 수 있습니다. 제목 일부와 UTC 날짜 범위로 검색한 뒤, 같은 제목의 미팅은 ID와 시작 시각으로 구분하세요. 다음 페이지 번호는 --json 출력의 next_page에서 확인할 수 있습니다. CLI로 작업을 연결하거나 해제한 후 열어 둔 화면에 이전 목록이 보이면 새로고침하세요. `riido meeting list --work <작업-ID> --team-id <팀-ID>`로 연결된 회의를 조회할 수 있습니다. 제목을 바꿀 때는 처음 확인한 updatedAt을 --expected-updated-at에 넣으세요. 충돌하면 `riido meeting get <미팅-ID> --team-id <팀-ID> --json`에서 제목과 `data.meeting.details.updatedAt`을 다시 확인하고 변경 내용을 검토하세요.
 
 ```sh
 riido meeting list --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --query '스탠드업' --from 2026-12-01 --until 2026-12-09 --page 1 --limit 20 --json --profile staging
@@ -672,7 +676,7 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 ## 개발 빌드 · 여러 작업을 확인한 뒤 한 번에 변경하기
 
-work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다.
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
 
 ```sh
 riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
@@ -797,3 +801,37 @@ browser_handoffs와 desktop_handoffs는 각각 브라우저와 Riido Desktop에 
 auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 로그인 교체, refreshed는 토큰 갱신입니다. new_approval은 새 쓰기 동의, approval_reused는 기존 동의 재사용입니다. 각각 한 명령에서 여러 번 발생해도 한 번으로 셉니다. OS 확인 창의 노출 횟수와는 차이가 있습니다.
 
 지정 폴더 아래 riido-cli-usage-v1에 UTC 날짜별로 하루 약 4MiB까지 기록합니다. 다음 기록 때 최근 7일 이전 파일을 지웁니다. 환경 변수를 해제하면 기록이 멈추며 기존 파일은 해당 폴더에서 직접 지울 수 있습니다.
+
+## 기존 작업 본문을 안전하게 수정하기
+
+편집하기 전에 riido document get <작업-ID> --kind component --team-id <팀-ID> --json으로 본문과 revision을 함께 읽으세요. 본문을 저장할 때는 읽어 둔 값을 work update의 --expected-revision에 넣습니다. 직접 입력, 파일과 표준 입력, 빈 본문에도 필요합니다. 충돌하면 새 본문을 읽고 변경을 합쳐서 저장하세요. 버전만 최신 값으로 바꾸면 다른 사람의 수정이 사라질 수 있습니다.
+
+제목·상태와 일정·추정치는 work update 한 번으로 요청할 수 있습니다. 저장 결과는 단계별로 확인하세요. 상위 작업 변경이나 해제는 따로 요청하세요. 프로젝트를 해제하면 목표와 상위 작업 연결이 풀릴 수 있으니 work tree로 관계를 먼저 확인하세요.
+
+## 자동화에서 결과를 다시 확인하기
+
+work search는 한 페이지 안에서 입력한 작업 번호와 일치하는 항목을 먼저 보여 줍니다. 다음 페이지는 page.next_cursor 또는 data.search.nextCursor로 이어 읽으세요. complete는 검색이 끝났는지를 나타냅니다. 개별 작업의 완료 여부는 isDone과 상태를 함께 확인하세요. 후속 조회가 중단되면 지금까지 읽은 결과와 종료 코드 9를 반환합니다. 불일치 경고가 뜨면 작업을 다시 실행하지 말고 팀에 상태를 확인하세요.
+
+work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 저장은 결과에 표시된 각 항목의 idempotencyKey를 사용하세요. 댓글·답글은 같은 대상·본문·키로만 재시도하세요. 서버가 본문 끝에 CLI 출처를 표시합니다. 에이전트 후속 대화에는 해당 실행의 thread_id, assignment_id, run_id가 필요합니다. 중지 결과를 못 받았다면 같은 실행의 ID와 처음 사용한 요청 키로 agents stop을 다시 요청하세요. 종료된 실행에 새 지시를 보낼 때는 새 요청 키로 agents start를 사용하세요.
+
+권한 거절과 한도 초과는 재로그인으로 해결되지 않을 수 있습니다. PERMISSION_DENIED가 나오면 계정과 팀의 권한을 확인하세요. 작업을 저장할 때 RATE_LIMITED와 retryable=false가 함께 나오면 자동 재시도를 멈추고 워크스페이스 요금제와 사용량을 확인하세요. 응답을 받지 못했다면 먼저 저장 여부를 확인하세요. 429는 서버가 알려 준 대기 시간을 지키고, 503은 잠시 후 같은 입력과 키로만 재시도하세요. 마지막 실패의 종료 코드를 호출자에게 전달하세요.
+
+대기 생성에는 --urgent와 --label-ids를 쓸 수 있습니다. intake list는 --status, --urgent, --label-ids, --created-by-ids를 지원합니다. 백로그의 긴급도와 중요도는 context get 응답의 backlogDetails에서 확인합니다. 일반 작업은 work get에서 두 값을 확인합니다. 보관한 작업은 work list --archived로 조회한 뒤 work restore로 복원합니다. 휴지통 항목은 work delete-preview에 작업 번호 또는 항목 ID를 입력해 확인하세요. 작업 번호 조회는 미리보기만 지원합니다. 영구 삭제는 확인한 targetId와 version으로 work delete를 실행해 브라우저에서 한 건씩 승인합니다. 버전이 달라졌다면 이전 승인 링크를 재사용하지 마세요.
+
+## 작업의 관계와 계획을 함께 확인하기
+
+작업 트리와 브랜치, 맥락, 연결된 저장소·자료·회의 목록은 기본적으로 워크스페이스 기준으로 조회합니다. work get --fields id,title,canEdit처럼 필요한 항목만 출력할 수 있습니다.
+
+작업을 옮기기 전에 `work move --dry-run`으로 현재 연결과 예상 연결을 비교하세요. JSON의 `currentRelations`와 `expectedRelations`에 상위 작업, 프로젝트, 목표를 표시합니다. 상위 작업과 프로젝트가 달라지면 그 연결이 풀립니다. 상위 작업만 해제하려면 `work update --clear-parent`를 사용하세요.
+
+하위 작업은 상위 작업과 같은 프로젝트로 이동합니다. 새 프로젝트에서도 유효한 기존 목표는 유지하고, 이전 프로젝트에만 속한 목표는 해제합니다. 상위 작업의 새 목표가 하위 작업에 자동으로 지정되지는 않습니다. 저장 후 `work activity`에서 직접 옮긴 작업의 연결 변경을 확인할 수 있습니다.
+
+현재 스프린트의 진행률은 같은 스프린트 상세에서 확인합니다. sprint create --dry-run에서 예정 기간을 확인하세요. work list --sprint-id로 연결된 작업을, --archived로 보관한 작업만 조회합니다. work options에서 teams, projects, milestones를 조회할 때는 --team-id를 빼세요. members, statuses, labels, priorities, estimates는 팀 ID가 필요합니다. --query로 작업 번호 또는 제목을 검색합니다. 다음 페이지에서도 같은 필터를 유지하세요.
+
+work update에서 --urgent와 --importance로 긴급도와 중요도를 변경합니다. --add-label 또는 --remove-label을 반복해 라벨을 여러 개 선택할 수 있습니다. 제목·기간·추정치를 함께 요청하면 권한별로 나누어 저장합니다. 일부만 성공하면 각 단계의 상태와 키로 저장 결과를 확인하세요. 본문은 읽었던 버전으로 따로 저장하세요.
+
+자동화에서는 AUTH_REQUIRED 오류와 함께 warnings의 코드를 확인하세요. LOGIN_REQUIRED는 로그인, REAUTH_REQUIRED는 재인증, WRITE_CONSENT_REQUIRED는 현재 워크스페이스의 쓰기 승인, DEVICE_CONFIRMATION_REQUIRED는 기기 확인이 필요합니다. 일반 조회에서 대기 시간이 없는 502·503·504 응답은 남은 시간이 충분하면 한 차례만 다시 조회합니다. 쓰기 요청은 자동으로 반복하지 않습니다.
+
+일반 작업 댓글·답글의 body에는 저장된 HTML이 유지됩니다. 서버가 붙이는 CLI 표시 형식과 일치하면 inputText에 표시를 제외한 텍스트를, sourceLabel에 출처 문구를 제공합니다. 이 문구는 작성자나 사용 도구를 증명하지 않습니다.
+
+work search에서 정확한 작업 번호가 첫 페이지에 없고 다음 페이지가 남아 있으면 현재 권한으로 번호를 직접 확인합니다. 찾은 결과는 exactMatch에 별도로 표시합니다. search.items와 nextCursor는 기존 페이지 범위를 유지합니다. 일괄 저장 후에는 같은 작업 목록·동작·요청 키로 work batch --dry-run을 다시 실행해 작업별 저장 결과를 확인하세요.

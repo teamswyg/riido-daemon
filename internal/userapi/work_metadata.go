@@ -18,6 +18,7 @@ type workMetadata struct {
 }
 
 type metadataWork struct {
+	WorkspaceID string `json:"workspaceId"`
 	workMetadata
 	ID          string             `json:"id"`
 	Kind        string             `json:"kind"`
@@ -33,12 +34,13 @@ type workMetadataResult struct {
 	Version  *string
 }
 
-func (r Reader) readWorkMetadata(ctx context.Context, id, teamID, query string, names []string) (*workMetadataResult, error) {
+func (r Reader) readWorkMetadata(ctx context.Context, id, teamID string, locator *WorkLocator, query string, names []string) (*workMetadataResult, error) {
 	if id == "" || teamID == "" {
 		return nil, ErrInvalidResponse
 	}
 	var data struct {
 		Scope *struct {
+			WorkspaceID   string          `json:"workspaceId"`
 			SchemaVersion string          `json:"schemaVersion"`
 			RootID        string          `json:"rootId"`
 			TeamID        string          `json:"teamId"`
@@ -46,17 +48,31 @@ func (r Reader) readWorkMetadata(ctx context.Context, id, teamID, query string, 
 			Works         []*metadataWork `json:"works"`
 		} `json:"getComponentReadScope"`
 	}
-	if err := r.read(ctx, query, map[string]string{"componentId": id, "teamId": teamID}, &data); err != nil {
+	vars := map[string]string{"componentId": id, "teamId": teamID}
+	schema := ReadScopeSchemaVersion
+	if locator != nil {
+		vars["workspaceId"] = locator.WorkspaceID
+		schema = "riido-read-scope.v2"
+		switch query {
+		case repositoriesQuery:
+			query = repositoriesQueryV2
+		case resourcesQuery:
+			query = resourcesQueryV2
+		default:
+			return nil, ErrInvalidRequest
+		}
+	}
+	if err := r.read(ctx, query, vars, &data); err != nil {
 		return nil, err
 	}
 	scope := data.Scope
-	if scope == nil || scope.SchemaVersion != ReadScopeSchemaVersion || scope.RootID != id || scope.TeamID != teamID || (scope.Status != "available" && scope.Status != "partial") {
+	if scope == nil || scope.SchemaVersion != schema || locator != nil && scope.WorkspaceID != locator.WorkspaceID || scope.RootID != id || scope.TeamID != teamID || (scope.Status != "available" && scope.Status != "partial") {
 		return nil, ErrInvalidResponse
 	}
 	var root *metadataWork
 	seen := map[string]bool{}
 	for _, work := range scope.Works {
-		if work == nil || work.ID == "" || work.TeamID == "" || !validBodyResourceKind(work.Kind) || work.Kind == "" || work.Kind == "meeting" || seen[work.Kind+":"+work.ID] || !validScopeReasons(work.Reasons) {
+		if work == nil || work.ID == "" || (locator == nil && work.TeamID == "") || (locator != nil && work.WorkspaceID != locator.WorkspaceID) || !validBodyResourceKind(work.Kind) || work.Kind == "" || work.Kind == "meeting" || seen[work.Kind+":"+work.ID] || !validScopeReasons(work.Reasons) {
 			return nil, ErrInvalidResponse
 		}
 		seen[work.Kind+":"+work.ID] = true
@@ -79,7 +95,7 @@ func (r Reader) readWorkMetadata(ctx context.Context, id, teamID, query string, 
 	metadata := root.workMetadata
 	var version *string
 	if root.ContentPage != nil {
-		metadata, err = r.workMetadata(ctx, id, teamID, root.ContentPage)
+		metadata, err = r.workMetadataFor(ctx, id, teamID, root.ContentPage, locator)
 		if err != nil {
 			return nil, err
 		}

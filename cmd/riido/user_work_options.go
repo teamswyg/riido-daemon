@@ -35,12 +35,25 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if len(args.Positionals) == 1 {
 		q.Kind = args.Positionals[0]
 	}
-	if (q.Kind == "members" || q.Kind == "statuses" || q.Kind == "labels" || q.Kind == "priorities" || q.Kind == "estimates") && !args.HasValue("--team-id") && settings != nil {
-		q.TeamID = settings.resolved.Team
+	switch q.Kind {
+	case "teams", "projects", "milestones":
+		if args.HasValue("--team-id") {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스 목록에는 팀 ID를 지정할 수 없습니다", "--team-id를 빼고 --workspace로 조회하세요"))
+		}
+	case "members", "statuses", "labels", "priorities", "estimates":
+		if !args.HasValue("--team-id") && settings != nil {
+			q.TeamID = settings.resolved.Team
+		}
+		if q.TeamID == "" {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "이 목록은 팀 ID가 필요합니다", "work options teams로 팀 ID를 찾아 --team-id로 지정하세요"))
+		}
+	}
+	if q.WithUpdatedAt && q.Kind != "projects" && q.Kind != "milestones" {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "--with-updated-at는 projects와 milestones에서만 사용할 수 있습니다", "--with-updated-at를 빼고 다시 조회하세요"))
 	}
 	q.Page, _ = strconv.Atoi(pagination.Page)
 	q.Limit, _ = strconv.Atoi(pagination.Limit)
-	if !q.Valid() || !pagination.Valid() || args.HasValue("--cursor") || args.HasValue("--team-id") && q.TeamID == "" {
+	if !q.Valid() || !pagination.Valid() || args.HasValue("--cursor") {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목록 종류와 워크스페이스·팀 또는 페이지 값을 확인하세요", "riido work options --help"))
 	}
 	session, err := c.openUserSession(args)

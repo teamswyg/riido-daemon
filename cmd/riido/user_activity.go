@@ -26,7 +26,7 @@ func (c contextIO) runUserActivity(raw []string) error {
 	if args.HasValue("--cursor") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "사용자 활동 조회는 cursor를 지원하지 않습니다", "--page와 --limit을 사용하세요"))
 	}
-	work, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	work, team, cliErr := workDetailTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}

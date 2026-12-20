@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -78,7 +79,7 @@ func (c contextIO) runMeetingEdit(spec meetingEditCommand, raw []string) error {
 	defer cancel()
 	saved, err := s.EditMeeting(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+		return c.fail(args.JSON, id, meetingEditError(args, q.Action, err))
 	}
 	data := map[string]any{"mode": "user", "completed": true, "action": q.Action}
 	if q.MeetingID != "" {
@@ -94,4 +95,28 @@ func meetingHelpCommands() []subHelp {
 		commands = append(commands, entry.subHelp)
 	}
 	return commands
+}
+
+func meetingEditError(args contextcli.Args, action string, err error) *contextcli.CLIError {
+	var apiErr *userauth.Error
+	if errors.As(err, &apiErr) {
+		switch apiErr.Code {
+		case "WORK_CHANGE_CONFLICT":
+			next := "미팅 목록과 기존 요청 키를 확인하고 변경 내용을 검토하세요."
+			switch action {
+			case "RENAME":
+				next = "riido meeting get <미팅-ID> --team-id <팀-ID> --json으로 제목과 data.meeting.details.updatedAt을 다시 읽고 변경 내용과 요청 키를 확인하세요."
+			case "EDIT_CARD":
+				next = "riido meeting cards <미팅-ID> --workspace <워크스페이스-ID> --team-id <팀-ID> --json으로 안건의 수정 버전과 내용을 다시 확인하세요."
+			}
+			return contextcli.Fail(contextcli.CodeConflict, "미팅이 변경됐거나 요청 키가 다른 내용에 사용됐습니다.", next)
+		case "WORK_CHANGE_DENIED":
+			return contextcli.Fail(contextcli.CodePermissionDenied, "미팅 변경 요청이 거절되었습니다.", "팀과 미팅 ID, 계정의 접근 권한을 확인하세요.")
+		case "WORK_CHANGE_INVALID":
+			return contextcli.Fail(contextcli.CodeUsage, "미팅 변경 요청이 올바르지 않습니다.", "입력한 미팅 정보와 변경 대상을 확인하세요.")
+		case "WORK_CHANGE_UNCONFIRMED":
+			return unconfirmedChange("미팅 저장 결과를 확인할 수 없습니다.", "미팅 목록이나 상세에서 저장 여부를 확인하세요. 재시도할 때는 같은 입력과 요청 키를 사용하세요.")
+		}
+	}
+	return userAuthErrorFor(args, err)
 }

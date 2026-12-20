@@ -20,7 +20,16 @@ func TestAdvisedReadRetry(t *testing.T) {
 		advice  string
 		calls   int
 	}{
-		{true, 429, "0", 2}, {false, 503, "0", 2}, {true, 503, "60", 1}, {false, 429, "-1", 1}, {false, 403, "0", 1},
+		{true, 502, "", 2},
+		{false, 503, "", 2},
+		{true, 504, "", 2},
+		{true, 429, "", 1},
+		{false, 503, "invalid", 1},
+		{true, 429, "0", 2},
+		{false, 503, "0", 2},
+		{true, 503, "60", 1},
+		{false, 429, "-1", 1},
+		{false, 403, "0", 1},
 	} {
 		t.Run(fmt.Sprint(tc), func(t *testing.T) {
 			var calls atomic.Int32

@@ -37,14 +37,17 @@ func TestAgentExecutionTargetBeforeWriteConsent(t *testing.T) {
 	for _, state := range []string{"stopping", "stopped", "completed", "failed", "unassigned", "", "unknown"} {
 		ended := parent
 		ended.AssignmentState = state
-		check("agent-stop", false, false, ended)
+		check("agent-stop", false, state == "stopped" || state == "stopping", ended)
+		check("agent-stop", true, false, ended)
 		check("agent-send", false, false, ended)
 	}
-	for _, field := range []string{"RequestedBy", "RunID", "AssignmentID", "AgentID", "TaskID"} {
+	for _, field := range []string{"RequestedBy", "ThreadID", "RunID", "AssignmentID", "AgentID", "TaskID"} {
 		wrong := parent
 		switch field {
 		case "RequestedBy":
 			wrong.RequestedBy = "other"
+		case "ThreadID":
+			wrong.ThreadID = "other"
 		case "RunID":
 			wrong.RunID = "other"
 		case "AssignmentID":
@@ -55,6 +58,8 @@ func TestAgentExecutionTargetBeforeWriteConsent(t *testing.T) {
 			wrong.TaskID = "other"
 		}
 		check("agent-send", false, false, wrong)
+		wrong.AssignmentState = "stopped"
+		check("agent-stop", false, false, wrong)
 	}
 	in.ThreadID, in.AssignmentID, in.RunID = child.ThreadID, child.AssignmentID, child.RunID
 	check("agent-stop", false, true, child, parent)

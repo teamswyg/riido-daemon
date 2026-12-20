@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
+	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
@@ -52,8 +54,32 @@ func (c contextIO) runUserSearch(raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
-	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "search": result})
-	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
+	found := prioritizeSearchKey(result.Items, q.NormalizedQuery())
+	data := map[string]any{"mode": "user", "live": true, "search": result}
+	var exact string
+	if !found && !result.Complete && q.Cursor == "" {
+		// A match beyond the scan window must not displace a paged item.
+		if ref, e := contextcli.ParseWorkRef(strings.ToUpper(q.NormalizedQuery())); e == nil && ref.Kind == contextcli.WorkRefKey {
+			match, lookupErr := session.ExactWorkKey(ctx, userapi.WorkReferenceRequest{WorkspaceID: q.WorkspaceID, Reference: ref.Value, LocatorVersion: q.LocatorVersion})
+			if lookupErr == nil && strings.EqualFold(match.Key, ref.Value) {
+				data["exactMatch"] = match
+				exact = cliui.Safe(match.Key + " · " + match.ID)
+			}
+		}
+	}
+	env := contextcli.NewEnvelope(requestID, data)
+	env.Page = &contextcli.Page{Limit: result.Limit, Truncated: !result.Complete}
+	if result.NextCursor != nil {
+		env.Page.NextCursor = *result.NextCursor
+	}
+	partial := !result.Complete && len(result.Items) < result.Limit && (!firstMatches || len(result.Items) == 0)
+	if partial {
+		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "SEARCH_INCOMPLETE", Message: "시간 제한 또는 후속 조회 실패로 일부만 검색했습니다. 같은 조건에 --cursor를 추가해 이어 읽으세요."})
+	}
+	err = c.succeed(args.JSON, env, func(w io.Writer, _ any) {
+		if exact != "" {
+			fmt.Fprintln(w, "번호 일치 · "+exact)
+		}
 		fmt.Fprintf(w, "워크스페이스 %q 검색 %q\n", result.WorkspaceID, result.Query)
 		for _, item := range result.Items {
 			fmt.Fprintf(w, "  %q ", item.Kind)
@@ -69,8 +95,8 @@ func (c contextIO) runUserSearch(raw []string) error {
 		if result.Complete && len(result.Items) == 0 {
 			fmt.Fprintln(w, "  검색 결과가 없습니다.")
 		}
-		if !result.Complete && len(result.Items) < result.Limit && (!firstMatches || len(result.Items) == 0) {
-			fmt.Fprintln(w, "검색할 작업이 많아 제한 시간 안에 끝까지 찾지 못했습니다. 지금까지 찾은 결과입니다.")
+		if partial {
+			fmt.Fprintln(w, "검색을 끝까지 마치지 못했습니다. 지금까지 찾은 결과입니다.")
 		}
 		if result.NextCursor != nil {
 			if q.LocatorVersion == 2 {
@@ -79,4 +105,20 @@ func (c contextIO) runUserSearch(raw []string) error {
 			fmt.Fprintf(w, "다음 페이지: 같은 --workspace, --query, --limit 값을 유지하고 --cursor %q 를 추가하세요.\n", *result.NextCursor)
 		}
 	})
+	if err == nil && partial {
+		return reportedExit{code: contextcli.ExitIncomplete}
+	}
+	return err
+}
+
+// Reorder the validated display page only. The cursor still belongs to the server.
+func prioritizeSearchKey(items []*userapi.WorkSearchItem, query string) bool {
+	for i, item := range items {
+		if item.Key != nil && strings.EqualFold(*item.Key, query) || item.KeyNumber != nil && strings.EqualFold(*item.KeyNumber, query) {
+			copy(items[1:i+1], items[:i])
+			items[0] = item
+			return true
+		}
+	}
+	return false
 }

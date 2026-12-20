@@ -10,12 +10,12 @@ import (
 func TestRootHelpHidesInternalCommands(t *testing.T) {
 	for _, flag := range []string{"--help", "-h"} {
 		out := captureHelpStderr(t, func() error { return run([]string{flag}) })
-		for _, command := range []string{"daemon", "bridge", "mwsd", "claude-permission-mcp"} {
+		for _, command := range []string{"daemon", "bridge", "mwsd", "claude-permission-mcp", "serve", "api", "task"} {
 			if strings.Contains(out, "riido "+command) {
 				t.Fatalf("%s exposes internal command %s", flag, command)
 			}
 		}
-		for _, command := range []string{"work", "context", "agents", "meeting", "auth", "whoami", "doctor", "capabilities", "serve", "api", "task", "version"} {
+		for _, command := range []string{"work", "context", "agents", "meeting", "auth", "whoami", "doctor", "capabilities", "version"} {
 			if !strings.Contains(out, "riido "+command) {
 				t.Fatalf("%s lost public command %s", flag, command)
 			}
@@ -25,7 +25,7 @@ func TestRootHelpHidesInternalCommands(t *testing.T) {
 
 func TestDirectDaemonHelpKeepsInternalCommands(t *testing.T) {
 	out := captureHelpStderr(t, func() error { return run([]string{"daemon", "--help"}) })
-	for _, command := range []string{"daemon start", "daemon stop", "bridge", "mwsd", "task list", "api"} {
+	for _, command := range []string{"daemon start", "daemon stop", "bridge", "mwsd", "task list", "task transition", "serve", "api"} {
 		if !strings.Contains(out, "riido "+command) {
 			t.Fatalf("direct help lost command %s", command)
 		}

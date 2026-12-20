@@ -2,35 +2,54 @@ package userauth
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 )
+
+func ValidWorkRevision(value string) bool {
+	if len(value) != 64 || strings.ToLower(value) != value {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
 
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
-	StartDate      *string   `json:"startDate,omitempty"`
-	EndDate        *string   `json:"endDate,omitempty"`
-	ClearStartDate bool      `json:"clearStartDate,omitempty"`
-	ClearEndDate   bool      `json:"clearEndDate,omitempty"`
-	Estimate       *int      `json:"estimate,omitempty"`
-	ClearEstimate  bool      `json:"clearEstimate,omitempty"`
-	PriorityID     *string   `json:"priorityId,omitempty"`
-	PriorityScore  *float64  `json:"priorityScore,omitempty"`
-	Title          *string   `json:"title,omitempty"`
-	TemplateID     *string   `json:"templateId,omitempty"`
-	Description    *string   `json:"description,omitempty"`
-	StatusID       *string   `json:"statusId,omitempty"`
-	AddMember      *string   `json:"addMember,omitempty"`
-	RemoveMember   *string   `json:"removeMember,omitempty"`
-	AddLabel       *string   `json:"addLabel,omitempty"`
-	RemoveLabel    *string   `json:"removeLabel,omitempty"`
-	MemberIDs      *[]string `json:"memberIds,omitempty"`
-	LabelIDs       *[]string `json:"labelIds,omitempty"`
+	ClearParent          bool      `json:"clearParent,omitempty"`
+	BacklogOnly          bool      `json:"backlogOnly,omitempty"`
+	Urgent               *string   `json:"urgent,omitempty"`
+	Importance           *int      `json:"importance,omitempty"`
+	ExpectedBodyRevision string    `json:"expectedBodyRevision,omitempty"`
+	StartDate            *string   `json:"startDate,omitempty"`
+	EndDate              *string   `json:"endDate,omitempty"`
+	ClearStartDate       bool      `json:"clearStartDate,omitempty"`
+	ClearEndDate         bool      `json:"clearEndDate,omitempty"`
+	Estimate             *int      `json:"estimate,omitempty"`
+	ClearEstimate        bool      `json:"clearEstimate,omitempty"`
+	PriorityID           *string   `json:"priorityId,omitempty"`
+	PriorityScore        *float64  `json:"priorityScore,omitempty"`
+	Title                *string   `json:"title,omitempty"`
+	TemplateID           *string   `json:"templateId,omitempty"`
+	Description          *string   `json:"description,omitempty"`
+	StatusID             *string   `json:"statusId,omitempty"`
+	AddMember            *string   `json:"addMember,omitempty"`
+	RemoveMember         *string   `json:"removeMember,omitempty"`
+	AddLabel             *string   `json:"addLabel,omitempty"`
+	RemoveLabel          *string   `json:"removeLabel,omitempty"`
+	MemberIDs            *[]string `json:"memberIds,omitempty"`
+	LabelIDs             *[]string `json:"labelIds,omitempty"`
 }
 
 func (fields WorkFields) HasAssignments() bool {
 	return fields.MemberIDs != nil || fields.LabelIDs != nil || fields.AddMember != nil || fields.RemoveMember != nil || fields.AddLabel != nil || fields.RemoveLabel != nil
+}
+
+func (fields WorkFields) HasPlanning() bool {
+	return fields.Estimate != nil || fields.ClearEstimate || fields.Urgent != nil || fields.Importance != nil
 }
 
 func (fields WorkFields) HasDates() bool {
@@ -39,23 +58,23 @@ func (fields WorkFields) HasDates() bool {
 
 type WorkChange struct {
 	WorkFields
-	ParentTaskID         *string `json:"parentTaskId,omitempty"`
-	Action               string  `json:"action"`
-	WorkspaceID          string  `json:"workspaceId"`
-	TeamID               string  `json:"teamId"`
-	ExpectedUserID       string  `json:"expectedUserId"`
-	ParentGrantID        string  `json:"parentGrantId"`
-	ComponentID          string  `json:"componentId,omitempty"`
-	ExpectedBodyRevision string  `json:"expectedBodyRevision,omitempty"`
-	ExpectedUpdatedAt    string  `json:"expectedUpdatedAt,omitempty"`
-	Key                  string  `json:"idempotencyKey"`
+	ParentTaskID   *string `json:"parentTaskId,omitempty"`
+	Action         string  `json:"action"`
+	WorkspaceID    string  `json:"workspaceId"`
+	TeamID         string  `json:"teamId"`
+	ExpectedUserID string  `json:"expectedUserId"`
+	ParentGrantID  string  `json:"parentGrantId"`
+	ComponentID    string  `json:"componentId,omitempty"`
+
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt,omitempty"`
+	Key               string `json:"idempotencyKey"`
 }
 
 func (change WorkChange) Scope() string {
-	if change.ParentTaskID != nil {
+	if change.ParentTaskID != nil || change.ClearParent {
 		return WorkHierarchyScope
 	}
-	if change.Action == "UPDATE" && (change.Estimate != nil || change.ClearEstimate) {
+	if change.Action == "UPDATE" && change.HasPlanning() {
 		return PlanningManageScope
 	}
 	if change.Action == "UPDATE" && change.HasDates() {
@@ -106,6 +125,15 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 	if status == http.StatusUnauthorized {
 		return "", ErrReauthRequired
 	}
+	if status == http.StatusConflict && (field == "applyCLIWorkChange" || field == "applyCLIMeetingEdit") {
+		return "", failure("WORK_CHANGE_CONFLICT")
+	}
+	if status == http.StatusTooManyRequests {
+		return "", failure("WORK_CHANGE_RATE_LIMITED")
+	}
+	if field == "applyCLIWorkChange" && status == http.StatusNotFound {
+		return "", failure("WORK_CHANGE_NOT_FOUND")
+	}
 	if status == http.StatusForbidden {
 		return "", failure("WORK_CHANGE_DENIED")
 	}
@@ -113,7 +141,8 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 		Data   map[string]string `json:"data"`
 		Errors []struct {
 			Extensions struct {
-				Code string `json:"code"`
+				Code   string `json:"code"`
+				Reason string `json:"reason"`
 			} `json:"extensions"`
 		} `json:"errors"`
 	}
@@ -126,7 +155,18 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 				return "", ErrReauthRequired
 			}
 		}
-		switch out.Errors[0].Extensions.Code {
+		ext := out.Errors[0].Extensions
+		if ext.Code == "permission_denied" && ext.Reason == "plan_limit_exceeded" {
+			return "", failure("WORK_CHANGE_LIMIT")
+		}
+		if field == "applyCLIWorkChange" && ext.Code == "not_found" {
+			return "", failure("WORK_CHANGE_NOT_FOUND")
+		}
+		switch ext.Code {
+		case "rate_limited":
+			return "", failure("WORK_CHANGE_RATE_LIMITED")
+		case "resource_exhausted", "plan_limit_exceeded":
+			return "", failure("WORK_CHANGE_LIMIT")
 		case "permission_denied", "not_found":
 			return "", failure("WORK_CHANGE_DENIED")
 		case "conflict":

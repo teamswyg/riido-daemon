@@ -27,7 +27,7 @@ func TestWorkBranchUsesOnlyTheRequestedRoot(t *testing.T) {
 				fmt.Fprintf(w, `{"data":{"getComponentReadScope":{"rootId":%q,"teamId":"team-one","works":[{"id":"work-two","kind":"component","summary":{"id":"work-two","branchName":"other"}},{"id":"work-one","kind":"component","summary":{"id":"work-one","branchName":%s}}]}}}`, tt.root, tt.value)
 			})
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			err := runWork(h.io, []string{"branch", "work-one", "--team-id", "team-one"})
+			err := runWork(h.io, []string{"branch", "work-one", "--team-id", "team-one", "--locator-version", "1"})
 			if (err == nil) != tt.ok || h.stdout.String() != tt.want || calls != 1 {
 				t.Fatalf("output=%q calls=%d err=%v", h.stdout.String(), calls, err)
 			}

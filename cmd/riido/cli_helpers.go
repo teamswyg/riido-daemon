@@ -20,11 +20,12 @@ func printRootUsage() { printCommandUsage(os.Stderr, false) }
 func printCommandUsage(w io.Writer, includeInternal bool) {
 	fmt.Fprintln(w, "usage:")
 	printContextUsage(w)
-	if includeInternal {
-		fmt.Fprintln(w, "  # daemon and local runtime (used by Riido Desktop)")
-	} else {
-		fmt.Fprintln(w, "  # local runtime commands (used by Riido Desktop)")
+	if !includeInternal {
+		fmt.Fprintln(w, "  riido version")
+		fmt.Fprintln(w, "  개인 모드와 에이전트 모드에서 사용할 수 있는 명령은 riido capabilities --json의 modes를 확인하세요.")
+		return
 	}
+	fmt.Fprintln(w, "  # daemon and local runtime (used by Riido Desktop)")
 	fmt.Fprintln(w, "  riido serve [--socket PATH] [--transport unix-socket|windows-named-pipe] [--task-db PATH]")
 	fmt.Fprintln(w, "  riido api <status|tasks> [--socket PATH] [--transport unix-socket|windows-named-pipe]")
 	fmt.Fprintln(w, "  riido api review-demo --channel CHANNEL --review-demo-consent-granted true|false [--socket PATH] [--transport unix-socket|windows-named-pipe]")
