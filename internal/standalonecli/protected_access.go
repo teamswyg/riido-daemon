@@ -35,14 +35,16 @@ func (s *ProtectedStore) accessNative() (protectedAccessNativeStore, bool) {
 	return native, ok
 }
 
-// LoadAccess implements userauth.AccessCache. Any decoding or binding doubt is
-// reported as unavailable so the manager falls back to the protected credential.
+// LoadAccess distinguishes a missing or unsupported cache from an unreadable record.
 func (s *ProtectedStore) LoadAccess(ctx context.Context) (userauth.AccessGrant, error) {
 	native, ok := s.accessNative()
 	if !ok {
-		return userauth.AccessGrant{}, securecredential.ErrUnavailable
+		return userauth.AccessGrant{}, userauth.ErrNotAuthenticated
 	}
 	raw, err := native.LoadAccess(ctx)
+	if errors.Is(err, securecredential.ErrUnsupported) {
+		return userauth.AccessGrant{}, userauth.ErrNotAuthenticated
+	}
 	if err != nil {
 		return userauth.AccessGrant{}, mapStorageError(err)
 	}

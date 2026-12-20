@@ -14,7 +14,7 @@ var (
 )
 
 func (s *Service) workspaceWriter(scope string) (*userauth.Client, error) {
-	return userauth.NewClient(userauth.Config{ClientID: "riido-cli", Resource: s.origin, Scopes: []string{scope}, HTTPClient: s.httpClient, Endpoints: userauth.Endpoints{AuthorizeURL: s.origin + "/oauth/authorize", TokenURL: s.origin + "/oauth/token", RevokeURL: s.origin + "/oauth/revoke"}})
+	return userauth.NewClient(userauth.Config{Rolling: userauth.RollingClient(), ClientID: "riido-cli", Resource: s.origin, Scopes: []string{scope}, HTTPClient: s.httpClient, Endpoints: userauth.Endpoints{AuthorizeURL: s.origin + "/oauth/authorize", TokenURL: s.origin + "/oauth/token", RevokeURL: s.origin + "/oauth/revoke"}})
 }
 
 func (s *Service) withWriteApproval(ctx context.Context, scope, workspace, parent string, submit func(*userauth.Client, userauth.Credential) error) error {
