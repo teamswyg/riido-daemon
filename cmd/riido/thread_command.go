@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -65,12 +66,19 @@ func runThread(c contextIO, raw []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	var result any
-	if raw[0] == "list" {
+	switch {
+	case limit > 0:
+		id := ""
+		if raw[0] == "show" {
+			id = args.Positionals[0]
+		}
+		result, err = session.ThreadPage(ctx, args.Workspace, work, team, id, userapi.ThreadPage{Limit: limit, Offset: offset, Cursor: args.Cursor})
+	case raw[0] == "list":
 		result, err = session.Threads(ctx, args.Workspace, work, team)
-	} else {
+	default:
 		result, err = session.Thread(ctx, args.Workspace, work, args.Positionals[0], team)
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, userapi.ErrThreadCursor) {
 		return c.fail(args.JSON, requestID, userCPReadError(args, err))
 	}
 	next, ok := pageHistory(result, offset, limit, args.Cursor)
@@ -91,7 +99,7 @@ func printThreadUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido thread list --work <ID> --workspace <WORKSPACE-ID> [--json]")
 	fmt.Fprintln(w, "  riido thread show <THREAD-ID> --work <ID> --workspace <WORKSPACE-ID> [--json]")
 	fmt.Fprintln(w, "    User work keys: --work <RIID-1234> with --workspace <WORKSPACE-ID> and/or --team-id <TEAM-ID>; configured scope defaults supported. Both scopes intersect. ID calls require workspace and ignore configured team.")
-	fmt.Fprintln(w, "    User mode uses a fresh task-scoped ticket; agent mode uses the active run and current requester access. Visible server-retained history, not all-time history. User: [--limit 1..100] [--cursor <nextCursor>] over the retained response. 16 MiB response limit.")
+	fmt.Fprintln(w, "    User mode uses a fresh task-scoped ticket; agent mode uses the active run and current requester access. Visible server-retained history, not all-time history. User: [--limit 1..100] [--cursor <nextCursor>] over the retained response. 16 MiB unpaged response limit. Paged reads stream messages with separate 16 MiB limits for metadata, each message and the page.")
 }
 
 func renderThreads(w io.Writer, result any) {
@@ -166,7 +174,7 @@ func pageHistory(result any, offset, limit int, cursor string) (string, bool) {
 	case *userapi.ThreadList:
 		return historyPage(&v.RetainedHistory, "", &v.Threads, offset, limit, cursor)
 	case *userapi.ThreadShow:
-		return historyPage(&v.RetainedHistory, v.Thread.ThreadID, &v.Thread.Messages, offset, limit, cursor)
+		return v.NextCursor, true
 	}
 	return "", false
 }
