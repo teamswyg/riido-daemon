@@ -1322,7 +1322,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work options workspace-members --workspace \"$WS\" --json\nriido work options teams --workspace \"$WS\" --json\nriido work options project-teams --workspace \"$WS\" --json\nriido work priorities \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --json\nriido backlog get \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --json\nriido work changes --workspace \"$WS\" --team-id \"$TEAM\" --start-date 2026-12-01 --end-date 2026-12-20 --page 1 --limit 50 --order desc --json"
+      "code": "riido work options workspace-members --workspace \"$WS\" --json --profile staging\nriido work options teams --workspace \"$WS\" --json --profile staging\nriido work options project-teams --workspace \"$WS\" --json --profile staging\nriido work priorities \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --json --profile staging\nriido backlog get \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --json --profile staging\nriido work changes --workspace \"$WS\" --team-id \"$TEAM\" --start-date 2026-12-01 --end-date 2026-12-20 --page 1 --limit 50 --order desc --json --profile staging"
     },
     {
       "kind": "heading",
@@ -1335,7 +1335,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido meeting edit \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --expected-updated-at \"$VERSION\" --online false --location 회의실 --start \"$START\" --end \"$END\" --dry-run"
+      "code": "riido meeting edit \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --expected-updated-at \"$VERSION\" --online false --location 회의실 --start \"$START\" --end \"$END\" --dry-run --profile staging"
     },
     {
       "kind": "heading",
@@ -1348,7 +1348,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work convert \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --to backlog --section-id \"$SECTION\" --dry-run\nriido backlog update \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --attributes '{\"startDate\":\"2026-12-21\",\"estimate\":3}' --dry-run\nriido intake update \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --attributes '{\"urgent\":\"high\",\"endDate\":null}' --dry-run"
+      "code": "riido work convert \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --to backlog --section-id \"$SECTION\" --dry-run --profile staging\nriido backlog update \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --attributes '{\"startDate\":\"2026-12-21\",\"estimate\":3}' --dry-run --profile staging\nriido intake update \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --attributes '{\"urgent\":\"high\",\"endDate\":null}' --dry-run --profile staging"
     },
     {
       "kind": "heading",
@@ -1384,7 +1384,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work trash \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --dry-run\nriido project edit \"$PROJECT\" --workspace \"$WS\" --expected-updated-at \"$VERSION\" --attributes '{\"teamIds\":[\"TEAM-ID\"],\"leadMemberId\":\"MEMBER-ID\"}' --dry-run\nriido project trash \"$PROJECT\" --workspace \"$WS\" --expected-updated-at \"$VERSION\" --dry-run\nriido milestone delete \"$MILESTONE\" --workspace \"$WS\" --expected-updated-at \"$VERSION\" --dry-run"
+      "code": "riido work trash \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --dry-run --profile staging\nriido project edit \"$PROJECT\" --workspace \"$WS\" --expected-updated-at \"$VERSION\" --attributes '{\"teamIds\":[\"TEAM-ID\"],\"leadMemberId\":\"MEMBER-ID\"}' --dry-run --profile staging\nriido project trash \"$PROJECT\" --workspace \"$WS\" --expected-updated-at \"$VERSION\" --dry-run --profile staging\nriido milestone delete \"$MILESTONE\" --workspace \"$WS\" --expected-updated-at \"$VERSION\" --dry-run --profile staging"
     },
     {
       "kind": "heading",
@@ -1397,7 +1397,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work search --workspace \"$WS\" --query \"로그인\" --team-ids \"$TEAM\" --component-types task,subtask --is-done false --include-snippet --search-mode all --json"
+      "code": "riido work search --workspace \"$WS\" --query \"로그인\" --team-ids \"$TEAM\" --component-types task,subtask --is-done false --include-snippet --search-mode all --json --profile staging"
     },
     {
       "kind": "heading",
@@ -1410,7 +1410,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work browse --workspace \"$WS\" --team-id \"$TEAM\" --type task --member-ids \"$M1,$M2\" --order-by totalPriorityScore --order desc --json\nriido work browse --workspace \"$WS\" --type project --archived --json\nriido work browse --workspace \"$WS\" --team-id \"$TEAM\" --type backlog --section-id \"$SECTION\" --query \"검색\" --order-by title --order asc --json\nriido intake list --team-id \"$TEAM\" --status accepted,rejected --urgent high,critical --order asc --json"
+      "code": "riido work browse --workspace \"$WS\" --team-id \"$TEAM\" --type task --member-ids \"$M1,$M2\" --order-by totalPriorityScore --order desc --json --profile staging\nriido work browse --workspace \"$WS\" --type project --archived --json --profile staging\nriido work browse --workspace \"$WS\" --team-id \"$TEAM\" --type backlog --section-id \"$SECTION\" --query \"검색\" --order-by title --order asc --json --profile staging\nriido intake list --team-id \"$TEAM\" --status accepted,rejected --urgent high,critical --order asc --json --profile staging"
     }
   ]
 }

@@ -841,12 +841,12 @@ work search에서 정확한 작업 번호가 첫 페이지에 없고 다음 페�
 개인 로그인의 현재 접근 권한으로 조회합니다. 워크스페이스의 담당자 후보는 workspace-members, 가입 팀은 teams, 프로젝트에 참여할 팀 후보는 project-teams를 사용합니다. 팀 작업의 우선순위 조회에는 팀 ID가 필요합니다. 프로젝트와 목표는 팀을 생략하세요. 변경 이력의 날짜만 입력하면 UTC 기준으로 해당 날짜를 포함합니다.
 
 ```sh
-riido work options workspace-members --workspace "$WS" --json
-riido work options teams --workspace "$WS" --json
-riido work options project-teams --workspace "$WS" --json
-riido work priorities "$ID" --workspace "$WS" --team-id "$TEAM" --json
-riido backlog get "$ID" --workspace "$WS" --team-id "$TEAM" --json
-riido work changes --workspace "$WS" --team-id "$TEAM" --start-date 2026-12-01 --end-date 2026-12-20 --page 1 --limit 50 --order desc --json
+riido work options workspace-members --workspace "$WS" --json --profile staging
+riido work options teams --workspace "$WS" --json --profile staging
+riido work options project-teams --workspace "$WS" --json --profile staging
+riido work priorities "$ID" --workspace "$WS" --team-id "$TEAM" --json --profile staging
+riido backlog get "$ID" --workspace "$WS" --team-id "$TEAM" --json --profile staging
+riido work changes --workspace "$WS" --team-id "$TEAM" --start-date 2026-12-01 --end-date 2026-12-20 --page 1 --limit 50 --order desc --json --profile staging
 ```
 
 ## 미팅 일정과 상세 정보
@@ -854,7 +854,7 @@ riido work changes --workspace "$WS" --team-id "$TEAM" --start-date 2026-12-01 -
 `meeting create`와 `meeting edit`은 `--description`, `--location`, `--online true|false`, `--all-day true|false`, `--color`, `--palette-id`를 받습니다. 편집 시 제목은 선택 사항입니다. `--clear-description`, `--clear-location`, `--clear-color`로 값을 비울 수 있습니다. 생략한 속성은 유지합니다. `meeting get`의 updatedAt을 확인한 후 실행하세요.
 
 ```sh
-riido meeting edit "$ID" --workspace "$WS" --team-id "$TEAM" --expected-updated-at "$VERSION" --online false --location 회의실 --start "$START" --end "$END" --dry-run
+riido meeting edit "$ID" --workspace "$WS" --team-id "$TEAM" --expected-updated-at "$VERSION" --online false --location 회의실 --start "$START" --end "$END" --dry-run --profile staging
 ```
 
 ## 백로그와 대기
@@ -862,9 +862,9 @@ riido meeting edit "$ID" --workspace "$WS" --team-id "$TEAM" --expected-updated-
 `work convert <ID> --to backlog|intake`는 작업 ID를 유지합니다. 백로그로 이동할 때만 `--section-id`를 선택할 수 있습니다. `intake review-unlink <ID> --review-id <UUID>`는 지정한 현재 검토와의 연결만 해제합니다. 백로그 라벨을 추가하거나 뺄 때는 `--add-label-ids`와 `--remove-label-ids`에 쉼표로 구분한 ID를 전달하세요. `--label-ids`는 전체를 교체합니다.
 
 ```sh
-riido work convert "$ID" --workspace "$WS" --team-id "$TEAM" --to backlog --section-id "$SECTION" --dry-run
-riido backlog update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"startDate":"2026-12-21","estimate":3}' --dry-run
-riido intake update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"urgent":"high","endDate":null}' --dry-run
+riido work convert "$ID" --workspace "$WS" --team-id "$TEAM" --to backlog --section-id "$SECTION" --dry-run --profile staging
+riido backlog update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"startDate":"2026-12-21","estimate":3}' --dry-run --profile staging
+riido intake update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"urgent":"high","endDate":null}' --dry-run --profile staging
 ```
 
 ## 추가 속성
@@ -887,10 +887,10 @@ riido intake update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"ur
 `work trash`는 하위 작업도 휴지통에 보냅니다. `project trash`는 프로젝트와 연결된 하위 항목까지 영향을 줍니다. 목표는 서버 정책상 **영구 삭제**되고 작업과의 연결도 해제됩니다. `milestone delete`와 `project trash` 실행 시 `--ack-milestone-deletion`이 필요합니다. 미리보기를 검토한 후 `--confirm --idempotency-key <KEY>`로 실행하세요. 일반 작업의 기존 `work delete`는 휴지통에서 영구 삭제할 때만 쓰세요.
 
 ```sh
-riido work trash "$ID" --workspace "$WS" --team-id "$TEAM" --dry-run
-riido project edit "$PROJECT" --workspace "$WS" --expected-updated-at "$VERSION" --attributes '{"teamIds":["TEAM-ID"],"leadMemberId":"MEMBER-ID"}' --dry-run
-riido project trash "$PROJECT" --workspace "$WS" --expected-updated-at "$VERSION" --dry-run
-riido milestone delete "$MILESTONE" --workspace "$WS" --expected-updated-at "$VERSION" --dry-run
+riido work trash "$ID" --workspace "$WS" --team-id "$TEAM" --dry-run --profile staging
+riido project edit "$PROJECT" --workspace "$WS" --expected-updated-at "$VERSION" --attributes '{"teamIds":["TEAM-ID"],"leadMemberId":"MEMBER-ID"}' --dry-run --profile staging
+riido project trash "$PROJECT" --workspace "$WS" --expected-updated-at "$VERSION" --dry-run --profile staging
+riido milestone delete "$MILESTONE" --workspace "$WS" --expected-updated-at "$VERSION" --dry-run --profile staging
 ```
 
 ## 작업 검색 범위와 본문 발췌
@@ -898,7 +898,7 @@ riido milestone delete "$MILESTONE" --workspace "$WS" --expected-updated-at "$VE
 여러 팀과 프로젝트는 ID를 쉼표로 구분하세요. --search-mode find는 일치도가 높은 항목을 찾고, all은 순서대로 탐색합니다. 다음 페이지에는 같은 필터를 유지하세요. 대기 요청의 검토 연결을 해제하기 전에는 intake get에서 intakeReviewId를 확인하세요.
 
 ```sh
-riido work search --workspace "$WS" --query "로그인" --team-ids "$TEAM" --component-types task,subtask --is-done false --include-snippet --search-mode all --json
+riido work search --workspace "$WS" --query "로그인" --team-ids "$TEAM" --component-types task,subtask --is-done false --include-snippet --search-mode all --json --profile staging
 ```
 
 ## 여러 조건으로 목록 조회
@@ -906,8 +906,8 @@ riido work search --workspace "$WS" --query "로그인" --team-ids "$TEAM" --com
 work browse에서 task와 subtask는 팀, project와 milestone은 워크스페이스를 기준으로 조회합니다. --archived는 보관된 항목만 반환합니다. --member-ids, --label-ids, --project-ids, --status-ids에 ID를 쉼표로 구분해 넣고 --order-by로 endDate, totalPriorityScore, status, membersCount를 고릅니다. --view compact는 요약을 표시합니다. 같은 조건으로 다시 조회할 때 직전 digest를 --known-digest에 넣으면 변경이 없는 페이지는 항목을 생략합니다. 백로그는 --section-id가 필요합니다. 대기 목록에서 open과 종료 상태는 따로 조회하세요.
 
 ```sh
-riido work browse --workspace "$WS" --team-id "$TEAM" --type task --member-ids "$M1,$M2" --order-by totalPriorityScore --order desc --json
-riido work browse --workspace "$WS" --type project --archived --json
-riido work browse --workspace "$WS" --team-id "$TEAM" --type backlog --section-id "$SECTION" --query "검색" --order-by title --order asc --json
-riido intake list --team-id "$TEAM" --status accepted,rejected --urgent high,critical --order asc --json
+riido work browse --workspace "$WS" --team-id "$TEAM" --type task --member-ids "$M1,$M2" --order-by totalPriorityScore --order desc --json --profile staging
+riido work browse --workspace "$WS" --type project --archived --json --profile staging
+riido work browse --workspace "$WS" --team-id "$TEAM" --type backlog --section-id "$SECTION" --query "검색" --order-by title --order asc --json --profile staging
+riido intake list --team-id "$TEAM" --status accepted,rejected --urgent high,critical --order asc --json --profile staging
 ```
