@@ -17,6 +17,7 @@ struct HelperMain {
                                      confirm: { try UserPresenceVerifier().confirm() },
                                      installationKeys: ProtectedInstallationKeyStore())
         handler.accessCache = ProtectedAccessCacheStore()
+        handler.renewalStore = ProtectedAccessCacheStore(service: .renewal)
         let input: Data
         do { input = try readBoundedInput() }
         catch { write(HelperResponse(ok: false, error: .invalid)); return }
@@ -38,6 +39,7 @@ struct HelperMain {
                                      confirm: { try session.ensureVerified() },
                                      installationKeys: ProtectedInstallationKeyStore())
         handler.accessCache = ProtectedAccessCacheStore()
+        handler.renewalStore = ProtectedAccessCacheStore(service: .renewal)
         handler.beforeProtected = { request in
             guard request.interactive else { throw HelperFailure.interactionRequired }
             try session.ensureVerified()

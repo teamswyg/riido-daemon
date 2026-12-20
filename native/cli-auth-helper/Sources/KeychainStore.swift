@@ -42,11 +42,18 @@ struct ProtectedKeychainStore: CredentialStore {
 // apart from the user-presence protected credential by its service name. Its
 // queries never allow UI.
 struct ProtectedAccessCacheStore: AccessCacheStore {
+    enum Service: String {
+        case access = "io.riido.cli.userauth.access.v1"
+        case renewal = "io.riido.cli.userauth.renewal.v1"
+    }
+    let service: Service
+    init(service: Service = .access) { self.service = service }
+
     private func itemQuery(key: String) -> [String: Any] {
         let context = LAContext()
         context.interactionNotAllowed = true
         return [kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: "io.riido.cli.userauth.access.v1",
+                kSecAttrService as String: service.rawValue,
                 kSecAttrAccount as String: key,
                 kSecAttrAccessGroup as String: SigningPolicy.accessGroup,
                 kSecAttrSynchronizable as String: false,

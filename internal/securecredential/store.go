@@ -229,11 +229,11 @@ func validResponse(op string, r response) bool {
 	switch op {
 	case "load":
 		return present && r.Data.Value != nil && *r.Data.Value != "" || !present && r.Data.Value == nil
-	case "access-load":
+	case "access-load", "session-load":
 		return present && r.Data.Value != nil && *r.Data.Value != ""
-	case "save", "access-save":
+	case "save", "access-save", "session-save":
 		return present && r.Data.Value == nil
-	case "delete", "access-delete":
+	case "delete", "access-delete", "session-delete":
 		return !present && r.Data.Value == nil
 	case "status":
 		return r.Data.Value == nil

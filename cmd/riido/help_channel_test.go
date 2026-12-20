@@ -40,12 +40,10 @@ func TestHelpKeepsInstalledChannel(t *testing.T) {
 			printAllHelp(&buf, term)
 			check("all", "auth login")
 			printCommandHelp(&buf, term, commandHelpCatalog["completion"])
-			if channel == cliinstallation.ChannelStaging {
-				if strings.Contains(buf.String(), ".zshrc") || !strings.Contains(buf.String(), "운영 명령 riido에만") {
-					t.Fatal("staging must not suggest setting up production completion")
-				}
-			} else if !strings.Contains(buf.String(), ".zshrc") {
-				t.Fatal("missing production completion example")
+			path := "~/." + exe + "/completion.zsh"
+			if !strings.Contains(buf.String(), exe+" completion zsh > "+path) ||
+				!strings.Contains(buf.String(), "source "+path) {
+				t.Fatalf("completion example uses wrong channel: %s", buf.String())
 			}
 			buf.Reset()
 			for name, topic := range commandHelpCatalog {

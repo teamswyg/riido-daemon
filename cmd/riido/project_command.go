@@ -10,6 +10,12 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
+const projectDetailLookup = "riido work get <ID> --workspace <WORKSPACE-ID> --locator-version 2 --json"
+
+func projectOptionsLookup(kind string) string {
+	return "riido work options " + kind + "s --workspace <WORKSPACE-ID> --with-updated-at"
+}
+
 func projectCreateUsage(kind string) string {
 	parent := ""
 	if kind == "milestone" {
@@ -84,7 +90,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			fmt.Fprintln(c.stdout, "본문과 수정 버전 확인 · riido document get <ID> --kind component --team-id <같은 워크스페이스의 팀 ID>")
 		}
 		if sub != "create" {
-			fmt.Fprintf(c.stdout, "수정 시각 확인 · riido work options %ss --workspace <ID> --with-updated-at\n", kind)
+			fmt.Fprintln(c.stdout, "수정 시각 확인 · "+projectDetailLookup)
+			fmt.Fprintln(c.stdout, "data.work.updatedAt의 소수점 아래 여섯 자리까지 --expected-updated-at에 그대로 넣으세요.")
+			fmt.Fprintln(c.stdout, "구버전 서버에서는 목록에서 확인하세요 · "+projectOptionsLookup(kind))
 		}
 		return nil
 	}
@@ -203,7 +211,10 @@ func projectChangeError(args contextcli.Args, err error, usage string) *contextc
 		case "WORK_CHANGE_DENIED":
 			return contextcli.Fail(contextcli.CodePermissionDenied, "프로젝트와 목표를 관리하려면 워크스페이스 관리자 권한이 필요합니다.", "로그인 계정과 워크스페이스를 확인하세요. 관리자라면 대상 ID와 접근 권한도 확인하세요.")
 		case "WORK_CHANGE_CONFLICT":
-			return contextcli.Fail(contextcli.CodeConflict, "프로젝트나 목표가 변경됐거나 요청 키가 다른 내용에 사용됐습니다.", "최신 수정 시각과 본문 버전, 요청 키를 확인한 뒤 변경 내용을 다시 검토하세요.")
+			if len(args.Positionals) == 0 {
+				return contextcli.Fail(contextcli.CodeConflict, "프로젝트나 목표의 저장 요청이 충돌했습니다.", "기존 요청의 내용과 요청 키를 확인하고 같은 변경이 이미 저장됐는지 검토하세요.")
+			}
+			return contextcli.Fail(contextcli.CodeConflict, "프로젝트나 목표가 변경됐거나 요청 키가 다른 내용에 사용됐습니다.", projectDetailLookup+" 명령으로 최신 내용과 수정 시각을 조회하세요. 변경 내용과 본문 버전, 요청 키를 확인한 뒤 다시 시도하세요.")
 		case "WORK_CHANGE_INVALID":
 			return contextcli.Fail(contextcli.CodeUsage, "프로젝트 또는 목표 변경 요청이 올바르지 않습니다.", usage)
 		case "WORK_CHANGE_UNCONFIRMED":

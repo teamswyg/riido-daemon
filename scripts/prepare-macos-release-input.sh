@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Operator signing step. Final daemon binaries are rebuilt by the tag workflow.
+# Operator signing step. CI verifies the signed executable against a tag rebuild.
 set -euo pipefail
 version="${1:?release version required}"
 arch="${2:?Go architecture required}"
@@ -31,7 +31,12 @@ cp "$RIIDO_HELPER_PROFILE" "$bundle/Contents/embedded.provisionprofile"
   --entitlements native/cli-auth-helper/entitlements.plist \
   --sign "$identity" "$bundle"
 python3 scripts/verify-macos-helper.py verify-bundle --bundle "$bundle"
-/usr/bin/ditto -c -k --keepParent "$bundle" "$work/helper.zip"
+mkdir "$work/notary"
+scripts/build-macos-cli.sh "$arch" "$version" "$work/notary/riido"
+/usr/bin/codesign --force --timestamp --options runtime --identifier io.riido.cli \
+  --sign "$identity" "$work/notary/riido"
+/usr/bin/ditto "$bundle" "$work/notary/RiidoCLIAuthHelper.app"
+/usr/bin/ditto -c -k "$work/notary" "$work/helper.zip"
 xcrun notarytool submit "$work/helper.zip" --apple-id "$APPLE_ID" \
   --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" \
   --wait --output-format json > "$out/notarization-$arch.json"
@@ -41,6 +46,6 @@ xcrun stapler validate "$bundle"
 /usr/sbin/spctl --assess --type execute "$bundle"
 GITHUB_WORKSPACE="$work" RUNNER_TEMP="$work" GITHUB_ENV="$work/env" \
   GITHUB_REF_NAME="$version" GITHUB_REF="refs/tags/$version" GITHUB_EVENT_NAME=push \
-  RIIDO_CLI_AUTH_HELPER_BUNDLE="$bundle" scripts/build-release-package.sh "darwin/$arch/tar"
+  RIIDO_CLI_AUTH_HELPER_BUNDLE="$bundle" RIIDO_CLI_SIGNED_EXECUTABLE="$work/notary/riido" scripts/build-release-package.sh "darwin/$arch/tar"
 cp "$work/dist/darwin_$arch/riido-daemon_darwin_$arch.tar.gz" "$out/riido-macos-input_darwin_$arch.tar.gz"
 printf 'Prepared %s at source %s\n' "$arch" "$revision"

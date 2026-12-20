@@ -10,6 +10,7 @@ import (
 type Endpoints struct{ AuthorizeURL, TokenURL, RevokeURL string }
 
 type Config struct {
+	Rolling     bool
 	ClientID    string
 	Endpoints   Endpoints
 	HTTPClient  *http.Client
@@ -19,6 +20,7 @@ type Config struct {
 }
 
 type Credential struct {
+	sessionToken          string
 	Binding               *CredentialBinding `json:"binding,omitempty"`
 	SessionID             string             `json:"session_id"`
 	AccessToken           string             `json:"access_token"`

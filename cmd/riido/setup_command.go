@@ -73,7 +73,7 @@ func setupStatus(result agentbridge.DetectResult) string {
 
 func providerSetup(ctx context.Context, c contextIO, args []string, platform string, interactive bool, probe setupProbe, install setupInstall) error {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(c.stdout, setupUsage)
+		printCommandHelp(c.stdout, humanTerminal(c.stdout), commandHelpCatalog["setup"])
 		return nil
 	}
 	check, selected, err := parseSetupArgs(args)

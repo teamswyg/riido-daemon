@@ -1,6 +1,9 @@
 package clicompletion
 
-import _ "embed"
+import (
+	_ "embed"
+	"strings"
+)
 
 //go:embed scripts/riido.bash
 var bashScript string
@@ -14,17 +17,24 @@ var fishScript string
 //go:embed scripts/riido.ps1
 var powershellScript string
 
-func Script(shell string) (string, bool) {
+func Script(shell string, staging bool) (string, bool) {
+	var script string
 	switch shell {
 	case "bash":
-		return bashScript, true
+		script = bashScript
 	case "zsh":
-		return zshScript, true
+		script = zshScript
 	case "fish":
-		return fishScript, true
+		script = fishScript
 	case "powershell":
-		return powershellScript, true
+		script = powershellScript
 	default:
 		return "", false
 	}
+	if staging {
+		// Keep shell function names distinct and valid in Bash. Only rewrite
+		// embedded scripts, never executable paths or the user's command line.
+		script = strings.NewReplacer("_riido", "_riido_staging", "riido", "riido-staging").Replace(script)
+	}
+	return script, true
 }
