@@ -14,6 +14,7 @@ import (
 )
 
 var inspectUsage = map[string]string{
+	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog [--team-id ID] [--section-id ID] [--archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--order-by FIELD] [--order asc|desc] [--page N] [--limit 1..100] [--view compact|full] [--known-digest DIGEST] [--json]",
 	"priorities":        "riido work priorities <ID> --workspace <ID> [--team-id <ID>] [--json]",
 	"changes":           "riido work changes --workspace <ID> --team-id <ID> [--type deleted|period_changed] [--start-date DATE] [--end-date DATE] [--order asc|desc] [--page N] [--limit 1..100] [--json]",
 	"workspace-members": "riido work options workspace-members --workspace <ID> [--json]",
@@ -28,6 +29,11 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	}
 	if kind == "priorities" || kind == "backlog" {
 		spec.MaxPositionals = 1
+	}
+	if kind == "browse" {
+		spec.AllowLimit = true
+		spec.Values = append(spec.Values, "--page", "--type", "--section-id", "--query", "--member-ids", "--label-ids", "--project-ids", "--status-ids", "--order-by", "--order", "--view", "--known-digest")
+		spec.Bools = []string{"--archived"}
 	}
 	if kind == "changes" {
 		spec.AllowLimit = true
@@ -46,6 +52,23 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "개인 CLI에서 조회하세요", usage))
 	}
 	q := userapi.InspectRequest{Kind: kind, WorkspaceID: a.Workspace, TeamID: a.Value("--team-id"), Page: 1, Limit: 20, ChangeType: a.Value("--type"), Start: a.Value("--start-date"), End: a.Value("--end-date"), Order: "DESC"}
+	if kind == "browse" {
+		q.Section = a.Value("--section-id")
+		q.Archived = a.Bool("--archived")
+		q.OrderBy = a.Value("--order-by")
+		q.Query = strings.TrimSpace(a.Value("--query"))
+		q.KnownDigest = a.Value("--known-digest")
+		q.View = a.Value("--view")
+		if q.ChangeType == "backlog" {
+			q.Order = "ASC"
+		}
+		for key, dst := range map[string]*[]string{"--member-ids": &q.MemberIDs, "--status-ids": &q.StatusIDs, "--label-ids": &q.LabelIDs, "--project-ids": &q.ProjectIDs} {
+			*dst = []string{}
+			if a.HasValue(key) {
+				*dst = strings.Split(a.Value(key), ",")
+			}
+		}
+	}
 	if len(a.Positionals) == 1 {
 		q.ID = a.Positionals[0]
 	}

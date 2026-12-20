@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted|rejected] [--urgent low|medium|high|critical] [--label-ids <IDs>] [--created-by-ids <IDs>] [--page N] [--limit 1..100] [--json]"
+	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted,rejected] [--urgent low,medium,high,critical] [--order asc|desc] [--label-ids <IDs>] [--created-by-ids <IDs>] [--page N] [--limit 1..100] [--json]"
 	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--body] [--json]"
 )
 
@@ -42,7 +42,7 @@ func runIntake(c contextIO, raw []string) error {
 	if list {
 		usage = intakeListUsage
 		spec.AllowLimit = true
-		spec.Values = append(spec.Values, "--page", "--status", "--urgent", "--label-ids", "--created-by-ids")
+		spec.Values = append(spec.Values, "--page", "--order", "--status", "--urgent", "--label-ids", "--created-by-ids")
 		spec.Bools = []string{"--closed"}
 	} else {
 		spec.MaxPositionals = 1
@@ -76,7 +76,7 @@ func runIntake(c contextIO, raw []string) error {
 	if !userapi.ValidIntakePagination(page) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "페이지 또는 조회 개수를 확인하세요", usage))
 	}
-	filters, ok := intakeFilters(args)
+	filters, ok := intakeListFilters(args)
 	if !ok {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
 	}
@@ -127,19 +127,40 @@ func runIntake(c contextIO, raw []string) error {
 
 func intakeFilters(args contextcli.Args) (userapi.IntakeFilters, bool) {
 	var result userapi.IntakeFilters
-	if args.HasValue("--urgent") {
-		v := args.Value("--urgent")
-		if !slices.Contains([]string{"low", "medium", "high", "critical"}, v) {
-			return result, false
-		}
-		result.Urgents = []string{v}
+	if args.HasValue("--urgent") && strings.Contains(args.Value("--urgent"), ",") {
+		return result, false
 	}
-	if args.HasValue("--status") {
-		v := args.Value("--status")
-		if !slices.Contains([]string{"open", "accepted", "rejected"}, v) || v == "open" && args.Bool("--closed") {
+	return intakeListFilters(args)
+}
+
+func intakeListFilters(args contextcli.Args) (userapi.IntakeFilters, bool) {
+	var result userapi.IntakeFilters
+	if args.HasValue("--order") {
+		result.Order = strings.ToUpper(args.Value("--order"))
+		if result.Order != "ASC" && result.Order != "DESC" {
 			return result, false
 		}
-		result.Statuses = []string{v}
+	}
+	for _, filter := range []struct {
+		key     string
+		allowed []string
+		dst     *[]string
+	}{
+		{"--urgent", []string{"low", "medium", "high", "critical"}, &result.Urgents},
+		{"--status", []string{"open", "accepted", "rejected"}, &result.Statuses},
+	} {
+		if !args.HasValue(filter.key) {
+			continue
+		}
+		for v := range strings.SplitSeq(args.Value(filter.key), ",") {
+			if !slices.Contains(filter.allowed, v) || slices.Contains(*filter.dst, v) {
+				return result, false
+			}
+			*filter.dst = append(*filter.dst, v)
+		}
+	}
+	if slices.Contains(result.Statuses, "open") && (len(result.Statuses) > 1 || args.Bool("--closed")) {
+		return result, false
 	}
 	for flag, dst := range map[string]*[]string{"--label-ids": &result.LabelIDs, "--created-by-ids": &result.CreatedByIDs} {
 		if !args.HasValue(flag) {

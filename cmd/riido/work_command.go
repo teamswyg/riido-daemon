@@ -49,7 +49,7 @@ func runWork(c contextIO, args []string) error {
 	switch sub {
 	case "convert":
 		return workConvert.run(c, args[1:])
-	case "priorities", "changes":
+	case "priorities", "changes", "browse":
 		return c.runInspect(string(sub), args[1:])
 	case "templates", "template":
 		return c.runWorkTemplates(sub, args[1:])

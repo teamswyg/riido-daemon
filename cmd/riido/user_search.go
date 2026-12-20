@@ -14,7 +14,7 @@ import (
 
 func (c contextIO) runUserSearch(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, Values: []string{"--query", "--page", "--budget", "--locator-version"}, AllowLimit: true})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, Values: []string{"--query", "--page", "--budget", "--locator-version", "--team-ids", "--project-ids", "--component-types", "--is-done", "--search-mode"}, Bools: []string{"--include-snippet"}, AllowLimit: true})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -29,6 +29,26 @@ func (c contextIO) runUserSearch(raw []string) error {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "작업 검색은 page/budget을 지원하지 않습니다", "nextCursor를 --cursor로 이어 읽으세요"))
 	}
 	q := userapi.WorkSearchRequest{WorkspaceID: args.Workspace, Query: args.Value("--query"), Cursor: args.Cursor, Limit: 20}
+	if args.HasValue("--team-ids") || args.HasValue("--project-ids") || args.HasValue("--component-types") || args.HasValue("--is-done") || args.Bool("--include-snippet") || args.HasValue("--search-mode") {
+		opt := &userapi.SearchOptions{Mode: args.Value("--search-mode"), IncludeSnippet: args.Bool("--include-snippet")}
+		for name, dst := range map[string]*[]string{"--team-ids": &opt.TeamIDs, "--project-ids": &opt.ProjectIDs, "--component-types": &opt.ComponentTypes} {
+			if args.HasValue(name) {
+				*dst = strings.Split(args.Value(name), ",")
+			}
+		}
+		if args.HasValue("--is-done") {
+			value := args.Value("--is-done")
+			if value != "true" && value != "false" {
+				return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "완료 여부는 true 또는 false입니다.", "--is-done false"))
+			}
+			done := value == "true"
+			opt.IsDone = &done
+		}
+		if !opt.Valid() {
+			return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "검색 범위와 필터 값을 확인하세요.", "riido work search --help"))
+		}
+		q.Options = opt
+	}
 	q.LocatorVersion, cliErr = userLocatorVersion(args)
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
@@ -57,7 +77,7 @@ func (c contextIO) runUserSearch(raw []string) error {
 	found := prioritizeSearchKey(result.Items, q.NormalizedQuery())
 	data := map[string]any{"mode": "user", "live": true, "search": result}
 	var exact string
-	if !found && !result.Complete && q.Cursor == "" {
+	if q.Options == nil && !found && !result.Complete && q.Cursor == "" {
 		// A match beyond the scan window must not displace a paged item.
 		if ref, e := contextcli.ParseWorkRef(strings.ToUpper(q.NormalizedQuery())); e == nil && ref.Kind == contextcli.WorkRefKey {
 			match, lookupErr := session.ExactWorkKey(ctx, userapi.WorkReferenceRequest{WorkspaceID: q.WorkspaceID, Reference: ref.Value, LocatorVersion: q.LocatorVersion})
@@ -86,6 +106,9 @@ func (c contextIO) runUserSearch(raw []string) error {
 			if item.Key != nil {
 				fmt.Fprintf(w, "%q · ", *item.Key)
 			}
+			if item.Snippet != nil {
+				fmt.Fprintf(w, "발췌 %q · ", cliui.Safe(*item.Snippet))
+			}
 			if item.TeamID == nil {
 				fmt.Fprintf(w, "%q (id=%q, workspace=%q, matched=%q)\n", *item.Title, item.ID, result.WorkspaceID, item.MatchedFields)
 			} else {
@@ -102,7 +125,7 @@ func (c contextIO) runUserSearch(raw []string) error {
 			if q.LocatorVersion == 2 {
 				fmt.Fprintln(w, "다음 요청에도 --locator-version 2를 유지하세요.")
 			}
-			fmt.Fprintf(w, "다음 페이지: 같은 --workspace, --query, --limit 값을 유지하고 --cursor %q 를 추가하세요.\n", *result.NextCursor)
+			fmt.Fprintf(w, "다음 페이지: 같은 --workspace, --query, --limit 값과 필터를 유지하고 --cursor %q 를 추가하세요.\n", *result.NextCursor)
 		}
 	})
 	if err == nil && partial {

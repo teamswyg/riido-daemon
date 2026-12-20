@@ -94,6 +94,7 @@ func completionCatalog() []clicompletion.Command {
 	user("work priorities", "--workspace --team-id")
 	user("work trash", "--workspace --team-id --idempotency-key", "--dry-run", "--confirm")
 	user("work convert", "--workspace --team-id --to --section-id --idempotency-key", "--dry-run")
+	user("work browse", "--workspace --team-id --type --section-id --query --member-ids --label-ids --status-ids --project-ids --order-by --order --page --limit --known-digest --view", "--archived")
 	user("work changes", "--workspace --team-id --type --start-date --end-date --order --page --limit")
 	user("work options workspace-members", "--workspace")
 	user("backlog get", "--workspace --team-id")
@@ -130,10 +131,10 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWork)+" "+string(workCommandComments), "--team-id --team --workspace --page --limit --kind --version")
 	user(string(mainCommandWork)+" "+string(workCommandReplies), "--team-id --team --workspace --comment-id --page --limit --kind --version")
 	user(string(mainCommandWork)+" "+string(workCommandActivity), "--team-id --team --workspace --page --limit")
-	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor")
+	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor --team-ids --project-ids --component-types --is-done --search-mode", "--include-snippet")
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
-	user("intake list", "--team-id --page --limit --urgent --status --label-ids --created-by-ids", "--closed")
+	user("intake list", "--order --team-id --page --limit --urgent --status --label-ids --created-by-ids", "--closed")
 	for _, cmd := range sprintWrites {
 		user("sprint "+cmd.name, "--workspace --team-id --idempotency-key "+strings.Join(cmd.fields, " "), "--dry-run")
 	}

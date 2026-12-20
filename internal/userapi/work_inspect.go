@@ -2,12 +2,18 @@ package userapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 )
 
 type InspectRequest struct {
+	Section, Query, OrderBy, KnownDigest, View                   string
+	Archived                                                     bool
+	MemberIDs, LabelIDs, StatusIDs, ProjectIDs                   []string
 	Kind, WorkspaceID, TeamID, ID, ChangeType, Start, End, Order string
 	Page, Limit                                                  int
 }
@@ -17,6 +23,8 @@ func (q InspectRequest) Valid() bool {
 		return false
 	}
 	switch q.Kind {
+	case "browse":
+		return q.validBrowse()
 	case "workspace-members":
 		return q.TeamID == "" && q.ID == ""
 	case "priorities":
@@ -54,6 +62,9 @@ func (r Reader) Inspect(ctx context.Context, q InspectRequest) (json.RawMessage,
 	}
 	var query string
 	switch q.Kind {
+	case "browse":
+		vars = map[string]any{"ws": q.WorkspaceID, "tm": q.TeamID, "kind": q.ChangeType, "section": q.Section, "query": q.Query, "members": q.MemberIDs, "statuses": q.StatusIDs, "labels": q.LabelIDs, "projects": q.ProjectIDs, "archived": q.Archived, "order": q.OrderBy, "dir": q.Order, "page": q.Page, "limit": q.Limit}
+		query = `query CLIBrowse($ws:String!,$tm:String!,$kind:String!,$section:String!,$query:String!,$members:[String!]!,$statuses:[String!]!,$labels:[String!]!,$projects:[String!]!,$archived:Boolean!,$order:String!,$dir:String!,$page:Int!,$limit:Int!){result:getCLIBrowse(workspaceId:$ws,teamId:$tm,kind:$kind,sectionId:$section,query:$query,memberIds:$members,statusIds:$statuses,labelIds:$labels,projectIds:$projects,archived:$archived,orderBy:$order,direction:$dir,page:$page,limit:$limit)}`
 	case "workspace-members":
 		query = `query CLIWorkspaceMembers($ws:String!){result:getCLIWorkspaceMembers(workspaceId:$ws)}`
 	case "priorities":
@@ -73,5 +84,90 @@ func (r Reader) Inspect(ctx context.Context, q InspectRequest) (json.RawMessage,
 	if !strings.HasPrefix(strings.TrimSpace(string(data.Result)), "{") {
 		return nil, ErrInvalidResponse
 	}
+	if q.Kind == "browse" {
+		return q.browsePage(data.Result)
+	}
 	return data.Result, nil
+}
+
+func (q InspectRequest) validBrowse() bool {
+	if q.View != "" && q.View != "compact" && q.View != "full" {
+		return false
+	}
+	if q.KnownDigest != "" {
+		if b, e := hex.DecodeString(q.KnownDigest); e != nil || len(b) != sha256.Size {
+			return false
+		}
+	}
+
+	if !teamWorkID.MatchString(q.WorkspaceID) || q.Limit < 1 || q.Limit > 100 || q.Page < 1 || q.Page > 2147483647/q.Limit || len(q.Query) > 512 || strings.IndexByte(q.Query, 0) >= 0 || (q.Order != "ASC" && q.Order != "DESC") {
+		return false
+	}
+	for _, ids := range [][]string{q.MemberIDs, q.LabelIDs, q.StatusIDs, q.ProjectIDs} {
+		if len(ids) > 100 {
+			return false
+		}
+		for i, id := range ids {
+			if !teamWorkID.MatchString(id) || slices.Contains(ids[:i], id) {
+				return false
+			}
+		}
+	}
+	if q.ChangeType == "backlog" {
+		return teamWorkID.MatchString(q.TeamID) && teamWorkID.MatchString(q.Section) && !q.Archived && len(q.StatusIDs)+len(q.ProjectIDs) == 0 && slices.Contains([]string{"", "backlogOrder", "assignee", "votes", "urgent", "createdAt", "title", "importance", "expectedStartingDate", "startDate"}, q.OrderBy)
+	}
+	if q.Section != "" || !slices.Contains([]string{"", "endDate", "totalPriorityScore", "status", "membersCount"}, q.OrderBy) {
+		return false
+	}
+	switch q.ChangeType {
+	case "task", "subtask":
+		return teamWorkID.MatchString(q.TeamID)
+	case "project", "milestone":
+		return q.TeamID == "" && len(q.StatusIDs) == 0
+	}
+	return false
+}
+
+func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error) {
+	var page struct {
+		Page      int              `json:"page"`
+		Items     []map[string]any `json:"items,omitempty"`
+		NextPage  *int             `json:"nextPage"`
+		Digest    string           `json:"digest"`
+		Unchanged bool             `json:"unchanged"`
+	}
+	if json.Unmarshal(data, &page) != nil || page.Page != q.Page || page.Items == nil || len(page.Items) > q.Limit || page.NextPage != nil && *page.NextPage != q.Page+1 {
+		return nil, ErrInvalidResponse
+	}
+	seen := map[string]bool{}
+	for _, item := range page.Items {
+		id, _ := item["id"].(string)
+		if !teamWorkID.MatchString(id) || seen[id] || item["componentType"] != q.ChangeType {
+			return nil, ErrInvalidResponse
+		}
+		seen[id] = true
+		if q.View == "compact" {
+			for k := range item {
+				if !slices.Contains([]string{"id", "title", "componentType", "keyNumber", "status", "updatedAt"}, k) {
+					delete(item, k)
+				}
+			}
+		}
+	}
+	scope := q
+	scope.KnownDigest = ""
+	b, err := json.Marshal([]any{scope, page})
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(b)
+	page.Digest = hex.EncodeToString(digest[:])
+	if page.Digest == q.KnownDigest {
+		page.Unchanged = true
+		page.Items = nil
+	}
+	if len(page.Items) == 0 && !page.Unchanged {
+		return json.Marshal(map[string]any{"page": page.Page, "items": []any{}, "nextPage": page.NextPage, "unchanged": false, "digest": page.Digest})
+	}
+	return json.Marshal(page)
 }

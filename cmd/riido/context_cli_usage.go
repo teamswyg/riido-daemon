@@ -55,7 +55,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "  "+deletionPreviewUsage)
 	fmt.Fprintln(w, "  "+deletionConfirmationUsage)
 	fmt.Fprintln(w, "  보관한 작업은 work list --archived로 찾아 work restore로 복원하세요. 휴지통은 delete-preview로 확인한 한 건씩 승인합니다.")
-	for _, k := range []string{"workspace-members", "priorities", "changes"} {
+	for _, k := range []string{"workspace-members", "priorities", "changes", "browse"} {
 		fmt.Fprintln(w, "  "+inspectUsage[k])
 	}
 	fmt.Fprintln(w, "  riido work options <teams|project-teams|projects|milestones> --workspace <ID> [--page N] [--limit 1..100] [--json]")
@@ -66,7 +66,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido work list|mine --workspace <ID> --team-id <ID> [--status-id ID] [--member-id ID] [--label-id ID] [--project-id ID] [--sprint-id ID] [--archived] [--query TEXT] [--start-from DATE] [--start-through DATE] [--due-from DATE] [--due-through DATE] [--timezone IANA] [--sort id|start-asc|start-desc|due-asc|due-desc] [--limit 1..100] [--cursor C] [--json]")
 	fmt.Fprintln(w, "  riido work branch <RIID-1234|ID|URL> [--team-id <TEAM-ID>] [--json]")
 	fmt.Fprintln(w, "  사용자 모드: riido work get <Riido 작업·프로젝트·목표 URL>. URL의 워크스페이스를 사용하며 해당 환경의 로그인이 필요합니다. 작업 URL은 --work에도 사용할 수 있습니다.")
-	fmt.Fprintln(w, "  riido work search --workspace <WORKSPACE-ID> --query <TEXT> [--cursor C] [--limit N] [--json]   (user live authorized title/key/body search; agent unsupported)")
+	fmt.Fprintln(w, "  riido work search --workspace <WORKSPACE-ID> --query <TEXT> [--team-ids IDS] [--project-ids IDS] [--component-types task,subtask,project,milestone] [--is-done true|false] [--include-snippet] [--search-mode all|find] [--cursor C] [--limit N] [--json]   (user live authorized title/key/body search; agent unsupported)")
 	fmt.Fprintln(w, "  User work search/get/tree/relations/activity/body/comments/replies: --locator-version 2 --workspace <WORKSPACE-ID> enables native workspace-owned projects/milestones; default 1 keeps the existing API.")
 	fmt.Fprintln(w, "  riido work tree <ID> --team-id <TEAM-ID> [--json]   (user live one-hop hierarchy; up to 10 selected children; no pagination)")
 	fmt.Fprintln(w, "  riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search> ...")
