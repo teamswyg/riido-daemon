@@ -142,7 +142,11 @@ func parseWorkBatch(a contextcli.Args) (standalonecli.WorkBatchRequest, bool) {
 func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.WorkBatchResult) {
 	fmt.Fprintf(w, "%s · 워크스페이스 %s · 팀 %s · 작업 %d개\n", result.Action, result.WorkspaceID, result.TeamID, result.Count)
 	if result.Changes != nil {
-		b, _ := json.Marshal(result.Changes)
+		b, err := json.Marshal(result.Changes)
+		if err != nil {
+			fmt.Fprintln(w, "변경 내용을 표시할 수 없습니다.")
+			return
+		}
 		fmt.Fprintln(w, cliui.Safe(string(b)))
 	}
 	for _, v := range result.Items {

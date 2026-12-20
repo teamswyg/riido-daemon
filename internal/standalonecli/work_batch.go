@@ -64,13 +64,7 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		if (!f.HasAssignments() && f.PriorityID == nil) || (f.PriorityID == nil) != (f.PriorityScore == nil) || f != (userauth.WorkFields{MemberIDs: f.MemberIDs, LabelIDs: f.LabelIDs, AddMember: f.AddMember, RemoveMember: f.RemoveMember, AddLabel: f.AddLabel, RemoveLabel: f.RemoveLabel, PriorityID: f.PriorityID, PriorityScore: f.PriorityScore}) {
 			return empty, userapi.ErrInvalidRequest
 		}
-		// A receipt identifies the work item but not its edit. Include the edit in
-		// both the receipt key and the preview digest, even when reusing a batch key.
-		payload, err := json.Marshal(f)
-		if err != nil {
-			return empty, userapi.ErrInvalidRequest
-		}
-		q.Key = batchDigest("riido-batch-attributes-v1", q.Key, string(payload))
+
 	default:
 		return empty, userapi.ErrInvalidRequest
 	}
@@ -82,6 +76,7 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		result.Changes = &q.Changes
 	}
 	change := userauth.WorkChange{WorkFields: q.Changes, WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action}
+	original := q
 	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
 		r := userapi.Reader{Endpoint: s.reader.Endpoint, Client: client}
 		actor, err := r.Whoami(ctx)
@@ -92,6 +87,19 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		change.ParentGrantID, err = client.ReadGrantID()
 		if err != nil {
 			return err
+		}
+		if original.Action == "UPDATE" {
+			q = original
+			if err := resolveWorkSelections(ctx, r, q.WorkspaceID, q.TeamID, &q.Changes); err != nil {
+				return err
+			}
+			change.WorkFields = q.Changes
+			// Bind both receipts and approval to the selected IDs, even on session retry.
+			payload, err := json.Marshal(q.Changes)
+			if err != nil {
+				return userapi.ErrInvalidRequest
+			}
+			q.Key = batchDigest("riido-batch-attributes-v1", original.Key, string(payload))
 		}
 		seen := make(map[string]bool)
 		result.Items = nil

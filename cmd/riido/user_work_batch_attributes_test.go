@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"strings"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 )
 
 func TestBatchAttributes(t *testing.T) {
@@ -20,7 +21,8 @@ func TestBatchAttributes(t *testing.T) {
 		{"update --priority-score 2", false},
 		{"update --priority-id p --priority-score NaN", false},
 		{"update --priority-id p --priority-score 6", false},
-		{"update", false}, {"done --add-member a", false},
+		{"update", false},
+		{"done --add-member a", false},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
 			raw := strings.Fields(tc.args + " --workspace ws --team-id tm --targets RD-10,RD-11 --dry-run --idempotency-key test-batch")

@@ -41,8 +41,8 @@ func newWorkBatchFixture(t *testing.T, reply func(*workBatchFixture, http.Respon
 		var v struct {
 			Query     string
 			Variables struct {
-				Reference, Key, ComponentID string
-				Input                       userauth.WorkChange
+				Kind, Reference, Key, ComponentID string
+				Input                             userauth.WorkChange
 			}
 		}
 		if json.NewDecoder(r.Body).Decode(&v) != nil {
@@ -50,6 +50,8 @@ func newWorkBatchFixture(t *testing.T, reply func(*workBatchFixture, http.Respon
 			return
 		}
 		switch {
+		case strings.Contains(v.Query, "getCLIWorkOptions"):
+			fmt.Fprintf(w, `{"data":{"getCLIWorkOptions":{"workspaceId":"workspace-one","teamId":"team-one","kind":%q,"page":1,"items":[{"id":"mem","name":"Same"},{"id":"mem2","name":"Same"},{"id":"label-id","name":"qa"}]}}}`, v.Variables.Kind)
 		case strings.Contains(v.Query, "getMyAccountInfo"):
 			fmt.Fprint(w, `{"data":{"getMyAccountInfo":{"id":"user-one"}}}`)
 		case strings.Contains(v.Query, "resolveCLIWorkReference"):
@@ -247,12 +249,18 @@ func TestBatchDetailTimePrecision(t *testing.T) {
 func TestWorkBatchUpdateBindsAllFieldsAndReceipts(t *testing.T) {
 	member, label, priority, score := "id:mem", "qa", "prio", 3.5
 	svc, f := newWorkBatchFixture(t, func(_ *workBatchFixture, _ http.ResponseWriter, c userauth.WorkChange) bool {
-		if c.Action != "UPDATE" || c.AddMember == nil || *c.AddMember != member || c.RemoveLabel == nil || *c.RemoveLabel != label || c.PriorityID == nil || *c.PriorityID != priority || c.PriorityScore == nil || *c.PriorityScore != score {
+		if c.Action != "UPDATE" || c.AddMember == nil || *c.AddMember != "mem" || c.RemoveLabel == nil || *c.RemoveLabel != "label-id" || c.PriorityID == nil || *c.PriorityID != priority || c.PriorityScore == nil || *c.PriorityScore != score {
 			t.Errorf("unexpected fields: %+v", c.WorkFields)
 		}
 		return false
 	})
 	q := WorkBatchRequest{WorkspaceID: "workspace-one", TeamID: "team-one", Action: "UPDATE", Targets: []string{"task-one", "task-two"}, Key: "example", Changes: userauth.WorkFields{AddMember: &member, RemoveLabel: &label, PriorityID: &priority, PriorityScore: &score}}
+	ambiguous := q
+	name := "Same"
+	ambiguous.Changes.AddMember = &name
+	if _, err := svc.WorkBatch(t.Context(), ambiguous, ""); err == nil || len(f.attempts) != 0 {
+		t.Fatal("ambiguous selection allowed")
+	}
 	p, e := svc.WorkBatch(t.Context(), q, "")
 	if e != nil || len(p.Items) != 2 || p.Changes == nil || p.Items[0].Status != "pending" || len(f.attempts) > 0 {
 		t.Fatalf("preview %+v %v", p, e)
