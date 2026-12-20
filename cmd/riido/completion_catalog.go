@@ -90,10 +90,10 @@ func completionCatalog() []clicompletion.Command {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
 	}
 	user("work move", "--workspace --team-id --project-id --milestone-id --idempotency-key", "--clear-project", "--clear-milestone", "--confirm", "--dry-run")
-	user("work batch", "--workspace --team-id --targets --idempotency-key --confirm", "--dry-run")
+	user("work batch", "--workspace --team-id --targets --idempotency-key --confirm --add-member --remove-member --add-label --remove-label --member-ids --label-ids --priority-id --priority-score", "--dry-run")
 	result[len(result)-1].Positionals = func(previous []string) []string {
 		if len(previous) == 0 {
-			return []string{"start", "done", "archive", "restore"}
+			return []string{"start", "done", "archive", "restore", "update"}
 		}
 		return nil
 	}
