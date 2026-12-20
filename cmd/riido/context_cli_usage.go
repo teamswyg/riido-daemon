@@ -59,7 +59,7 @@ func printWorkUsage(w io.Writer) {
 		fmt.Fprintln(w, "  "+inspectUsage[k])
 	}
 	fmt.Fprintln(w, "  riido work options <teams|project-teams|projects|milestones> --workspace <ID> [--page N] [--limit 1..100] [--json]")
-	fmt.Fprintln(w, "  riido work options <members|statuses|labels|priorities|estimates> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "  riido work options <members|statuses|labels|priorities|estimates|task-templates> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]")
 	fmt.Fprintln(w, "    프로젝트·목표의 수정 시각과 보관 여부를 보려면 --with-updated-at를 지정하세요.")
 	fmt.Fprintln(w, "  "+workTemplatesUsage)
 	fmt.Fprintln(w, "  "+workTemplateGetUsage)

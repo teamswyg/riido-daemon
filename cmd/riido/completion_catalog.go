@@ -87,7 +87,7 @@ func completionCatalog() []clicompletion.Command {
 	for _, kind := range []string{"projects", "milestones"} {
 		user("work options "+kind, "--view --workspace --page --limit", "--with-updated-at")
 	}
-	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates"} {
+	for _, kind := range []string{"members", "statuses", "priorities", "labels", "estimates", "task-templates"} {
 		user("work options "+kind, "--view --workspace --team --team-id --is-removed --page --limit")
 	}
 	user("work move", "--workspace --team-id --project-id --milestone-id --idempotency-key", "--clear-project", "--clear-milestone", "--confirm", "--dry-run")

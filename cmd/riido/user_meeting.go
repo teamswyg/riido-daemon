@@ -79,7 +79,7 @@ func userMeetingArguments(args contextcli.Args) (userapi.MeetingReadRequest, *co
 	if len(args.Positionals) != 1 || !validBodyView(args) || args.Value("--view") == "full" && args.Workspace == "" {
 		return bad()
 	}
-	if args.HasValue("--workspace") {
+	if args.HasValue("--workspace") && args.Value("--view") != "full" {
 		return userapi.MeetingReadRequest{}, contextcli.Fail(contextcli.CodeUnsupported, "미팅 조회에는 실제 팀 ID를 지정하세요", "--workspace 대신 --team-id를 사용하세요")
 	}
 	var err *contextcli.CLIError

@@ -56,7 +56,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 		if args.HasValue("--team-id") {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스 목록에는 팀 ID를 지정할 수 없습니다", "--team-id를 빼고 --workspace로 조회하세요"))
 		}
-	case "members", "statuses", "labels", "priorities", "estimates":
+	case "members", "statuses", "task-templates", "labels", "priorities", "estimates":
 		if !args.HasValue("--team-id") && settings != nil {
 			q.TeamID = settings.resolved.Team
 		}

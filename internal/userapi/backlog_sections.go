@@ -47,8 +47,8 @@ func (r Reader) BacklogSections(ctx context.Context, team string) ([]BacklogSect
 
 type SectionFilter struct {
 	Flat        bool     `json:"-"`
-	Page        int      `json:"page"`
-	Limit       int      `json:"limit"`
+	Page        int      `json:"page,string"`
+	Limit       int      `json:"limit,string"`
 	Query       string   `json:"query,omitempty"`
 	MemberIDs   []string `json:"memberIds,omitempty"`
 	LabelIDs    []string `json:"labelIds,omitempty"`

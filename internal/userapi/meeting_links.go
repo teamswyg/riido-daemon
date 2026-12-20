@@ -63,11 +63,12 @@ func (r Reader) MeetingLinks(ctx context.Context, q MeetingLinksRequest, detail 
 }
 
 type MeetingCard struct {
-	ID        string `json:"id"`
-	GroupID   string `json:"groupId"`
-	Preview   string `json:"preview"`
-	Revision  string `json:"revision"`
-	Converted bool   `json:"converted"`
+	MemberID  *string `json:"memberId,omitempty"`
+	ID        string  `json:"id"`
+	GroupID   string  `json:"groupId"`
+	Preview   string  `json:"preview"`
+	Revision  string  `json:"revision"`
+	Converted bool    `json:"converted"`
 }
 type MeetingCardsPage struct {
 	Items    []MeetingCard `json:"items"`
@@ -78,7 +79,7 @@ func (r Reader) MeetingCards(ctx context.Context, q MeetingPageRequest) (Meeting
 	if !q.Valid() {
 		return MeetingCardsPage{}, ErrInvalidRequest
 	}
-	const query = `query RiidoCLIMeetingCards($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingCards(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id groupId preview revision converted} nextPage}}`
+	const query = `query RiidoCLIMeetingCards($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingCards(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id groupId memberId preview revision converted} nextPage}}`
 	var data struct {
 		Page *MeetingCardsPage `json:"getCLIMeetingCards"`
 	}

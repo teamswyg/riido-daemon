@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
@@ -17,7 +18,7 @@ var meetingChangeCommands = []subHelp{
 	{name: "link-edit", summary: "미팅 링크의 주소·제목·설명을 수정합니다.", usage: "riido meeting link-edit <MEETING-ID> --link-id ID [--url URL] [--name NAME] [--description TEXT]" + meetingChangeOptions},
 	{name: "link-delete", summary: "미팅에서 링크를 삭제합니다.", usage: "riido meeting link-delete <MEETING-ID> --link-id ID" + meetingChangeOptions},
 	{name: "card-delete", summary: "미팅 보드 항목을 삭제합니다.", usage: "riido meeting card-delete <MEETING-ID> --card-id ID" + meetingChangeOptions},
-	{name: "card-convert", summary: "보드 항목을 같은 팀의 새 작업으로 전환합니다.", usage: "riido meeting card-convert <MEETING-ID> --card-id ID --title TITLE" + meetingChangeOptions},
+	{name: "card-convert", summary: "안건을 프로젝트, 목표, 작업 또는 하위 작업으로 전환합니다.", usage: "riido meeting card-convert <MEETING-ID> --card-id ID --title TITLE [--component-type project|milestone|task|subtask] [--destination-team-id ID] [--parent-id ID] [--stage STAGE] [--status-id ID] [--body TEXT] [--member-ids IDS] [--end-date YYYY-MM-DD] [--backlog-section-id ID] [--team-ids IDS] [--lead-member-id ID]" + meetingChangeOptions},
 }
 
 func (c contextIO) runMeetingChange(command string, raw []string) error {
@@ -77,6 +78,11 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 				q.Destination = map[string]any{"componentType": "task"}
 			}
 			v := args.Value(flag)
+			if key == "endDate" {
+				if day, e := time.Parse(time.DateOnly, v); e == nil {
+					v = day.Format("2006-01-02T15:04:05.000Z")
+				}
+			}
 			if key == "memberIds" || key == "teamIds" {
 				ids := []string{}
 				if v != "" {
