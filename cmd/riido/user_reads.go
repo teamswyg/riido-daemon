@@ -47,7 +47,7 @@ func (c contextIO) runUserWhoami(raw []string) error {
 
 func (c contextIO) runUserWork(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--locator-version", "--fields"}}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--locator-version", "--fields", "--view", "--known-digest"}, Bools: []string{"--digest"}}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -57,6 +57,10 @@ func (c contextIO) runUserWork(raw []string) error {
 	}
 	if len(args.Positionals) != 1 {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "작업 키나 ID가 필요합니다", "riido work get --help"))
+	}
+	sel, ok := readSelectionArgs(args)
+	if !ok || sel.compact && args.HasValue("--fields") {
+		return c.fail(args.JSON, requestID, selectionUsage())
 	}
 	var fields []string
 	if args.HasValue("--fields") {
@@ -89,7 +93,10 @@ func (c contextIO) runUserWork(raw []string) error {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		if len(fields) > 0 {
-			return c.projectWork(requestID, result, result.Work, fields)
+			return c.projectWork(requestID, result, result.Work, fields, sel)
+		}
+		if sel.active {
+			return c.selectedRead(workReadEnvelope(requestID, result, result.Work), "work", result, sel)
 		}
 		return c.succeed(args.JSON, workReadEnvelope(requestID, result, result.Work), workV2View(c.stdout, result))
 	}
@@ -98,7 +105,10 @@ func (c contextIO) runUserWork(raw []string) error {
 		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
 	if len(fields) > 0 {
-		return c.projectWork(requestID, result, result, fields)
+		return c.projectWork(requestID, result, result, fields, sel)
+	}
+	if sel.active {
+		return c.selectedRead(workReadEnvelope(requestID, result, result), "work", result, sel)
 	}
 	return c.succeed(args.JSON, workReadEnvelope(requestID, result, result), workView(c.stdout, result))
 }
@@ -116,7 +126,7 @@ func workReadEnvelope(id string, data any, w userapi.Work) contextcli.Envelope {
 	return env
 }
 
-func (c contextIO) projectWork(id string, data any, work userapi.Work, fields []string) error {
+func (c contextIO) projectWork(id string, data any, work userapi.Work, fields []string, sel readSelection) error {
 	b, err := json.Marshal(data)
 	if err != nil {
 		return err
@@ -133,6 +143,9 @@ func (c contextIO) projectWork(id string, data any, work userapi.Work, fields []
 			return c.fail(true, id, contextcli.Fail(contextcli.CodeUsage, "결과에 없는 필드입니다", "work get --json으로 사용 가능한 필드 이름을 확인하세요"))
 		}
 		selected[key] = v
+	}
+	if sel.active {
+		return c.selectedRead(workReadEnvelope(id, selected, work), "work", selected, sel)
 	}
 	return c.succeed(true, workReadEnvelope(id, selected, work), workView(c.stdout, work))
 }

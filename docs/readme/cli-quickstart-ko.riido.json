@@ -1411,6 +1411,19 @@
       "kind": "code",
       "language": "sh",
       "code": "riido work browse --workspace \"$WS\" --team-id \"$TEAM\" --type task --member-ids \"$M1,$M2\" --order-by totalPriorityScore --order desc --json --profile staging\nriido work browse --workspace \"$WS\" --type project --archived --json --profile staging\nriido work browse --workspace \"$WS\" --team-id \"$TEAM\" --type backlog --section-id \"$SECTION\" --query \"검색\" --order-by title --order asc --json --profile staging\nriido intake list --team-id \"$TEAM\" --status accepted,rejected --urgent high,critical --order asc --json --profile staging"
+    },
+    {
+      "kind": "heading",
+      "text": "조회 결과를 줄이고 변경 여부 확인하기"
+    },
+    {
+      "kind": "paragraph",
+      "text": "개인 로그인에서 work get, backlog get, context get의 JSON 출력에 --digest를 추가하면 선택한 결과의 digest를 반환합니다. 다음 조회에 --known-digest로 그 값을 넣으면 같은 결과는 unchanged로 표시됩니다. 매번 서버의 현재 접근 권한을 확인합니다. work get과 backlog get은 --view compact로 핵심 필드만 표시합니다. context get에서 detail, body, comments, relations를 선택하면 요청한 부분만 출력합니다. 댓글 개수나 글자 수를 제한해 요약된 부분은 truncated로 표시합니다. 전체 내용은 제한 없이 다시 읽으세요."
+    },
+    {
+      "kind": "code",
+      "language": "sh",
+      "code": "riido context get --work \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --include detail,body,comments --comments-limit 3 --budget-chars 8000 --digest --json --profile staging\nriido work get \"$ID\" --workspace \"$WS\" --team-id \"$TEAM\" --view compact --known-digest \"$DIGEST\" --json --profile staging"
     }
   ]
 }

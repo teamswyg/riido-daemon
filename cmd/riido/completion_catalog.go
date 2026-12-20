@@ -97,7 +97,7 @@ func completionCatalog() []clicompletion.Command {
 	user("work browse", "--workspace --team-id --type --section-id --query --member-ids --label-ids --status-ids --project-ids --order-by --order --page --limit --known-digest --view", "--archived")
 	user("work changes", "--workspace --team-id --type --start-date --end-date --order --page --limit")
 	user("work options workspace-members", "--workspace")
-	user("backlog get", "--workspace --team-id")
+	user("backlog get", "--workspace --team-id --known-digest --view", "--digest")
 	user("work batch", "--workspace --team-id --targets --idempotency-key --confirm --add-member --remove-member --add-label --remove-label --member-ids --label-ids --priority-id --priority-score", "--dry-run")
 	result[len(result)-1].Positionals = func(previous []string) []string {
 		if len(previous) == 0 {
@@ -124,7 +124,7 @@ func completionCatalog() []clicompletion.Command {
 	for _, sub := range []workCommand{workCommandList, workCommandMine} {
 		user("work "+string(sub), "--team --team-id --workspace --cursor --limit --member-id --status-id --label-id --project-id --sprint-id --query --start-from --start-through --due-from --due-through --timezone --sort", "--archived")
 	}
-	user("work get", "--team-id --team --workspace --fields")
+	user("work get", "--team-id --team --workspace --fields --known-digest --view", "--digest")
 	for _, sub := range []workCommand{workCommandBranch, workCommandTree, workCommandRelations} {
 		user(string(mainCommandWork)+" "+string(sub), "--team-id --team --workspace")
 	}
@@ -189,7 +189,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace --locator-version --query --from --until --page --limit")
 	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
-	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
+	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace --include --comments-limit --budget-chars --known-digest", "--digest")
 	materialFlags := "--work --team-id --workspace --idempotency-key"
 	user(string(mainCommandResource)+" add-link", materialFlags+" --url --title", "--dry-run")
 	user(string(mainCommandResource)+" remove-link", materialFlags+" --link-id", "--dry-run")

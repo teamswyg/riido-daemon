@@ -71,7 +71,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido work tree <ID> --team-id <TEAM-ID> [--json]   (user live one-hop hierarchy; up to 10 selected children; no pagination)")
 	fmt.Fprintln(w, "  riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search> ...")
 	fmt.Fprintln(w, "    riido work get|tree|relations <RIID-1234|ID> [--json]")
-	fmt.Fprintln(w, "    riido work get <ID> --team-id <TEAM-ID> [--json [--fields id,title,canEdit]]   (standalone user API)")
+	fmt.Fprintln(w, "    riido work get <ID> --team-id <TEAM-ID> [--json [--fields id,title,canEdit | --view compact] [--digest] [--known-digest HASH]] (standalone user API)")
 	fmt.Fprintln(w, "    riido work relations <ID> --team-id <TEAM-ID> [--json]   (user live direct relations; no pagination; agent keeps snapshot reads)")
 	fmt.Fprintln(w, "    "+workRelationChangeUsage)
 	fmt.Fprintln(w, "    연관 작업 등록 예시   riido work relations add RIID-101 RIID-102 --type related-to --workspace <ID> --team-id <ID> --dry-run")
@@ -95,7 +95,7 @@ func printWorkUsage(w io.Writer) {
 func printContextGroupUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido context get [--work <RIID-1234|ID>] [--budget CHARS] [--json]   (agent runs default to the assigned task)")
 	fmt.Fprintln(w, "    Agent data.snapshot_id and captured_at identify the server's assignment snapshot; they are not credentials or live refresh evidence")
-	fmt.Fprintln(w, "  riido context get --work <ID> --team-id <TEAM-ID> [--json]   (user API; direct context within one relation hop)")
+	fmt.Fprintln(w, "  riido context get --work <ID> --team-id <TEAM-ID> [--json [--include detail,body,relations,comments] [--comments-limit N] [--budget-chars N] [--digest] [--known-digest HASH]]")
 	fmt.Fprintln(w, "  riido context get --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (user key lookup; configured scope defaults supported)")
 	fmt.Fprintln(w, "  riido context get --work <KEY|ID> --workspace <WORKSPACE-ID> --locator-version 2 [--json]   (native workspace locator; keep version 2 and workspace on continuations)")
 	fmt.Fprintln(w, "  riido context part <SOURCE-ID> --cursor <CURSOR> [--budget CHARS] [--json]   (agent snapshot; one call returns consecutive captured pages of the part, about 48 KiB by default; continue with next_cursor)")

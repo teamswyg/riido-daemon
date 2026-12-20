@@ -8,13 +8,17 @@ import (
 
 func (c contextIO) runUserContext(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--locator-version"}}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--locator-version", "--include", "--comments-limit", "--budget-chars", "--known-digest"}, Bools: []string{"--digest"}}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
 	if args.Help {
 		printContextGroupUsage(c.stderr)
 		return nil
+	}
+	sel, ok := readSelectionArgs(args)
+	if !ok {
+		return c.fail(args.JSON, requestID, selectionUsage())
 	}
 	work, team, cliErr := userContextArguments(args)
 	if cliErr != nil {
@@ -42,6 +46,9 @@ func (c contextIO) runUserContext(raw []string) error {
 		if scopeHasDeferredContent(scope.ContentView()) {
 			env.Warnings = append(env.Warnings, deferredContentWarning())
 		}
+		if sel.active {
+			return c.selectedRead(env, "context", scope, sel)
+		}
 		return c.succeed(args.JSON, env, contextV2View(c.stdout, scope))
 	}
 	scope, err := session.Context(ctx, work, team, args.Workspace)
@@ -54,6 +61,9 @@ func (c contextIO) runUserContext(raw []string) error {
 	}
 	if scopeHasDeferredContent(scope) {
 		env.Warnings = append(env.Warnings, deferredContentWarning())
+	}
+	if sel.active {
+		return c.selectedRead(env, "context", scope, sel)
 	}
 	return c.succeed(args.JSON, env, contextView(c.stdout, scope))
 }

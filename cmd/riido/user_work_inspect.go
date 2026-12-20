@@ -18,7 +18,7 @@ var inspectUsage = map[string]string{
 	"priorities":        "riido work priorities <ID> --workspace <ID> [--team-id <ID>] [--json]",
 	"changes":           "riido work changes --workspace <ID> --team-id <ID> [--type deleted|period_changed] [--start-date DATE] [--end-date DATE] [--order asc|desc] [--page N] [--limit 1..100] [--json]",
 	"workspace-members": "riido work options workspace-members --workspace <ID> [--json]",
-	"backlog":           "riido backlog get <ID> --workspace <ID> --team-id <ID> [--json]",
+	"backlog":           "riido backlog get <ID> --workspace <ID> --team-id <ID> [--json [--view full|compact] [--digest] [--known-digest HASH]]",
 }
 
 func (c contextIO) runInspect(kind string, raw []string) error {
@@ -26,6 +26,10 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	spec := contextcli.ArgSpec{UseWorkspace: true}
 	if kind != "workspace-members" {
 		spec.Values = []string{"--team-id"}
+	}
+	if kind == "backlog" {
+		spec.Values = append(spec.Values, "--view", "--known-digest")
+		spec.Bools = []string{"--digest"}
 	}
 	if kind == "priorities" || kind == "backlog" {
 		spec.MaxPositionals = 1
@@ -52,6 +56,14 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "개인 CLI에서 조회하세요", usage))
 	}
 	q := userapi.InspectRequest{Kind: kind, WorkspaceID: a.Workspace, TeamID: a.Value("--team-id"), Page: 1, Limit: 20, ChangeType: a.Value("--type"), Start: a.Value("--start-date"), End: a.Value("--end-date"), Order: "DESC"}
+	var sel readSelection
+	if kind == "backlog" {
+		var ok bool
+		sel, ok = readSelectionArgs(a)
+		if !ok {
+			return c.fail(a.JSON, id, selectionUsage())
+		}
+	}
 	if kind == "browse" {
 		q.Section = a.Value("--section-id")
 		q.Archived = a.Bool("--archived")
@@ -93,6 +105,13 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	result, e := s.Inspect(ctx, q)
 	if e != nil {
 		return c.fail(a.JSON, id, userAuthErrorFor(a, e))
+	}
+	if sel.active {
+		var data struct{ Backlog json.RawMessage }
+		if json.Unmarshal(result, &data) != nil || len(data.Backlog) == 0 {
+			return c.fail(true, id, userAuthErrorFor(a, userapi.ErrInvalidResponse))
+		}
+		return c.selectedRead(contextcli.NewEnvelope(id, map[string]any{}), "backlog", data.Backlog, sel)
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
 		var b bytes.Buffer
