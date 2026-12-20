@@ -11,7 +11,7 @@ const intakeListQuery = `query RiidoCLIIntakeList($team:String!,$options:IntakeP
 }`
 
 const intakeGetQuery = `query RiidoCLIIntakeGet($team:String!,$id:String!,$body:Boolean!){
- getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent intakeLabels{id labelOrder label{id labelName}} endDate estimate document @include(if:$body){id content}}
+ getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent intakeLabels{id labelOrder label{id labelName}} endDate estimate intakeReviewId reviewSnapshotAvailable assignee{id} document @include(if:$body){id content}}
 }`
 
 type IntakeSummary struct {
@@ -29,6 +29,11 @@ type IntakeDocument struct {
 }
 
 type IntakeDetail struct {
+	IntakeReviewID          *string `json:"intakeReviewId,omitempty"`
+	ReviewSnapshotAvailable bool    `json:"reviewSnapshotAvailable"`
+	Assignee                *struct {
+		ID string `json:"id"`
+	} `json:"assignee,omitempty"`
 	Document *IntakeDocument `json:"document,omitempty"`
 	IntakeSummary
 	UpdatedAt string `json:"updatedAt"`
@@ -49,6 +54,7 @@ func ValidIntakePagination(page ActivityPagination) bool {
 }
 
 type IntakeFilters struct {
+	Order                                     string
 	Urgents, Statuses, LabelIDs, CreatedByIDs []string
 }
 
@@ -58,6 +64,9 @@ func (r Reader) IntakeList(ctx context.Context, team string, page ActivityPagina
 	}
 	number, limit, _ := CommentPagination(page).valid()
 	options := map[string]any{"page": page.Page, "limit": page.Limit, "closed": strconv.FormatBool(closed)}
+	if filters.Order != "" {
+		options["orderByOption"] = filters.Order
+	}
 	for key, values := range map[string][]string{"urgents": filters.Urgents, "statuses": filters.Statuses, "labelIds": filters.LabelIDs, "createdByIds": filters.CreatedByIDs} {
 		if len(values) > 0 {
 			options[key] = values

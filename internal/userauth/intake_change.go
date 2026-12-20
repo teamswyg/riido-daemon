@@ -3,6 +3,9 @@ package userauth
 import "context"
 
 type IntakeChange struct {
+	Attributes map[string]any `json:"attributes,omitempty"`
+	ReviewID   string         `json:"reviewId,omitempty"`
+
 	Urgent            string   `json:"urgent,omitempty"`
 	LabelIDs          []string `json:"labelIds,omitempty"`
 	Action            string   `json:"action"`

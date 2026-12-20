@@ -28,6 +28,8 @@ func (m ProjectMove) Valid() bool {
 }
 
 type ProjectChange struct {
+	Attributes map[string]any `json:"attributes,omitempty"`
+
 	Description          *string      `json:"description,omitempty"`
 	ExpectedBodyRevision string       `json:"expectedBodyRevision,omitempty"`
 	Move                 *ProjectMove `json:"move,omitempty"`
@@ -48,6 +50,9 @@ type ProjectChange struct {
 }
 
 func (q ProjectChange) Valid() bool {
+	if !ValidCLIAttributes(q.Kind+"."+strings.ToLower(q.Action), q.Attributes) {
+		return false
+	}
 	if !threadReadID(q.WorkspaceID) || len(q.WorkspaceID) > 128 || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key {
 		return false
 	}
@@ -75,7 +80,7 @@ func (q ProjectChange) Valid() bool {
 	switch q.Action {
 	case "CREATE":
 		return q.Title != nil && q.ComponentID == nil && q.ExpectedUpdatedAt == "" && !hasDates && (q.Kind == "project" && q.ProjectID == nil || q.Kind == "milestone" && q.ProjectID != nil && threadReadID(*q.ProjectID) && len(*q.ProjectID) <= 128)
-	case "UPDATE", "ARCHIVE", "RESTORE":
+	case "UPDATE", "ARCHIVE", "RESTORE", "TRASH":
 		if q.ComponentID == nil || !threadReadID(*q.ComponentID) || len(*q.ComponentID) > 128 || q.ProjectID != nil {
 			return false
 		}
@@ -85,7 +90,7 @@ func (q ProjectChange) Valid() bool {
 		if q.Action != "UPDATE" {
 			return q.Title == nil && !hasDates
 		}
-		if (q.Title == nil && q.Description == nil && !hasDates) || q.Kind == "milestone" && (q.StartDate != nil || q.ClearStartDate) || q.StartDate != nil && q.ClearStartDate || q.EndDate != nil && q.ClearEndDate {
+		if (q.Title == nil && q.Description == nil && q.Attributes == nil && !hasDates) || q.Kind == "milestone" && (q.StartDate != nil || q.ClearStartDate) || q.StartDate != nil && q.ClearStartDate || q.EndDate != nil && q.ClearEndDate {
 			return false
 		}
 		const instant = "2006-01-02T15:04:05.000Z"

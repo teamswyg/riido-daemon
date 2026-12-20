@@ -82,6 +82,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandWorkspace)+" admin-access", "--workspace --team-id")
 	user(string(mainCommandWorkspace)+" list", "--limit --cursor")
 	user(string(mainCommandWorkspace)+" use", "")
+	user("work options project-teams", "--workspace --page --limit")
 	user("work options teams", "--workspace --page --limit")
 	for _, kind := range []string{"projects", "milestones"} {
 		user("work options "+kind, "--workspace --page --limit", "--with-updated-at")
@@ -90,6 +91,13 @@ func completionCatalog() []clicompletion.Command {
 		user("work options "+kind, "--workspace --team --team-id --page --limit")
 	}
 	user("work move", "--workspace --team-id --project-id --milestone-id --idempotency-key", "--clear-project", "--clear-milestone", "--confirm", "--dry-run")
+	user("work priorities", "--workspace --team-id")
+	user("work trash", "--workspace --team-id --idempotency-key", "--dry-run", "--confirm")
+	user("work convert", "--workspace --team-id --to --section-id --idempotency-key", "--dry-run")
+	user("work browse", "--workspace --team-id --type --section-id --query --member-ids --label-ids --status-ids --project-ids --order-by --order --page --limit --known-digest --view", "--archived")
+	user("work changes", "--workspace --team-id --type --start-date --end-date --order --page --limit")
+	user("work options workspace-members", "--workspace")
+	user("backlog get", "--workspace --team-id --known-digest --view", "--digest")
 	user("work batch", "--workspace --team-id --targets --idempotency-key --confirm --add-member --remove-member --add-label --remove-label --member-ids --label-ids --priority-id --priority-score", "--dry-run")
 	result[len(result)-1].Positionals = func(previous []string) []string {
 		if len(previous) == 0 {
@@ -116,17 +124,17 @@ func completionCatalog() []clicompletion.Command {
 	for _, sub := range []workCommand{workCommandList, workCommandMine} {
 		user("work "+string(sub), "--team --team-id --workspace --cursor --limit --member-id --status-id --label-id --project-id --sprint-id --query --start-from --start-through --due-from --due-through --timezone --sort", "--archived")
 	}
-	user("work get", "--team-id --team --workspace --fields")
+	user("work get", "--team-id --team --workspace --fields --known-digest --view", "--digest")
 	for _, sub := range []workCommand{workCommandBranch, workCommandTree, workCommandRelations} {
 		user(string(mainCommandWork)+" "+string(sub), "--team-id --team --workspace")
 	}
 	user(string(mainCommandWork)+" "+string(workCommandComments), "--team-id --team --workspace --page --limit --kind --version")
 	user(string(mainCommandWork)+" "+string(workCommandReplies), "--team-id --team --workspace --comment-id --page --limit --kind --version")
 	user(string(mainCommandWork)+" "+string(workCommandActivity), "--team-id --team --workspace --page --limit")
-	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor")
+	user(string(mainCommandWork)+" "+string(workCommandSearch), "--workspace --query --limit --cursor --team-ids --project-ids --component-types --is-done --search-mode", "--include-snippet")
 	body := "--team-id --team --part --version --offset --limit --comment-id --page --comments-limit"
 	user(string(mainCommandWork)+" "+string(workCommandBody), body+" --kind --workspace")
-	user("intake list", "--team-id --page --limit --urgent --status --label-ids --created-by-ids", "--closed")
+	user("intake list", "--order --team-id --page --limit --urgent --status --label-ids --created-by-ids", "--closed")
 	for _, cmd := range sprintWrites {
 		user("sprint "+cmd.name, "--workspace --team-id --idempotency-key "+strings.Join(cmd.fields, " "), "--dry-run")
 	}
@@ -158,14 +166,18 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandDocument)+" history", "--team-id --workspace --page --limit")
 	user(string(mainCommandDocument)+" version", "--team-id --workspace --version-id")
 	user("meeting cards", "--workspace --team-id --page --limit")
-	user("meeting links", "--workspace --team-id --page --limit")
+	user("meeting links", "--workspace --team-id --page --limit --link-id")
 	user("meeting templates", "--workspace --team-id --query --page --limit")
 	const meetingWriteFlags = "--workspace --team-id --idempotency-key"
 	const scheduleFlags = meetingWriteFlags + " --start --expected-updated-at"
 	user("meeting from-template", scheduleFlags, "--dry-run", "--confirm")
 	user("meeting repeat", scheduleFlags+" --frequency --timezone --days", "--dry-run", "--confirm")
 	for _, entry := range meetingEditCommands {
-		user("meeting "+entry.name, meetingWriteFlags+" "+entry.flags, "--dry-run", "--confirm")
+		flags := []string{"--dry-run", "--confirm"}
+		if entry.name == "edit" {
+			flags = append(flags, "--clear-description", "--clear-location", "--clear-color")
+		}
+		user("meeting "+entry.name, meetingWriteFlags+" "+entry.flags, flags...)
 	}
 	user("meeting link-add", meetingWriteFlags+" --url --name --description", "--dry-run", "--confirm")
 	user("meeting link-edit", meetingWriteFlags+" --link-id --url --name --description", "--dry-run", "--confirm")
@@ -177,7 +189,7 @@ func completionCatalog() []clicompletion.Command {
 	user(string(mainCommandMeeting)+" list", "--work --team-id --team --workspace --locator-version --query --from --until --page --limit")
 	user(string(mainCommandMeeting)+" delete", "--team-id --workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandMeeting)+" comments", "--team-id --team --comment-id --page --limit --version")
-	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace")
+	user(string(mainCommandContext)+" get", "--work --team-id --team --workspace --include --comments-limit --budget-chars --known-digest", "--digest")
 	materialFlags := "--work --team-id --workspace --idempotency-key"
 	user(string(mainCommandResource)+" add-link", materialFlags+" --url --title", "--dry-run")
 	user(string(mainCommandResource)+" remove-link", materialFlags+" --link-id", "--dry-run")
@@ -211,12 +223,14 @@ func completionCatalog() []clicompletion.Command {
 		}
 		return setupProviderNames()
 	}})
-	user("project create", "--workspace --title --idempotency-key", "--dry-run", "--confirm")
-	user("project edit", "--workspace --title --description --description-file --expected-body-revision --expected-updated-at --end-date --timezone --idempotency-key --start-date", "--dry-run", "--confirm", "--clear-end-date", "--clear-start-date")
+	user("project trash", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm", "--ack-milestone-deletion")
+	user("project create", "--attributes --workspace --title --idempotency-key", "--dry-run", "--confirm")
+	user("project edit", "--attributes --workspace --title --description --description-file --expected-body-revision --expected-updated-at --end-date --timezone --idempotency-key --start-date", "--dry-run", "--confirm", "--clear-end-date", "--clear-start-date")
 	user("project restore", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user("project archive", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
-	user("milestone create", "--workspace --title --project-id --idempotency-key", "--dry-run", "--confirm")
-	user("milestone edit", "--workspace --title --description --description-file --expected-body-revision --expected-updated-at --end-date --timezone --idempotency-key", "--dry-run", "--confirm", "--clear-end-date")
+	user("milestone delete", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm", "--ack-milestone-deletion")
+	user("milestone create", "--attributes --workspace --title --project-id --idempotency-key", "--dry-run", "--confirm")
+	user("milestone edit", "--attributes --workspace --title --description --description-file --expected-body-revision --expected-updated-at --end-date --timezone --idempotency-key", "--dry-run", "--confirm", "--clear-end-date")
 	user("milestone restore", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user("milestone archive", "--workspace --expected-updated-at --idempotency-key", "--dry-run", "--confirm")
 	user(string(mainCommandDoctor), "--request-id", "--check-api", "--usage")

@@ -12,6 +12,9 @@ import (
 )
 
 func (c contextIO) runUserWorkOptions(raw []string) error {
+	if len(raw) > 0 && raw[0] == "workspace-members" {
+		return c.runInspect(raw[0], raw[1:])
+	}
 	id := contextcli.NewRequestID()
 	args, settings, cliErr := c.parseSettingsWithTeamDefault(raw, contextcli.ArgSpec{UseWorkspace: true, AllowLimit: true, MaxPositionals: 1, Bools: []string{"--with-updated-at"}, Values: []string{"--team-id", "--page"}}, false)
 	if cliErr != nil {
@@ -36,7 +39,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 		q.Kind = args.Positionals[0]
 	}
 	switch q.Kind {
-	case "teams", "projects", "milestones":
+	case "teams", "project-teams", "projects", "milestones":
 		if args.HasValue("--team-id") {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스 목록에는 팀 ID를 지정할 수 없습니다", "--team-id를 빼고 --workspace로 조회하세요"))
 		}

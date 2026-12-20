@@ -68,7 +68,7 @@ func TestWorkOptionScopeGuidance(t *testing.T) {
 
 func TestWorkDiscoveryHelp(t *testing.T) {
 	for _, tc := range []struct{ command, hint string }{
-		{"options", "<teams|projects|milestones> --workspace"},
+		{"options", "<teams|project-teams|projects|milestones> --workspace"},
 		{"options", "<members|statuses|labels|priorities|estimates> --workspace <ID> --team-id"},
 		{"options", "work list --archived"},
 		{"delete", "터미널 대기가 끝난 뒤에도"},

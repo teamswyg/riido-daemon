@@ -64,8 +64,8 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{{"--check", "설치하지 않고 새 버전이 있는지만 확인"}, {"--channel <staging|latest>", "받을 채널 (기본: 설치한 채널)"}, jsonFlag},
 		examples: []string{"riido update", "riido update --check"},
 	},
-	"project":   {name: "project", summary: "프로젝트를 만들거나 수정하고 보관·복구합니다.", usage: "riido project <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "프로젝트 생성", projectCreateUsage("project"), nil, "riido project create --workspace <ID> --title '새 프로젝트' --dry-run"}, {"edit", "프로젝트 제목·본문·일정 수정", projectEditUsage("project"), nil, "riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "프로젝트 보관", projectArchiveUsage("project", "archive"), nil, ""}, {"restore", "프로젝트 복구", projectArchiveUsage("project", "restore"), nil, ""}}},
-	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --project-id <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·본문·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
+	"project":   {name: "project", summary: "프로젝트를 만들거나 수정하고 보관·복구합니다.", usage: "riido project <create|edit|archive|restore|trash> [옵션]", subs: []subHelp{{"create", "프로젝트 생성", projectCreateUsage("project"), nil, "riido project create --workspace <ID> --title '새 프로젝트' --dry-run"}, {"edit", "프로젝트 제목·본문·일정 수정", projectEditUsage("project"), nil, "riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"trash", "프로젝트 휴지통 이동과 목표 영구 삭제", projectRemoveUsage("project"), nil, ""}, {"archive", "프로젝트 보관", projectArchiveUsage("project", "archive"), nil, ""}, {"restore", "프로젝트 복구", projectArchiveUsage("project", "restore"), nil, ""}}},
+	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore|delete> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --project-id <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·본문·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"delete", "목표 영구 삭제", projectRemoveUsage("milestone"), nil, ""}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
 	"setup": {
 		name: "setup", summary: "AI 도구를 선택하거나 설치 및 로그인 상태를 확인합니다.", usage: setupUsage,
 		notes: []string{
@@ -87,6 +87,9 @@ var commandHelpCatalog = map[string]commandHelp{
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
 			{"move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다.", workMoveUsage, nil, "riido work move RD-22 --workspace <ID> --team-id <ID> --milestone-id <ID> --dry-run"},
+			{"convert", workConvert.summary, workConvert.usage(), nil, ""},
+			{"priorities", "작업별 우선순위 점수", inspectUsage["priorities"], nil, ""},
+			{"changes", "팀의 일정 변경·삭제 이력", inspectUsage["changes"], nil, ""},
 			{"batch", "여러 작업의 참여자·라벨·우선순위를 변경하거나 시작·완료·보관·복구합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
 			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
 			{"templates", "팀의 문서 템플릿 목록을 봅니다.", workTemplatesUsage, nil, ""},
@@ -95,6 +98,7 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"delete", "미리 본 휴지통 항목의 영구 삭제를 브라우저에서 승인합니다.", deletionConfirmationUsage, nil, ""},
 			{"delete-preview", "영구 삭제에 포함되는 항목과 휴지통 밖 항목 수를 봅니다.", deletionPreviewUsage, pageFlags, ""},
+			{"trash", "하위 작업을 포함하여 휴지통으로 옮깁니다.", workChangeUsage[workCommandTrash], nil, ""},
 			{"archive", "작업을 보관합니다.", workChangeUsage[workCommandArchive], nil, "riido work archive RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"restore", "보관한 작업을 복구합니다.", workChangeUsage[workCommandRestore], nil, "riido work restore RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},

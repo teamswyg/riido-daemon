@@ -19,9 +19,10 @@ type intakeCommand struct {
 }
 
 var intakeWrites = []intakeCommand{
-	{"create", "새 대기 요청을 접수합니다.", "--title <제목> [--content <본문>] [--urgent low|medium|high|critical] [--label-ids <IDs>]", []string{"--title", "--content", "--urgent", "--label-ids"}},
-	{"update", "열린 대기 요청의 제목을 수정합니다.", "<ID> --title <제목>", []string{"--title"}},
-	{"approve", "요청을 승인하고 연결된 작업 또는 백로그 ID를 반환합니다.", "<ID> --to task|backlog [--status-id <ID>] [--section-id <ID>]", []string{"--to", "--status-id", "--section-id"}},
+	{"create", "새 대기 요청을 접수합니다.", "--title <제목> [--content <본문>] [--urgent low|medium|high|critical] [--label-ids <IDs>] [--attributes JSON]", []string{"--title", "--content", "--urgent", "--label-ids", "--attributes"}},
+	{"update", "열린 대기 요청의 속성을 수정합니다.", "<ID> [--title <제목>] [--attributes JSON]", []string{"--title", "--attributes"}},
+	{"review-unlink", "현재 검토 연결을 해제합니다.", "<ID> --review-id <UUID>", []string{"--review-id"}},
+	{"approve", "요청을 승인하고 연결된 작업 또는 백로그 ID를 반환합니다.", "<ID> --to task|backlog [--status-id <ID>] [--section-id <ID>] [--attributes JSON]", []string{"--to", "--status-id", "--section-id", "--attributes"}},
 	{"reject", "요청을 거절합니다.", "<ID> [--reason <사유>]", []string{"--reason"}},
 	{"cancel", "요청을 취소합니다.", "<ID> [--reason <사유>]", []string{"--reason"}},
 	{"restore", "거절하거나 취소한 요청을 대기함으로 돌립니다.", "<ID>", nil},
@@ -68,7 +69,21 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 		}
 		change.IntakeID = args.Positionals[0]
 	}
-	if cmd.name == "create" || cmd.name == "update" {
+	if args.HasValue("--attributes") {
+		v, ok := userauth.ParseCLIAttributes("intake."+cmd.name, args.Value("--attributes"))
+		if !ok {
+			return invalid("대기 속성과 JSON 형식을 확인하세요")
+		}
+		change.Attributes = v
+	}
+	if cmd.name == "review-unlink" {
+		change.Action = "REVIEW_UNLINK"
+		change.ReviewID = args.Value("--review-id")
+		if len(change.ReviewID) != 36 || !workChangeID.MatchString(change.ReviewID) {
+			return invalid("검토 ID를 확인하세요")
+		}
+	}
+	if cmd.name == "create" || cmd.name == "update" && (args.HasValue("--title") || change.Attributes == nil) {
 		title := args.Value("--title")
 		if strings.TrimSpace(title) == "" || len(title) > 4096 {
 			return invalid("제목을 확인하세요")
@@ -119,6 +134,9 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 	}
 	if args.Bool("--dry-run") {
 		return c.succeed(args.JSON, intakeChangeEnvelope(id, cmd.name, map[string]any{"dryRun": true, "change": change}), func(w io.Writer, _ any) {
+			if change.Attributes != nil || change.ReviewID != "" {
+				fmt.Fprintf(w, "%q %q\n", change.ReviewID, fmt.Sprint(change.Attributes))
+			}
 			fmt.Fprintf(w, "미리보기 · %s · 워크스페이스 %s · 팀 %s · %s %s\n", cmd.summary, change.WorkspaceID, change.TeamID, cliui.Safe(change.IntakeID), cliui.Safe(change.Destination))
 		})
 	}
