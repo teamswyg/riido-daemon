@@ -87,7 +87,7 @@ var commandHelpCatalog = map[string]commandHelp{
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
 			{"move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다.", workMoveUsage, nil, "riido work move RD-22 --workspace <ID> --team-id <ID> --milestone-id <ID> --dry-run"},
-			{"batch", "여러 작업의 시작·완료·보관·복구를 미리 확인하고 적용합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
+			{"batch", "여러 작업의 참여자·라벨·우선순위를 변경하거나 시작·완료·보관·복구합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
 			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
 			{"templates", "팀의 문서 템플릿 목록을 봅니다.", workTemplatesUsage, nil, ""},
 			{"template get", "선택한 템플릿의 본문을 미리 봅니다.", workTemplateGetUsage, nil, ""},

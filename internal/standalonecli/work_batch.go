@@ -16,6 +16,7 @@ import (
 const MaxWorkBatchSize = 25
 
 type WorkBatchRequest struct {
+	Changes                          userauth.WorkFields
 	WorkspaceID, TeamID, Action, Key string
 	Targets                          []string
 }
@@ -33,13 +34,14 @@ type WorkBatchItem struct {
 }
 
 type WorkBatchResult struct {
-	WorkspaceID  string          `json:"workspaceId"`
-	TeamID       string          `json:"teamId"`
-	Action       string          `json:"action"`
-	Count        int             `json:"count"`
-	Items        []WorkBatchItem `json:"items"`
-	Confirmation string          `json:"confirmation,omitempty"`
-	DryRun       bool            `json:"dryRun"`
+	Changes      *userauth.WorkFields `json:"changes,omitempty"`
+	WorkspaceID  string               `json:"workspaceId"`
+	TeamID       string               `json:"teamId"`
+	Action       string               `json:"action"`
+	Count        int                  `json:"count"`
+	Items        []WorkBatchItem      `json:"items"`
+	Confirmation string               `json:"confirmation,omitempty"`
+	DryRun       bool                 `json:"dryRun"`
 }
 
 func batchDigest(parts ...string) string {
@@ -54,6 +56,21 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 	var empty WorkBatchResult
 	switch q.Action {
 	case "START", "DONE", "ARCHIVE", "RESTORE":
+		if q.Changes != (userauth.WorkFields{}) {
+			return empty, userapi.ErrInvalidRequest
+		}
+	case "UPDATE":
+		f := q.Changes
+		if (!f.HasAssignments() && f.PriorityID == nil) || (f.PriorityID == nil) != (f.PriorityScore == nil) || f != (userauth.WorkFields{MemberIDs: f.MemberIDs, LabelIDs: f.LabelIDs, AddMember: f.AddMember, RemoveMember: f.RemoveMember, AddLabel: f.AddLabel, RemoveLabel: f.RemoveLabel, PriorityID: f.PriorityID, PriorityScore: f.PriorityScore}) {
+			return empty, userapi.ErrInvalidRequest
+		}
+		// A receipt identifies the work item but not its edit. Include the edit in
+		// both the receipt key and the preview digest, even when reusing a batch key.
+		payload, err := json.Marshal(f)
+		if err != nil {
+			return empty, userapi.ErrInvalidRequest
+		}
+		q.Key = batchDigest("riido-batch-attributes-v1", q.Key, string(payload))
 	default:
 		return empty, userapi.ErrInvalidRequest
 	}
@@ -61,7 +78,10 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		return empty, userapi.ErrInvalidRequest
 	}
 	result := WorkBatchResult{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action, Count: len(q.Targets), DryRun: confirmation == ""}
-	change := userauth.WorkChange{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action}
+	if q.Action == "UPDATE" {
+		result.Changes = &q.Changes
+	}
+	change := userauth.WorkChange{WorkFields: q.Changes, WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action}
 	err := s.manager.WithReadSession(ctx, func(client userauth.SessionReadClient) error {
 		r := userapi.Reader{Endpoint: s.reader.Endpoint, Client: client}
 		actor, err := r.Whoami(ctx)
@@ -248,6 +268,9 @@ func previewBatchItem(item *WorkBatchItem, w userapi.Work) {
 		return
 	}
 	switch item.Action {
+	case "UPDATE":
+		item.Before = ""
+		return
 	case "START":
 		item.After = "inProgress"
 	case "DONE":

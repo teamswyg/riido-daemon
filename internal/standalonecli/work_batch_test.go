@@ -66,7 +66,7 @@ func newWorkBatchFixture(t *testing.T, reply func(*workBatchFixture, http.Respon
 			}
 		case strings.Contains(v.Query, "applyCLIWorkChange"):
 			change := v.Variables.Input
-			if change.ExpectedUpdatedAt != f.version || change.ExpectedUserID != "user-one" || change.Action != "ARCHIVE" || r.Header.Get("Authorization") != "Bearer "+writeToken {
+			if change.ExpectedUpdatedAt != f.version || change.ExpectedUserID != "user-one" || (change.Action != "ARCHIVE" && change.Action != "UPDATE") || r.Header.Get("Authorization") != "Bearer "+writeToken {
 				t.Error("write not pinned to preview")
 			}
 			f.attempts[change.ComponentID]++
@@ -241,5 +241,38 @@ func TestBatchDetailTimePrecision(t *testing.T) {
 		if sameBatchVersion(detail, ref) != want {
 			t.Errorf("unexpected comparison for %s", detail)
 		}
+	}
+}
+
+func TestWorkBatchUpdateBindsAllFieldsAndReceipts(t *testing.T) {
+	member, label, priority, score := "id:mem", "qa", "prio", 3.5
+	svc, f := newWorkBatchFixture(t, func(_ *workBatchFixture, _ http.ResponseWriter, c userauth.WorkChange) bool {
+		if c.Action != "UPDATE" || c.AddMember == nil || *c.AddMember != member || c.RemoveLabel == nil || *c.RemoveLabel != label || c.PriorityID == nil || *c.PriorityID != priority || c.PriorityScore == nil || *c.PriorityScore != score {
+			t.Errorf("unexpected fields: %+v", c.WorkFields)
+		}
+		return false
+	})
+	q := WorkBatchRequest{WorkspaceID: "workspace-one", TeamID: "team-one", Action: "UPDATE", Targets: []string{"task-one", "task-two"}, Key: "example", Changes: userauth.WorkFields{AddMember: &member, RemoveLabel: &label, PriorityID: &priority, PriorityScore: &score}}
+	p, e := svc.WorkBatch(t.Context(), q, "")
+	if e != nil || len(p.Items) != 2 || p.Changes == nil || p.Items[0].Status != "pending" || len(f.attempts) > 0 {
+		t.Fatalf("preview %+v %v", p, e)
+	}
+	score = 4
+	if _, e := svc.WorkBatch(t.Context(), q, p.Confirmation); !errors.Is(e, userapi.ErrConflict) || len(f.attempts) > 0 {
+		t.Fatalf("modified edit: %v", e)
+	}
+	score = 3.5
+	saved, e := svc.WorkBatch(t.Context(), q, p.Confirmation)
+	if e != nil || len(f.receipts) != 2 || saved.Items[1].Status != "saved" {
+		t.Fatalf("%+v %v", saved, e)
+	}
+	retry, e := svc.WorkBatch(t.Context(), q, "")
+	if e != nil || retry.Items[0].Status != "already_saved" {
+		t.Fatalf("%+v %v", retry, e)
+	}
+	score = 0
+	other, e := svc.WorkBatch(t.Context(), q, "")
+	if e != nil || other.Items[0].Status != "pending" || other.Items[0].RequestKey == p.Items[0].RequestKey {
+		t.Fatalf("stale receipt %+v %v", other, e)
 	}
 }

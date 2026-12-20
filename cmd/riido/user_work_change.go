@@ -171,13 +171,8 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		estimate := int(value)
 		plan.Changes.Estimate = &estimate
 	}
-	if args.HasValue("--priority-id") || args.HasValue("--priority-score") {
-		priorityID := args.Value("--priority-id")
-		score, err := strconv.ParseFloat(args.Value("--priority-score"), 64)
-		if !workChangeID.MatchString(priorityID) || err != nil || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 5 {
-			return fail("우선순위 ID와 0~5 사이의 점수를 함께 지정하세요")
-		}
-		plan.Changes.PriorityID, plan.Changes.PriorityScore = &priorityID, &score
+	if err := readWorkAttributes(args, &plan.Changes); err != nil {
+		return fail(err.Error())
 	}
 	if args.HasValue("--status-id") {
 		status := args.Value("--status-id")
@@ -185,56 +180,6 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("상태 ID를 확인하세요")
 		}
 		plan.Changes.StatusID = &status
-	}
-	for _, field := range []struct {
-		flag   string
-		target **[]string
-	}{{"--member-ids", &plan.Changes.MemberIDs}, {"--label-ids", &plan.Changes.LabelIDs}} {
-		if !args.HasValue(field.flag) {
-			continue
-		}
-		values := []string{}
-		if v := args.Value(field.flag); v != "" {
-			for id := range strings.SplitSeq(v, ",") {
-				if !workChangeID.MatchString(id) || slices.Contains(values, id) {
-					return fail(field.flag + "의 ID가 잘못됐거나 중복됐습니다")
-				}
-				values = append(values, id)
-			}
-		}
-		*field.target = &values
-	}
-	for _, field := range []struct {
-		flag   string
-		target **string
-	}{
-		{"--add-member", &plan.Changes.AddMember},
-		{"--remove-member", &plan.Changes.RemoveMember},
-		{"--add-label", &plan.Changes.AddLabel},
-		{"--remove-label", &plan.Changes.RemoveLabel},
-	} {
-		if !args.HasValue(field.flag) {
-			continue
-		}
-		value := args.Value(field.flag)
-		if strings.TrimSpace(value) == "" || len(value) > 512 || strings.IndexFunc(value, unicode.IsControl) >= 0 || value == "name:" || strings.HasPrefix(value, "id:") && !workChangeID.MatchString(value[3:]) {
-			return fail("이름 또는 id:<ID>를 지정하세요")
-		}
-		*field.target = &value
-	}
-	for _, group := range []struct {
-		replacement *[]string
-		add, remove *string
-	}{
-		{plan.Changes.MemberIDs, plan.Changes.AddMember, plan.Changes.RemoveMember},
-		{plan.Changes.LabelIDs, plan.Changes.AddLabel, plan.Changes.RemoveLabel},
-	} {
-		if group.replacement != nil && (group.add != nil || group.remove != nil) {
-			return fail("같은 항목의 전체 목록 교체와 이름 추가·제거는 따로 실행하세요")
-		}
-		if group.add != nil && group.remove != nil && *group.add == *group.remove {
-			return fail("같은 항목을 동시에 추가하고 제거할 수 없습니다")
-		}
 	}
 	if edit && plan.Changes.HasDates() && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
 		return fail("날짜 변경은 다른 항목과 별도로 요청하세요")
@@ -360,4 +305,66 @@ func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, work
 		IdempotencyKey string `json:"idempotencyKey"`
 	}{workID, key}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintln(w, workID) })
+}
+
+func readWorkAttributes(args contextcli.Args, fields *userauth.WorkFields) error {
+	if args.HasValue("--priority-id") || args.HasValue("--priority-score") {
+		priorityID := args.Value("--priority-id")
+		score, err := strconv.ParseFloat(args.Value("--priority-score"), 64)
+		if !workChangeID.MatchString(priorityID) || err != nil || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 5 {
+			return fmt.Errorf("우선순위 ID와 0~5 사이의 점수를 함께 지정하세요")
+		}
+		fields.PriorityID, fields.PriorityScore = &priorityID, &score
+	}
+	for _, field := range []struct {
+		flag   string
+		target **[]string
+	}{{"--member-ids", &fields.MemberIDs}, {"--label-ids", &fields.LabelIDs}} {
+		if !args.HasValue(field.flag) {
+			continue
+		}
+		values := []string{}
+		if v := args.Value(field.flag); v != "" {
+			for id := range strings.SplitSeq(v, ",") {
+				if !workChangeID.MatchString(id) || slices.Contains(values, id) {
+					return fmt.Errorf("%s의 ID가 잘못됐거나 중복됐습니다", field.flag)
+				}
+				values = append(values, id)
+			}
+		}
+		*field.target = &values
+	}
+	for _, field := range []struct {
+		flag   string
+		target **string
+	}{
+		{"--add-member", &fields.AddMember},
+		{"--remove-member", &fields.RemoveMember},
+		{"--add-label", &fields.AddLabel},
+		{"--remove-label", &fields.RemoveLabel},
+	} {
+		if !args.HasValue(field.flag) {
+			continue
+		}
+		value := args.Value(field.flag)
+		if strings.TrimSpace(value) == "" || len(value) > 512 || strings.IndexFunc(value, unicode.IsControl) >= 0 || value == "name:" || strings.HasPrefix(value, "id:") && !workChangeID.MatchString(value[3:]) {
+			return fmt.Errorf("이름 또는 id:<ID>를 지정하세요")
+		}
+		*field.target = &value
+	}
+	for _, group := range []struct {
+		replacement *[]string
+		add, remove *string
+	}{
+		{fields.MemberIDs, fields.AddMember, fields.RemoveMember},
+		{fields.LabelIDs, fields.AddLabel, fields.RemoveLabel},
+	} {
+		if group.replacement != nil && (group.add != nil || group.remove != nil) {
+			return fmt.Errorf("같은 항목의 전체 목록 교체와 이름 추가·제거는 따로 실행하세요")
+		}
+		if group.add != nil && group.remove != nil && *group.add == *group.remove {
+			return fmt.Errorf("같은 항목을 동시에 추가하고 제거할 수 없습니다")
+		}
+	}
+	return nil
 }

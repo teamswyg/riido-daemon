@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,11 +16,11 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const workBatchUsage = "riido work batch <start|done|archive|restore> --targets <KEY,KEY,...> --workspace <ID> --team-id <ID> --idempotency-key <KEY> (--dry-run | --confirm <HASH>) [--json]"
+const workBatchUsage = "riido work batch <start|done|archive|restore|update> [--add-member NAME|--remove-member NAME|--member-ids IDs] [--add-label NAME|--remove-label NAME|--label-ids IDs] [--priority-id ID --priority-score 0..5] --targets <KEY,KEY,...> --workspace <ID> --team-id <ID> --idempotency-key <KEY> (--dry-run | --confirm <HASH>) [--json]"
 
 func (c contextIO) runWorkBatch(raw []string) error {
 	id := contextcli.NewRequestID()
-	a, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--targets", "--team-id", "--idempotency-key", "--confirm"}, Bools: []string{"--dry-run"}})
+	a, e := c.parseArgs(raw, batchArgSpec())
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}
@@ -112,9 +113,15 @@ func parseWorkBatch(a contextcli.Args) (standalonecli.WorkBatchRequest, bool) {
 		return q, false
 	}
 	switch workCommand(a.Positionals[0]) {
-	case workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
+	case workCommandStart, workCommandDone, workCommandArchive, workCommandRestore, workCommandUpdate:
 		q.Action = strings.ToUpper(a.Positionals[0])
 	default:
+		return q, false
+	}
+	if err := readWorkAttributes(a, &q.Changes); err != nil {
+		return q, false
+	}
+	if (q.Action == "UPDATE") != (q.Changes.HasAssignments() || q.Changes.PriorityID != nil) {
 		return q, false
 	}
 	if a.HasValue("--confirm") {
@@ -134,6 +141,10 @@ func parseWorkBatch(a contextcli.Args) (standalonecli.WorkBatchRequest, bool) {
 
 func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.WorkBatchResult) {
 	fmt.Fprintf(w, "%s · 워크스페이스 %s · 팀 %s · 작업 %d개\n", result.Action, result.WorkspaceID, result.TeamID, result.Count)
+	if result.Changes != nil {
+		b, _ := json.Marshal(result.Changes)
+		fmt.Fprintln(w, cliui.Safe(string(b)))
+	}
 	for _, v := range result.Items {
 		fmt.Fprintf(w, "%s  %s  %s  %s\n", cliui.Safe(v.Key), cliui.Safe(v.ID), v.Status, cliui.Safe(v.Code))
 		if v.Status == "unconfirmed" {
@@ -143,4 +154,8 @@ func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.Work
 	if result.DryRun && result.Confirmation != "" {
 		fmt.Fprintf(w, "같은 입력에서 --dry-run을 --confirm %s 로 바꾸면 실행합니다. 취소하려면 여기서 종료하세요.\n", result.Confirmation)
 	}
+}
+
+func batchArgSpec() contextcli.ArgSpec {
+	return contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--targets", "--team-id", "--idempotency-key", "--confirm", "--add-member", "--remove-member", "--add-label", "--remove-label", "--member-ids", "--label-ids", "--priority-id", "--priority-score"}, Bools: []string{"--dry-run"}}
 }

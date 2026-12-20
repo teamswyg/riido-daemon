@@ -100,7 +100,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		userOnly("auth transfer", "연결을 현재 기기로 옮기거나 중단된 전환을 복구합니다."),
 		userOnly("work receipt", "요청 키로 작업 저장 결과를 확인합니다."),
 		userOnly("work move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다."),
-		userOnly("work batch", "같은 팀의 작업을 최대 25개까지 미리 확인하고 변경합니다. 일부만 처리되면 종료 코드 9와 항목별 저장 결과를 확인하세요."),
+		userOnly("work batch", "같은 팀 작업 최대 25건의 상태·보관 여부 또는 참여자·라벨·우선순위를 미리 확인하고 변경합니다. 일부만 처리되면 종료 코드 9와 항목별 저장 결과를 확인하세요."),
 		userOnly("meeting cards", "미팅 안건과 수정 버전을 조회합니다."),
 		userOnly("meeting links", "미팅에 저장된 링크를 조회합니다."),
 		userOnly("meeting create", "팀 미팅을 만듭니다."),
