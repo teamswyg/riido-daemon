@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -16,7 +18,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 		return c.runInspect(raw[0], raw[1:])
 	}
 	id := contextcli.NewRequestID()
-	args, settings, cliErr := c.parseSettingsWithTeamDefault(raw, contextcli.ArgSpec{UseWorkspace: true, AllowLimit: true, MaxPositionals: 1, Bools: []string{"--with-updated-at"}, Values: []string{"--team-id", "--page"}}, false)
+	args, settings, cliErr := c.parseSettingsWithTeamDefault(raw, contextcli.ArgSpec{UseWorkspace: true, AllowLimit: true, MaxPositionals: 1, Bools: []string{"--with-updated-at", "--include-members"}, Values: []string{"--team-id", "--page", "--kinds", "--is-removed", "--view"}}, false)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -38,12 +40,23 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if len(args.Positionals) == 1 {
 		q.Kind = args.Positionals[0]
 	}
+	kinds := []string{q.Kind}
+	if args.HasValue("--kinds") {
+		if q.Kind != "" {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "종류를 한 번만 지정하세요", "--kinds labels,statuses"))
+		}
+		kinds = strings.Split(args.Value("--kinds"), ",")
+		q.Kind = kinds[0]
+	}
+	if !validReadView(args) || args.Bool("--include-members") && !slices.Contains(kinds, "teams") || args.HasValue("--is-removed") && (!slices.Contains(kinds, "labels") || !slices.Contains([]string{"true", "false"}, args.Value("--is-removed"))) {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목록 종류와 옵션 조합을 확인하세요", "riido work options --help"))
+	}
 	switch q.Kind {
 	case "teams", "project-teams", "projects", "milestones":
 		if args.HasValue("--team-id") {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "워크스페이스 목록에는 팀 ID를 지정할 수 없습니다", "--team-id를 빼고 --workspace로 조회하세요"))
 		}
-	case "members", "statuses", "labels", "priorities", "estimates":
+	case "members", "statuses", "task-templates", "labels", "priorities", "estimates":
 		if !args.HasValue("--team-id") && settings != nil {
 			q.TeamID = settings.resolved.Team
 		}
@@ -56,6 +69,13 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	}
 	q.Page, _ = strconv.Atoi(pagination.Page)
 	q.Limit, _ = strconv.Atoi(pagination.Limit)
+	for i, kind := range kinds {
+		check := q
+		check.Kind = kind
+		if !check.Valid() || slices.Contains(kinds[:i], kind) {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "같은 범위의 서로 다른 종류를 지정하세요", "riido work options --help"))
+		}
+	}
 	if !q.Valid() || !pagination.Valid() || args.HasValue("--cursor") {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목록 종류와 워크스페이스·팀 또는 페이지 값을 확인하세요", "riido work options --help"))
 	}
@@ -65,26 +85,73 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	page, err := session.WorkOptions(ctx, q)
-	if err != nil {
-		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+	pages := make(map[string]*userapi.WorkOptionsPage, len(kinds))
+	for _, kind := range kinds {
+		q.Kind = kind
+		if kind == "labels" && args.Value("--is-removed") == "true" {
+			q.Kind = "removed-labels"
+		}
+		request := q
+		if args.Value("--view") == "full" && (kind == "projects" || kind == "milestones") {
+			request.WithUpdatedAt = true
+		}
+		page, err := session.WorkOptions(ctx, request)
+		if err != nil {
+			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+		}
+		if kind == "teams" && args.Bool("--include-members") {
+			for i, team := range page.Items {
+				members := []userapi.WorkOption{}
+				for n := 1; ; n++ {
+					part, err := session.WorkOptions(ctx, userapi.WorkOptionsRequest{WorkspaceID: q.WorkspaceID, TeamID: team.ID, Kind: "members", Page: n, Limit: 100})
+					if err != nil {
+						return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+					}
+					members = append(members, part.Items...)
+					if part.NextPage == nil {
+						break
+					}
+				}
+				page.Items[i].Members = &members
+			}
+		}
+		pages[kind] = page
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workOptions": page}), func(w io.Writer, _ any) {
-		for _, item := range page.Items {
-			fmt.Fprintf(w, "%s  %s", cliui.Safe(item.ID), cliui.Safe(item.Name))
-			if item.IsArchived != nil && *item.IsArchived {
-				fmt.Fprint(w, "  (보관됨)")
+	var result any = pages
+	if len(kinds) == 1 {
+		result = pages[kinds[0]]
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workOptions": result}), func(w io.Writer, _ any) {
+		for _, kind := range kinds {
+			page := pages[kind]
+			if len(kinds) > 1 {
+				fmt.Fprintln(w, kind)
 			}
-			if item.UpdatedAt != nil {
-				fmt.Fprintf(w, "  %s", cliui.Safe(*item.UpdatedAt))
+			for _, item := range page.Items {
+				fmt.Fprintf(w, "%s  %s", cliui.Safe(item.ID), cliui.Safe(item.Name))
+				if item.IsArchived != nil && *item.IsArchived {
+					fmt.Fprint(w, "  (보관됨)")
+				}
+				if item.UpdatedAt != nil {
+					fmt.Fprintf(w, "  %s", cliui.Safe(*item.UpdatedAt))
+				}
+				fmt.Fprintln(w)
+				if item.Members != nil {
+					for _, member := range *item.Members {
+						fmt.Fprintln(w, "  ", cliui.Safe(member.ID), cliui.Safe(member.Name))
+					}
+				}
 			}
-			fmt.Fprintln(w)
-		}
-		if len(page.Items) == 0 {
-			fmt.Fprintln(w, "표시할 항목이 없습니다.")
-		}
-		if page.NextPage != nil {
-			fmt.Fprintf(w, "다음 페이지: --page %d\n", *page.NextPage)
+			if len(page.Items) == 0 {
+				fmt.Fprintln(w, "표시할 항목이 없습니다.")
+			}
+			if page.NextPage != nil {
+				fmt.Fprintf(w, "다음 페이지: --page %d\n", *page.NextPage)
+			}
 		}
 	})
+}
+
+func validReadView(a contextcli.Args) bool {
+	return !a.HasValue("--view") || a.Value("--view") == "full" || a.Value("--view") == "compact"
 }

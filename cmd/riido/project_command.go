@@ -30,7 +30,7 @@ func projectEditUsage(kind string) string {
 	if kind == "project" {
 		start = " [--start-date YYYY-MM-DD|--clear-start-date]"
 	}
-	return "riido " + kind + " edit <ID> --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
+	return "riido " + kind + " edit <ID> [--add-member ID] [--remove-member ID] [--add-label ID] [--remove-label ID] --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
 }
 
 func projectArchiveUsage(kind, sub string) string {
@@ -53,7 +53,11 @@ func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
 		}
 	case "edit":
 		usage = projectEditUsage(kind)
-		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--description", "--description-file", "--expected-body-revision")
+		spec.Values = append(spec.Values, "--add-member", "--remove-member", "--add-label", "--remove-label")
+		if kind == "milestone" {
+			spec.Values = append(spec.Values, "--project-id")
+		}
+		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--input-format", "--description", "--description-file", "--expected-body-revision")
 		spec.Bools = append(spec.Bools, "--clear-end-date")
 		if kind == "project" {
 			spec.Values = append(spec.Values, "--start-date")
@@ -121,6 +125,22 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		title := args.Value("--title")
 		q.Title = &title
 	}
+	if args.HasValue("--add-member") {
+		v := args.Value("--add-member")
+		q.AddMember = &v
+	}
+	if args.HasValue("--remove-member") {
+		v := args.Value("--remove-member")
+		q.RemoveMember = &v
+	}
+	if args.HasValue("--add-label") {
+		v := args.Value("--add-label")
+		q.AddLabel = &v
+	}
+	if args.HasValue("--remove-label") {
+		v := args.Value("--remove-label")
+		q.RemoveLabel = &v
+	}
 	if args.HasValue("--project-id") {
 		parent := args.Value("--project-id")
 		q.ProjectID = &parent
@@ -132,6 +152,10 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		q.ExpectedUpdatedAt = args.Value("--expected-updated-at")
 	}
 	if sub == "edit" {
+		if args.HasValue("--input-format") {
+			v := args.Value("--input-format")
+			q.InputFormat = &v
+		}
 		if args.HasValue("--description") && args.HasValue("--description-file") {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "본문 입력 방법을 하나만 선택하세요.", usage))
 		}
@@ -197,6 +221,11 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			fmt.Fprintf(w, "워크스페이스 %s\n", q.WorkspaceID)
 			if q.Description != nil {
 				fmt.Fprintf(w, "바꿀 본문 (%d바이트)\n%s\n", len(*q.Description), *q.Description)
+			}
+			for name, v := range map[string]*string{"참여자 추가": q.AddMember, "참여자 제외": q.RemoveMember, "라벨 추가": q.AddLabel, "라벨 제거": q.RemoveLabel} {
+				if v != nil {
+					fmt.Fprintln(w, name, oneLine(*v))
+				}
 			}
 			if q.Attributes != nil {
 				fmt.Fprintf(w, "속성 %q\n", fmt.Sprint(q.Attributes))

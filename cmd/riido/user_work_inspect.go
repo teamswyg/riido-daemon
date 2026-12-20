@@ -14,7 +14,7 @@ import (
 )
 
 var inspectUsage = map[string]string{
-	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog [--team-id ID] [--section-id ID] [--archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--order-by FIELD] [--order asc|desc] [--page N] [--limit 1..100] [--view compact|full] [--known-digest DIGEST] [--json]",
+	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog [--team-id ID] [--section-id ID] [--archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--urgent low,high] [--importance 0,1,2,3,4,5] [--order-by FIELD] [--order asc|desc] [--page N] [--limit 1..100] [--view compact|full] [--known-digest DIGEST] [--json]",
 	"priorities":        "riido work priorities <ID> --workspace <ID> [--team-id <ID>] [--json]",
 	"changes":           "riido work changes --workspace <ID> --team-id <ID> [--type deleted|period_changed] [--start-date DATE] [--end-date DATE] [--order asc|desc] [--page N] [--limit 1..100] [--json]",
 	"workspace-members": "riido work options workspace-members --workspace <ID> [--json]",
@@ -36,7 +36,7 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	}
 	if kind == "browse" {
 		spec.AllowLimit = true
-		spec.Values = append(spec.Values, "--page", "--type", "--section-id", "--query", "--member-ids", "--label-ids", "--project-ids", "--status-ids", "--order-by", "--order", "--view", "--known-digest")
+		spec.Values = append(spec.Values, "--page", "--type", "--section-id", "--query", "--member-ids", "--label-ids", "--project-ids", "--status-ids", "--urgent", "--importance", "--order-by", "--order", "--view", "--known-digest")
 		spec.Bools = []string{"--archived"}
 	}
 	if kind == "changes" {
@@ -65,6 +65,7 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 		}
 	}
 	if kind == "browse" {
+		q.Urgents, q.Importances = backlogFilters(a)
 		q.Section = a.Value("--section-id")
 		q.Archived = a.Bool("--archived")
 		q.OrderBy = a.Value("--order-by")

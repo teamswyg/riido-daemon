@@ -30,7 +30,7 @@ func (q WorkOptionsRequest) Valid() bool {
 	switch q.Kind {
 	case "teams", "project-teams", "projects", "milestones":
 		return q.TeamID == ""
-	case "members", "statuses", "labels", "priorities", "estimates":
+	case "members", "statuses", "task-templates", "removed-labels", "labels", "priorities", "estimates":
 		return teamWorkID.MatchString(q.TeamID)
 	default:
 		return false
@@ -38,10 +38,11 @@ func (q WorkOptionsRequest) Valid() bool {
 }
 
 type WorkOption struct {
-	UpdatedAt  *string `json:"updatedAt,omitempty"`
-	IsArchived *bool   `json:"isArchived,omitempty"`
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
+	Members    *[]WorkOption `json:"members,omitempty"`
+	UpdatedAt  *string       `json:"updatedAt,omitempty"`
+	IsArchived *bool         `json:"isArchived,omitempty"`
+	ID         string        `json:"id"`
+	Name       string        `json:"name"`
 }
 type WorkOptionsPage struct {
 	WorkspaceID string       `json:"workspaceId"`

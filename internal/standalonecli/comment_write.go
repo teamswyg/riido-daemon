@@ -48,6 +48,9 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 		}
 	}
 	ref, bad := contextcli.ParseWorkRef(work)
+	if change.WorkspaceLocator {
+		ref, bad = contextcli.ParseWorkspaceWorkRef(work)
+	}
 	if bad != nil {
 		return result, userapi.ErrInvalidRequest
 	}
@@ -57,38 +60,60 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 		if err != nil {
 			return err
 		}
-		if ref.Kind == contextcli.WorkRefKey {
-			target, err := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: ref.Value, TeamID: team, WorkspaceID: workspace})
-			if err != nil {
-				return err
-			}
-			if target.TeamID == nil {
+		if change.WorkspaceLocator {
+			if change.Action != "ADD" && change.Action != "REPLY" {
 				return userapi.ErrInvalidRequest
 			}
-			work, team, workspace = target.ID, *target.TeamID, target.WorkspaceID
-		}
-		target, err := reader.Work(ctx, work, team)
-		if err != nil {
-			return err
-		}
-		if target.ID != work || (target.ComponentType != "task" && target.ComponentType != "subtask") {
-			return userapi.ErrInvalidRequest
-		}
-		if workspace != "" && (ref.Kind == contextcli.WorkRefID || target.WorkspaceID != "") && target.WorkspaceID != workspace {
-			return userapi.ErrPermission
-		}
-		if target.WorkspaceID != "" {
-			workspace = target.WorkspaceID
-		}
-		if !dryRun && workspace == "" {
-			owner, e := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: target.KeyNumber, TeamID: team})
+			resolved, e := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{LocatorVersion: 2, Reference: ref.Value, WorkspaceID: workspace, TeamID: team, WorkURL: s.workURL})
 			if e != nil {
 				return e
 			}
-			if owner.ID != work || owner.TeamID == nil || *owner.TeamID != team {
-				return userapi.ErrInvalidResponse
+			loc := resolved.Locator()
+			if loc.WorkspaceID != workspace {
+				return userapi.ErrPermission
 			}
-			workspace = owner.WorkspaceID
+			work = loc.ID
+			if loc.TeamID == nil {
+				if team != "" || loc.ComponentType != "project" && loc.ComponentType != "milestone" {
+					return userapi.ErrInvalidRequest
+				}
+			} else {
+				team = *loc.TeamID
+			}
+		} else {
+			if ref.Kind == contextcli.WorkRefKey {
+				target, err := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: ref.Value, TeamID: team, WorkspaceID: workspace})
+				if err != nil {
+					return err
+				}
+				if target.TeamID == nil {
+					return userapi.ErrInvalidRequest
+				}
+				work, team, workspace = target.ID, *target.TeamID, target.WorkspaceID
+			}
+			target, err := reader.Work(ctx, work, team)
+			if err != nil {
+				return err
+			}
+			if target.ID != work || (target.ComponentType != "task" && target.ComponentType != "subtask") {
+				return userapi.ErrInvalidRequest
+			}
+			if workspace != "" && (ref.Kind == contextcli.WorkRefID || target.WorkspaceID != "") && target.WorkspaceID != workspace {
+				return userapi.ErrPermission
+			}
+			if target.WorkspaceID != "" {
+				workspace = target.WorkspaceID
+			}
+			if !dryRun && workspace == "" {
+				owner, e := reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: target.KeyNumber, TeamID: team})
+				if e != nil {
+					return e
+				}
+				if owner.ID != work || owner.TeamID == nil || *owner.TeamID != team {
+					return userapi.ErrInvalidResponse
+				}
+				workspace = owner.WorkspaceID
+			}
 		}
 		if !dryRun {
 			parent, err = client.ReadGrantID()

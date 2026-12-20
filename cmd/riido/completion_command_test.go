@@ -96,7 +96,7 @@ func TestCompletionDoesNotRecommendUnsupportedUserOptions(t *testing.T) {
 		{[]string{"auth", "login", "--"}, []string{"--desktop", "--with-token", "--workspace", "--team", "--token"}},
 		{[]string{"work", "tree", "--"}, []string{"--page", "--limit", "--cursor", "--budget"}},
 		{[]string{"meeting", "list", "--"}, []string{"--cursor", "--budget"}},
-		{[]string{"thread", "list", "--"}, []string{"--cursor", "--page", "--budget"}},
+		{[]string{"thread", "list", "--"}, []string{"--page", "--budget"}},
 		{[]string{"work", "comments", "--"}, []string{"--comment-id"}},
 		{[]string{"work", "body", "--"}, []string{"--board-cursor", "--board-limit"}},
 		{[]string{"serve", "--"}, []string{"--profile", "--json", "--workspace"}},
@@ -162,6 +162,15 @@ func TestCompletionUsesInstalledChannel(t *testing.T) {
 					t.Fatal("JSON script differs or contacted daemon")
 				}
 			})
+		}
+	}
+}
+
+func TestThreadReadPaginationCompletion(t *testing.T) {
+	for _, sub := range []string{"list", "show"} {
+		choices := clicompletion.Candidates(completionCatalog(), []string{"thread", sub, "--"})
+		if !slices.Contains(choices, "--limit") || !slices.Contains(choices, "--cursor") {
+			t.Fatal(choices)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package userapi
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
 )
 
@@ -27,15 +28,21 @@ type MeetingLink struct {
 	Description string `json:"description"`
 }
 type MeetingLinksPage struct {
-	Items    []MeetingLink `json:"items"`
-	NextPage *int          `json:"nextPage"`
+	Linked   json.RawMessage `json:"linkedComponents,omitempty"`
+	Online   *bool           `json:"isOnline,omitempty"`
+	Items    []MeetingLink   `json:"items"`
+	NextPage *int            `json:"nextPage"`
 }
 
-func (r Reader) MeetingLinks(ctx context.Context, q MeetingLinksRequest) (MeetingLinksPage, error) {
+func (r Reader) MeetingLinks(ctx context.Context, q MeetingLinksRequest, detail ...bool) (MeetingLinksPage, error) {
 	if !q.Valid() {
 		return MeetingLinksPage{}, ErrInvalidRequest
 	}
-	const query = `query RiidoCLIMeetingLinks($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingLinks(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id name url description} nextPage}}`
+	query := `query RiidoCLIMeetingLinks($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingLinks(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id name url description} nextPage}}`
+	if len(detail) > 0 && detail[0] {
+		query = strings.Replace(query, "getCLIMeetingLinks(workspaceId:", "getCLIMeetingLinks(withDetails:true,workspaceId:", 1)
+		query = strings.Replace(query, "{items{id", "{linkedComponents isOnline items{id", 1)
+	}
 	var data struct {
 		Page *MeetingLinksPage `json:"getCLIMeetingLinks"`
 	}
@@ -56,11 +63,12 @@ func (r Reader) MeetingLinks(ctx context.Context, q MeetingLinksRequest) (Meetin
 }
 
 type MeetingCard struct {
-	ID        string `json:"id"`
-	GroupID   string `json:"groupId"`
-	Preview   string `json:"preview"`
-	Revision  string `json:"revision"`
-	Converted bool   `json:"converted"`
+	MemberID  *string `json:"memberId,omitempty"`
+	ID        string  `json:"id"`
+	GroupID   string  `json:"groupId"`
+	Preview   string  `json:"preview"`
+	Revision  string  `json:"revision"`
+	Converted bool    `json:"converted"`
 }
 type MeetingCardsPage struct {
 	Items    []MeetingCard `json:"items"`
@@ -71,7 +79,7 @@ func (r Reader) MeetingCards(ctx context.Context, q MeetingPageRequest) (Meeting
 	if !q.Valid() {
 		return MeetingCardsPage{}, ErrInvalidRequest
 	}
-	const query = `query RiidoCLIMeetingCards($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingCards(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id groupId preview revision converted} nextPage}}`
+	const query = `query RiidoCLIMeetingCards($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingCards(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id groupId memberId preview revision converted} nextPage}}`
 	var data struct {
 		Page *MeetingCardsPage `json:"getCLIMeetingCards"`
 	}

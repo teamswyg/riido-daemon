@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -13,8 +14,8 @@ import (
 )
 
 const (
-	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted,rejected] [--urgent low,medium,high,critical] [--order asc|desc] [--label-ids <IDs>] [--created-by-ids <IDs>] [--page N] [--limit 1..100] [--json]"
-	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--body] [--json]"
+	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted,rejected] [--urgent low,medium,high,critical] [--order asc|desc] [--label-ids <IDs>] [--created-by-ids <IDs>] [--created-at-start YYYY-MM-DD] [--created-at-end YYYY-MM-DD] [--view compact|full] [--page N] [--limit 1..100] [--json]"
+	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--body] [--view compact|full] [--json]"
 )
 
 func runIntake(c contextIO, raw []string) error {
@@ -37,12 +38,12 @@ func runIntake(c contextIO, raw []string) error {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "대기함 명령을 확인하세요", "riido intake --help"))
 	}
 	list := raw[0] == "list"
-	spec := contextcli.ArgSpec{Values: []string{"--team-id"}}
+	spec := contextcli.ArgSpec{Values: []string{"--team-id", "--view"}}
 	usage := intakeGetUsage
 	if list {
 		usage = intakeListUsage
 		spec.AllowLimit = true
-		spec.Values = append(spec.Values, "--page", "--order", "--status", "--urgent", "--label-ids", "--created-by-ids")
+		spec.Values = append(spec.Values, "--created-at-start", "--created-at-end", "--page", "--order", "--status", "--urgent", "--label-ids", "--created-by-ids")
 		spec.Bools = []string{"--closed"}
 	} else {
 		spec.MaxPositionals = 1
@@ -77,7 +78,15 @@ func runIntake(c contextIO, raw []string) error {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "페이지 또는 조회 개수를 확인하세요", usage))
 	}
 	filters, ok := intakeListFilters(args)
-	if !ok {
+	filters.Start, filters.End = args.Value("--created-at-start"), args.Value("--created-at-end")
+	for _, v := range []string{filters.Start, filters.End} {
+		if v != "" {
+			if _, e := time.Parse(time.DateOnly, v); e != nil {
+				ok = false
+			}
+		}
+	}
+	if !ok || !validReadView(args) || filters.End != "" && filters.Start > filters.End {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
 	}
 	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && filters.Statuses[0] != "open")
@@ -91,6 +100,11 @@ func runIntake(c contextIO, raw []string) error {
 		p, err := session.IntakeList(ctx, team, page, closed, filters)
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+		}
+		if args.Value("--view") == "compact" {
+			for i := range p.Intakes {
+				p.Intakes[i].CreatedBy = nil
+			}
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
 			for _, item := range p.Intakes {
@@ -107,6 +121,12 @@ func runIntake(c contextIO, raw []string) error {
 	item, err := session.IntakeGet(ctx, team, args.Positionals[0], args.Bool("--body"))
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+	}
+	if args.Value("--view") == "compact" {
+		item.CreatedBy = nil
+		if item.Assignee != nil {
+			item.Assignee.Profile = nil
+		}
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, item), func(w io.Writer, _ any) {
 		fmt.Fprintf(w, "%s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.Status), cliui.Safe(item.Title))

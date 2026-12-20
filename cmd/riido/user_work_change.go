@@ -29,8 +29,8 @@ var workChangeUsage = map[workCommand]string{
 	workCommandTrash:   "riido work trash <KEY|ID> --workspace <ID> --team-id <ID> [--dry-run | --confirm --idempotency-key <KEY>] (하위 작업 포함)",
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> [--clear-parent] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -56,12 +56,19 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create {
-		fields = append(fields, "--template-id")
+		fields = append(fields, "--template-id", "--project-id", "--milestone-id")
 	}
 	if create || edit {
+		fields = append(fields, "--input-format", "--board-order")
+		if edit {
+			fields = append(fields, "--component-order")
+		}
 		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
 	bools := []string{"--dry-run"}
+	if create {
+		bools = append(bools, "--at-once", "--is-template")
+	}
 	if action == workCommandTrash {
 		bools = append(bools, "--confirm")
 	}
@@ -116,6 +123,45 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("제목은 비워 둘 수 없습니다")
 		}
 		plan.Changes.Title = &title
+	}
+	plan.Changes.IsTemplate = args.Bool("--is-template")
+	plan.Changes.AtOnce = args.Bool("--at-once")
+	parents := 0
+	for flag, dst := range map[string]**string{"--project-id": &plan.Changes.ProjectID, "--milestone-id": &plan.Changes.MilestoneID} {
+		if args.HasValue(flag) {
+			v := args.Value(flag)
+			if !workChangeID.MatchString(v) {
+				return fail("상위 ID를 확인하세요")
+			}
+			*dst = &v
+			parents++
+		}
+	}
+	if args.HasValue("--parent") {
+		parents++
+	}
+	if plan.Changes.AtOnce {
+		parents++
+	}
+	if parents > 1 || plan.Changes.AtOnce && plan.Changes.IsTemplate {
+		return fail("상위 항목과 동시 생성 옵션을 확인하세요")
+	}
+	for flag, dst := range map[string]**int{"--board-order": &plan.Changes.BoardOrder, "--component-order": &plan.Changes.ComponentOrder} {
+		if args.HasValue(flag) {
+			v, e := strconv.ParseInt(args.Value(flag), 10, 32)
+			if e != nil || edit && v < 0 {
+				return fail("정렬 순서를 확인하세요")
+			}
+			n := int(v)
+			*dst = &n
+		}
+	}
+	if args.HasValue("--input-format") {
+		v := args.Value("--input-format")
+		if v != "html" && v != "markdown" || !args.HasValue("--description") && !args.HasValue("--description-file") {
+			return fail("본문과 입력 형식을 확인하세요")
+		}
+		plan.Changes.InputFormat = &v
 	}
 	if args.HasValue("--template-id") {
 		id := args.Value("--template-id")

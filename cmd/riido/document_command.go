@@ -12,9 +12,9 @@ import (
 
 func documentHelp() []subHelp {
 	return []subHelp{
-		{name: "edit", summary: "미팅, 백로그 또는 검토 전 대기 항목의 본문을 바꿉니다.", usage: "riido document edit <DOCUMENT-ID> --kind backlog|intake|meeting --workspace <ID> --team-id <ID> --expected-revision <SHA256> (--description <MARKDOWN> | --file <PATH> | --clear) [--dry-run | --confirm --idempotency-key <KEY>] [--json]"},
+		{name: "edit", summary: "미팅, 백로그 또는 검토 전 대기 항목의 본문을 바꿉니다.", usage: "riido document edit <DOCUMENT-ID> --kind backlog|intake|meeting --workspace <ID> --team-id <ID> --expected-revision <SHA256> [--input-format markdown|html] [--return-content true|false] (--description <TEXT> | --file <PATH> | --clear) [--dry-run | --confirm --idempotency-key <KEY>] [--json]"},
 		{name: "restore", summary: "지정한 버전으로 본문을 복원하고 새 이력을 남깁니다.", usage: "riido document restore <DOCUMENT-ID> --kind component|backlog|intake|meeting --workspace <ID> --team-id <ID> --expected-revision <SHA256> --version-id <ID> [--dry-run | --confirm --idempotency-key <KEY>] [--json]"},
-		{name: "get", summary: "현재 본문, 문서 ID와 수정 버전을 조회합니다.", usage: "riido document get <RESOURCE-ID> --kind component|backlog|intake|meeting --team-id <ID> [--json]"},
+		{name: "get", summary: "현재 본문, 문서 ID와 수정 버전을 조회합니다.", usage: "riido document get <RESOURCE-ID> [--representation html|readonly_markdown] --kind component|backlog|intake|meeting --team-id <ID> [--json]"},
 		{name: "history", summary: "문서의 저장 이력을 최신순으로 조회합니다.", usage: "riido document history <DOCUMENT-ID> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]"},
 		{name: "version", summary: "선택한 저장 버전의 본문을 확인합니다.", usage: "riido document version <DOCUMENT-ID> --workspace <ID> --team-id <ID> --version-id <ID> [--json]"},
 	}
@@ -44,7 +44,7 @@ func runDocument(c contextIO, raw []string) error {
 	spec := contextcli.ArgSpec{MaxPositionals: 1, AllowHyphenID: true, Values: []string{"--team-id"}, UseWorkspace: cmd != "get"}
 	switch cmd {
 	case "get":
-		spec.Values = append(spec.Values, "--kind")
+		spec.Values = append(spec.Values, "--kind", "--representation")
 	case "history":
 		spec.Values = append(spec.Values, "--page")
 		spec.AllowLimit = true
@@ -101,7 +101,11 @@ func runDocument(c contextIO, raw []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if cmd == "get" {
-		body, err := svc.DocumentBody(ctx, q.Team, kind, q.Document)
+		representation := args.Value("--representation")
+		if representation != "" && representation != "html" && representation != "readonly_markdown" {
+			return bad()
+		}
+		body, err := svc.DocumentBody(ctx, q.Team, kind, q.Document, representation)
 		if err != nil {
 			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}

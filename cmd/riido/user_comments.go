@@ -12,9 +12,12 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		return c.runUserScopeComments(sub, raw)
 	}
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--comment-id", "--page", "--locator-version"}, AllowLimit: sub == workCommandComments}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--comment-id", "--view", "--page", "--locator-version"}, AllowLimit: sub == workCommandComments}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
+	}
+	if !validReadView(args) {
+		return c.fail(args.JSON, contextcli.NewRequestID(), contextcli.Fail(contextcli.CodeUsage, "--view compact 또는 full을 선택하세요", "riido work comments --help"))
 	}
 	if args.Help {
 		printWorkUsage(c.stderr)
@@ -56,6 +59,13 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		}
 		data["replies"] = replies
 		render = repliesView(c.stdout, replies)
+	}
+	if args.Value("--view") == "compact" {
+		for _, k := range []string{"comments", "replies"} {
+			if data[k] != nil {
+				data[k] = compactComments(data[k])
+			}
+		}
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, data), render)
 }

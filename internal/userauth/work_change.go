@@ -19,6 +19,13 @@ func ValidWorkRevision(value string) bool {
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
+	ProjectID            *string   `json:"projectId,omitempty"`
+	MilestoneID          *string   `json:"milestoneId,omitempty"`
+	AtOnce               bool      `json:"atOnce,omitempty"`
+	IsTemplate           bool      `json:"isTemplate,omitempty"`
+	BoardOrder           *int      `json:"boardOrder,omitempty"`
+	ComponentOrder       *int      `json:"componentOrder,omitempty"`
+	InputFormat          *string   `json:"inputFormat,omitempty"`
 	ClearParent          bool      `json:"clearParent,omitempty"`
 	BacklogOnly          bool      `json:"backlogOnly,omitempty"`
 	Urgent               *string   `json:"urgent,omitempty"`
@@ -71,7 +78,7 @@ type WorkChange struct {
 }
 
 func (change WorkChange) Scope() string {
-	if change.ParentTaskID != nil || change.ClearParent {
+	if change.ParentTaskID != nil || change.ClearParent || change.ProjectID != nil || change.MilestoneID != nil || change.AtOnce {
 		return WorkHierarchyScope
 	}
 	if change.Action == "UPDATE" && change.HasPlanning() {

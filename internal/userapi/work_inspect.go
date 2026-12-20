@@ -11,6 +11,8 @@ import (
 )
 
 type InspectRequest struct {
+	Urgents                                                      []string
+	Importances                                                  []int
 	Section, Query, OrderBy, KnownDigest, View                   string
 	Archived                                                     bool
 	MemberIDs, LabelIDs, StatusIDs, ProjectIDs                   []string
@@ -63,8 +65,8 @@ func (r Reader) Inspect(ctx context.Context, q InspectRequest) (json.RawMessage,
 	var query string
 	switch q.Kind {
 	case "browse":
-		vars = map[string]any{"ws": q.WorkspaceID, "tm": q.TeamID, "kind": q.ChangeType, "section": q.Section, "query": q.Query, "members": q.MemberIDs, "statuses": q.StatusIDs, "labels": q.LabelIDs, "projects": q.ProjectIDs, "archived": q.Archived, "order": q.OrderBy, "dir": q.Order, "page": q.Page, "limit": q.Limit}
-		query = `query CLIBrowse($ws:String!,$tm:String!,$kind:String!,$section:String!,$query:String!,$members:[String!]!,$statuses:[String!]!,$labels:[String!]!,$projects:[String!]!,$archived:Boolean!,$order:String!,$dir:String!,$page:Int!,$limit:Int!){result:getCLIBrowse(workspaceId:$ws,teamId:$tm,kind:$kind,sectionId:$section,query:$query,memberIds:$members,statusIds:$statuses,labelIds:$labels,projectIds:$projects,archived:$archived,orderBy:$order,direction:$dir,page:$page,limit:$limit)}`
+		vars = map[string]any{"urgents": q.Urgents, "importances": q.Importances, "ws": q.WorkspaceID, "tm": q.TeamID, "kind": q.ChangeType, "section": q.Section, "query": q.Query, "members": q.MemberIDs, "statuses": q.StatusIDs, "labels": q.LabelIDs, "projects": q.ProjectIDs, "archived": q.Archived, "order": q.OrderBy, "dir": q.Order, "page": q.Page, "limit": q.Limit}
+		query = `query CLIBrowse($urgents:[String!],$importances:[Int!],$ws:String!,$tm:String!,$kind:String!,$section:String!,$query:String!,$members:[String!]!,$statuses:[String!]!,$labels:[String!]!,$projects:[String!]!,$archived:Boolean!,$order:String!,$dir:String!,$page:Int!,$limit:Int!){result:getCLIBrowse(urgents:$urgents,importances:$importances,workspaceId:$ws,teamId:$tm,kind:$kind,sectionId:$section,query:$query,memberIds:$members,statusIds:$statuses,labelIds:$labels,projectIds:$projects,archived:$archived,orderBy:$order,direction:$dir,page:$page,limit:$limit)}`
 	case "workspace-members":
 		query = `query CLIWorkspaceMembers($ws:String!){result:getCLIWorkspaceMembers(workspaceId:$ws)}`
 	case "priorities":
@@ -103,6 +105,19 @@ func (q InspectRequest) validBrowse() bool {
 	if !teamWorkID.MatchString(q.WorkspaceID) || q.Limit < 1 || q.Limit > 100 || q.Page < 1 || q.Page > 2147483647/q.Limit || len(q.Query) > 512 || strings.IndexByte(q.Query, 0) >= 0 || (q.Order != "ASC" && q.Order != "DESC") {
 		return false
 	}
+	if len(q.Urgents) > 4 || len(q.Importances) > 6 || len(q.Urgents)+len(q.Importances) > 0 && q.ChangeType != "backlog" {
+		return false
+	}
+	for _, u := range q.Urgents {
+		if !slices.Contains([]string{"low", "medium", "high", "critical"}, u) {
+			return false
+		}
+	}
+	for _, i := range q.Importances {
+		if i < 0 || i > 5 {
+			return false
+		}
+	}
 	for _, ids := range [][]string{q.MemberIDs, q.LabelIDs, q.StatusIDs, q.ProjectIDs} {
 		if len(ids) > 100 {
 			return false
@@ -131,6 +146,7 @@ func (q InspectRequest) validBrowse() bool {
 func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error) {
 	var page struct {
 		Page      int              `json:"page"`
+		Total     *int             `json:"total,omitempty"`
 		Items     []map[string]any `json:"items,omitempty"`
 		NextPage  *int             `json:"nextPage"`
 		Digest    string           `json:"digest"`
@@ -167,7 +183,7 @@ func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error
 		page.Items = nil
 	}
 	if len(page.Items) == 0 && !page.Unchanged {
-		return json.Marshal(map[string]any{"page": page.Page, "items": []any{}, "nextPage": page.NextPage, "unchanged": false, "digest": page.Digest})
+		return json.Marshal(map[string]any{"page": page.Page, "total": page.Total, "items": []any{}, "nextPage": page.NextPage, "unchanged": false, "digest": page.Digest})
 	}
 	return json.Marshal(page)
 }
