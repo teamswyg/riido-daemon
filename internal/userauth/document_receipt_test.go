@@ -35,7 +35,7 @@ func TestDocumentReceipt(t *testing.T) {
 		}
 		r.capture(encode(), input, "doc")
 		out := map[string]any{}
-		if !r.AddTo(out) || out["revision_source"] != "commit" || out["untrusted"] != nil || out["version_id"] != "new" || out["previous_content_chars"] != 0 || out["content_chars"] != 11 {
+		if !r.AddTo(out) || out["meeting_id"] != "item" || out["revision_source"] != "commit" || out["untrusted"] != nil || out["version_id"] != "new" || out["previous_content_chars"] != 0 || out["content_chars"] != 11 {
 			t.Fatalf("receipt fields %v", out)
 		}
 		if full && (out["content"] != text || out["previous_content"] != "") || !full && (out["content"] != nil || out["previous_content"] != nil) {
@@ -60,7 +60,8 @@ func TestDocumentReceipt(t *testing.T) {
 			t.Fatal("missing request")
 		}
 		r.capture(encode(), q, "item")
-		if !r.AddTo(map[string]any{}) {
+		out := map[string]any{}
+		if !r.AddTo(out) || out["meeting_id"] != nil {
 			t.Fatal("missing component receipt")
 		}
 	}

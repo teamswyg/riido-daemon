@@ -135,5 +135,9 @@ func (r *DocumentReceipt) capture(raw []byte, input any, id string) {
 	if !r.full {
 		out["content_echo"] = "omitted; pass --return-content true for full bodies"
 	}
+	if out["resource_type"] == "meeting" {
+		// The MCP meeting-specific write also exposes this identifier by name.
+		out["meeting_id"] = out["resource_id"]
+	}
 	r.fields = out
 }
