@@ -31,8 +31,12 @@ func TestMilestoneTemplateAttribute(t *testing.T) {
 		v    any
 		want bool
 	}{
-		{"milestone.create", true, true}, {"milestone.create", false, true}, {"milestone.create", nil, false},
-		{"milestone.create", "true", false}, {"project.create", true, false}, {"milestone.update", false, false},
+		{"milestone.create", true, true},
+		{"milestone.create", false, true},
+		{"milestone.create", nil, false},
+		{"milestone.create", "true", false},
+		{"project.create", true, false},
+		{"milestone.update", false, false},
 	} {
 		if ValidCLIAttributes(tc.op, map[string]any{"isTemplate": tc.v}) != tc.want {
 			t.Errorf("%s isTemplate=%#v", tc.op, tc.v)
