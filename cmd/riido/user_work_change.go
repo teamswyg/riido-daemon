@@ -30,7 +30,7 @@ var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -61,7 +61,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if create || edit {
 		fields = append(fields, "--input-format", "--board-order")
 		if edit {
-			fields = append(fields, "--component-order")
+			fields = append(fields, "--component-order", "--return-content")
 		}
 		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
@@ -196,6 +196,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 		plan.Changes.Description = &description
 	}
+	if !validContentReturn(args, plan.Changes.Description) {
+		return fail("본문을 편집할 때 --return-content true 또는 false를 지정하세요.")
+	}
 	if err := parseWorkDates(args, &plan.Changes); err != nil {
 		return fail(err.Error())
 	}
@@ -325,11 +328,19 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	var receipt *userauth.DocumentReceipt
+	if plan.Action == workCommandUpdate && plan.Changes.Description != nil {
+		ctx, receipt = userauth.WithDocumentReceipt(ctx, args.Value("--return-content") == "true")
+	}
 	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.WorkspaceID, plan.TeamID, key, plan.targetRequest, plan.parentRequest, plan.Changes)
-	return c.finishWorkChange(id, args, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, key, workID, err)
+	return c.finishWorkChangeWithReceipt(id, args, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, key, workID, receipt, err)
 }
 
 func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, workspace, team, key, workID string, err error) error {
+	return c.finishWorkChangeWithReceipt(id, args, usage, workspace, team, key, workID, nil, err)
+}
+
+func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, usage, workspace, team, key, workID string, receipt *userauth.DocumentReceipt, err error) error {
 	if err != nil {
 		var selection *standalonecli.WorkOptionError
 		if errors.As(err, &selection) {
@@ -353,10 +364,8 @@ func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, work
 		}
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	result := struct {
-		WorkID         string `json:"workId"`
-		IdempotencyKey string `json:"idempotencyKey"`
-	}{workID, key}
+	result := map[string]any{"workId": workID, "idempotencyKey": key}
+	receipt.AddTo(result)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintln(w, workID) })
 }
 

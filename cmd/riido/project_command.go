@@ -30,7 +30,7 @@ func projectEditUsage(kind string) string {
 	if kind == "project" {
 		start = " [--start-date YYYY-MM-DD|--clear-start-date]"
 	}
-	return "riido " + kind + " edit <ID> [--add-member ID] [--remove-member ID] [--add-label ID] [--remove-label ID] --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256>]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
+	return "riido " + kind + " edit <ID> [--add-member ID] [--remove-member ID] [--add-label ID] [--remove-label ID] --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256> [--input-format markdown|html] [--return-content true|false]]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
 }
 
 func projectArchiveUsage(kind, sub string) string {
@@ -57,7 +57,7 @@ func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
 		if kind == "milestone" {
 			spec.Values = append(spec.Values, "--project-id")
 		}
-		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--input-format", "--description", "--description-file", "--expected-body-revision")
+		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--input-format", "--return-content", "--description", "--description-file", "--expected-body-revision")
 		spec.Bools = append(spec.Bools, "--clear-end-date")
 		if kind == "project" {
 			spec.Values = append(spec.Values, "--start-date")
@@ -171,6 +171,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			q.Description = &text
 		}
 		q.ExpectedBodyRevision = args.Value("--expected-body-revision")
+		if !validContentReturn(args, q.Description) {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "본문을 편집할 때 --return-content true 또는 false를 지정하세요.", usage))
+		}
 		var dates userauth.WorkFields
 		if err := parseWorkDates(args, &dates); err != nil {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, err.Error(), usage))
@@ -255,11 +258,17 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, true))
 	defer cancel()
+	var receipt *userauth.DocumentReceipt
+	if q.Description != nil {
+		ctx, receipt = userauth.WithDocumentReceipt(ctx, args.Value("--return-content") == "true")
+	}
 	saved, err := s.ChangeProject(ctx, q)
 	if err != nil {
 		return c.fail(args.JSON, id, projectChangeError(args, err, usage))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}), func(w io.Writer, _ any) { fmt.Fprintf(w, "저장 완료 · %s\n", saved) })
+	result := map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}
+	receipt.AddTo(result)
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "저장 완료 · %s\n", saved) })
 }
 
 func projectChangeError(args contextcli.Args, err error, usage string) *contextcli.CLIError {

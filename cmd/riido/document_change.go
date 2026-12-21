@@ -117,17 +117,22 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(a, true))
 	defer cancel()
+	var receipt *userauth.DocumentReceipt
+	full := a.Value("--return-content") == "true"
 	var before userapi.DocumentBody
 	if cmd == "edit" {
-		before = readEditBody(ctx, svc, q)
+		if full {
+			before = readEditBody(ctx, svc, q)
+		}
+		ctx, receipt = userauth.WithDocumentReceipt(ctx, full)
 	}
 	if _, err = svc.ChangeDocument(ctx, q); err != nil {
 		return c.fail(a.JSON, id, documentChangeError(a, err))
 	}
 	result["completed"] = true
-	if cmd == "edit" {
+	if cmd == "edit" && !receipt.AddTo(result) {
 		after := readEditBody(ctx, svc, q)
-		editReceipt(result, q, before, after, a.Value("--return-content") == "true")
+		editReceipt(result, q, before, after, full)
 	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "문서 %s의 본문을 저장했습니다.\n", q.DocumentID) })
 }
@@ -186,4 +191,8 @@ func editReceipt(result map[string]any, q userauth.DocumentChange, before, after
 	} else if include {
 		result["warning"] = "요청한 리비전의 이전 본문은 확인할 수 없습니다. 문서 이력을 확인하세요."
 	}
+}
+
+func validContentReturn(args contextcli.Args, body *string) bool {
+	return !args.HasValue("--return-content") || body != nil && (args.Value("--return-content") == "true" || args.Value("--return-content") == "false")
 }
