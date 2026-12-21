@@ -8,6 +8,10 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 )
 
+// providerAuthFailureCategory is the control-plane failure category for a
+// provider login failure; a follow-up then starts fresh instead of resuming.
+const providerAuthFailureCategory = agentbridge.ProviderAuthFailureCategory
+
 func terminalResultMetadata(res agentbridge.Result, message string) map[string]string {
 	status := res.Status
 	if status == "" {
@@ -19,7 +23,9 @@ func terminalResultMetadata(res agentbridge.Result, message string) map[string]s
 	metadata := map[string]string{
 		metadatakeys.AssignmentResultStatus.String(): string(status),
 	}
-	if category := terminalFailureCategory(status, firstNonEmpty(message, res.Error)); category != "" {
+	if category := (agentbridge.Result{Status: status, ProviderAuthRequired: res.ProviderAuthRequired}).ProviderAuthCategory(); category != "" {
+		metadata[metadatakeys.AssignmentFailureCategory.String()] = category
+	} else if category := terminalFailureCategory(status, firstNonEmpty(message, res.Error)); category != "" {
 		metadata[metadatakeys.AssignmentFailureCategory.String()] = category
 	}
 	if res.ExecutionContext != nil {

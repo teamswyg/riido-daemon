@@ -13,20 +13,24 @@ func translateResult(raw agentbridge.RawEvent) []agentbridge.Event {
 	if stringField(mapField(raw.Payload, "origin"), "kind") == "task-notification" {
 		return nil
 	}
+	result := claudeResult(raw)
 	var out []agentbridge.Event
-	if id := stringField(raw.Payload, "session_id"); id != "" {
+	// A login failure ran no model turn: its session holds no task history and
+	// must not be pinned as resumable for a later follow-up.
+	if id := stringField(raw.Payload, "session_id"); id != "" && !result.ProviderAuthRequired {
 		out = append(out, agentbridge.Event{Kind: agentbridge.EventSessionIdentified, SessionID: id})
 	}
 	if usage, ok := raw.Payload["usage"].(map[string]any); ok {
 		out = append(out, agentbridge.Event{Kind: agentbridge.EventUsageDelta, Usage: parseUsage(usage)})
 	}
-	out = append(out, agentbridge.Event{Kind: agentbridge.EventResult, Result: claudeResult(raw)})
+	out = append(out, agentbridge.Event{Kind: agentbridge.EventResult, Result: result})
 	return out
 }
 
 func claudeResult(raw agentbridge.RawEvent) agentbridge.Result {
 	isError := boolField(raw.Payload, "is_error")
-	output := normalizeClaudeErrorMessage(stringField(raw.Payload, "result"))
+	rawOutput := stringField(raw.Payload, "result")
+	output := normalizeClaudeErrorMessage(rawOutput)
 	errText := stringField(raw.Payload, "error")
 	status := claudeResultStatus(wireResultSubtype(stringField(raw.Payload, "subtype")), isError)
 	if status != agentbridge.ResultCompleted && errText == "" {
@@ -46,11 +50,15 @@ func claudeResult(raw agentbridge.RawEvent) agentbridge.Result {
 	if status != agentbridge.ResultCompleted && errText == "" {
 		errText = "claude result: " + stringField(raw.Payload, "subtype")
 	}
+	// A login failure stops before any model turn, so its session is unusable.
+	authRequired := status != agentbridge.ResultCompleted &&
+		(isClaudeAuthError(rawOutput) || isClaudeAuthError(errText))
 	// Preserve the native result detail; runtime summaries are separately bounded.
 	return agentbridge.Result{
-		Status: status,
-		Output: output,
-		Error:  errText,
+		Status:               status,
+		Output:               output,
+		Error:                errText,
+		ProviderAuthRequired: authRequired,
 	}
 }
 

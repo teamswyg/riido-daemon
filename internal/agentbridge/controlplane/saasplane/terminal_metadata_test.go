@@ -10,17 +10,17 @@ import (
 )
 
 func TestPlaneCompleteTaskReportsBlockedFailureMetadata(t *testing.T) {
-	fake := newFakeAssignmentServer(t)
+	fake := newInMemoryFakeAssignmentServer(t)
 	fake.enqueue(assignmentcontract.Assignment{
 		ID:              "asn-blocked",
 		TaskID:          "task-blocked",
-		AgentID:         "jykim1",
+		AgentID:         "agent-writer",
 		RuntimeProvider: "codex",
 		Prompt:          "remove generated files",
 		State:           assignmentcontract.AssignmentQueued,
 		LeaseToken:      "lease-blocked",
 	})
-	plane := newTestPlane(t, fake.URL(), []AgentBinding{{AgentID: "jykim1", RuntimeProvider: "codex"}})
+	plane := newInMemoryTestPlane(t, fake, []AgentBinding{{AgentID: "agent-writer", RuntimeProvider: "codex"}})
 	defer plane.Close()
 
 	req, err := plane.ClaimTask(context.Background(), "daemon-1:codex")

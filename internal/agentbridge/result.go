@@ -39,4 +39,8 @@ type Result struct {
 	Usage      Usage
 	StartedAt  time.Time
 	FinishedAt time.Time
+
+	// ProviderAuthRequired marks a provider result that stopped at login before
+	// any model turn. Its session holds no task history and is not resumable.
+	ProviderAuthRequired bool
 }

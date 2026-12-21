@@ -62,6 +62,12 @@ OpenClaw resume, UI navigation, provider login-account identity isolation, or
 provider automatic recovery. Capability fingerprints describe the executable
 and execution policy, not the provider login account.
 
+A fresh Claude run that fails provider authentication reports no resumable
+session in its terminal result, including when initialization already announced
+a session. Authentication-error results do not publish session pins. A resumed
+run preserves its earlier requested session. The server selects any later user
+follow-up; the daemon does not automatically retry a login failure.
+
 A Codex wait correlated to the owned turn can receive idle-watchdog activity
 from its named delegated threads. The session consumes the activity before
 publication. The owned turn remains the source of assistant output and completion.

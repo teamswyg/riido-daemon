@@ -14,6 +14,7 @@ func reduceResult(s State, e Event) (State, []Command) {
 	s.HasProviderResult = true
 	status := normalizeResultStatus(e.Result.Status)
 	s = terminate(s, status, e.Result.Error, phaseForResultStatus(status), e.At)
+	s.Result.ProviderAuthRequired = e.Result.ProviderAuthRequired
 	if e.Result.Output != "" {
 		s.Result.Output = e.Result.Output
 	} else {
