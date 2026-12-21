@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -58,9 +59,43 @@ type SectionFilter struct {
 }
 
 func (r Reader) SectionPage(ctx context.Context, team string, o SectionFilter) (json.RawMessage, error) {
-	if !teamWorkID.MatchString(team) || o.Limit < 1 || o.Limit > 100 || o.Page < 1 || o.Page > 2147483647/o.Limit {
+	if !teamWorkID.MatchString(team) || o.Limit < 1 || o.Page < 1 || o.Page > 2147483647/o.Limit {
 		return nil, ErrInvalidRequest
 	}
+	if !o.Flat && o.Limit > nativeOffsetLimit {
+		requested := CommentPagination{Page: strconv.Itoa(o.Page), Limit: strconv.Itoa(o.Limit)}
+		rows, meta, err := collectOffsetPages(ctx, requested, func(q CommentPagination) ([]json.RawMessage, *OffsetMeta, error) {
+			options := o
+			options.Page, _ = strconv.Atoi(q.Page)
+			options.Limit, _ = strconv.Atoi(q.Limit)
+			raw, err := r.sectionPage(ctx, team, options)
+			if err != nil {
+				return nil, nil, err
+			}
+			var result struct {
+				Sections []json.RawMessage
+				Meta     *OffsetMeta
+			}
+			if json.Unmarshal(raw, &result) != nil {
+				return nil, nil, ErrInvalidResponse
+			}
+			return result.Sections, result.Meta, nil
+		}, func(raw json.RawMessage) string {
+			var section struct{ ID string }
+			if json.Unmarshal(raw, &section) != nil {
+				return ""
+			}
+			return section.ID
+		})
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(map[string]any{"sections": rows, "meta": meta})
+	}
+	return r.sectionPage(ctx, team, o)
+}
+
+func (r Reader) sectionPage(ctx context.Context, team string, o SectionFilter) (json.RawMessage, error) {
 	var dto any = o
 	if o.Flat {
 		dto = map[string]string{"flat": "true"}

@@ -99,10 +99,18 @@ func (c contextIO) runUserWork(raw []string) error {
 		if len(fields) > 0 {
 			return c.projectWork(requestID, result, result.Work, fields, sel)
 		}
-		if sel.active {
-			return c.selectedRead(workReadEnvelope(requestID, result, result.Work), "work", result, sel)
+		env := workReadEnvelope(requestID, result, result.Work)
+		if data, ok := env.Data.(map[string]any); ok {
+			workspace := result.WorkspaceID
+			if workspace == "" {
+				workspace = args.Workspace
+			}
+			sel.attachLink(args, data, workspace, result.ComponentType, result.ID, result.KeyNumber)
 		}
-		return c.succeed(args.JSON, workReadEnvelope(requestID, result, result.Work), workV2View(c.stdout, result))
+		if sel.active {
+			return c.selectedRead(env, "work", result, sel)
+		}
+		return c.succeed(args.JSON, env, workV2View(c.stdout, result))
 	}
 	result, err := session.Work(ctx, work, team, args.Workspace)
 	if err != nil {
@@ -115,10 +123,18 @@ func (c contextIO) runUserWork(raw []string) error {
 	if len(fields) > 0 {
 		return c.projectWork(requestID, result, result, fields, sel)
 	}
-	if sel.active {
-		return c.selectedRead(workReadEnvelope(requestID, result, result), "work", result, sel)
+	env := workReadEnvelope(requestID, result, result)
+	if data, ok := env.Data.(map[string]any); ok {
+		workspace := result.WorkspaceID
+		if workspace == "" {
+			workspace = args.Workspace
+		}
+		sel.attachLink(args, data, workspace, result.ComponentType, result.ID, result.KeyNumber)
 	}
-	return c.succeed(args.JSON, workReadEnvelope(requestID, result, result), workView(c.stdout, result))
+	if sel.active {
+		return c.selectedRead(env, "work", result, sel)
+	}
+	return c.succeed(args.JSON, env, workView(c.stdout, result))
 }
 
 func workReadEnvelope(id string, data any, w userapi.Work) contextcli.Envelope {

@@ -40,7 +40,7 @@ func runWorkspace(c contextIO, raw []string) error {
 	if raw[0] != "list" {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "지원하지 않는 workspace 하위 명령입니다", "riido workspace list --help"))
 	}
-	args, cliErr := c.parseArgs(raw[1:], contextcli.ArgSpec{AllowLimit: true})
+	args, cliErr := c.parseArgs(raw[1:], contextcli.ArgSpec{AllowLimit: true, Values: []string{"--view"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -54,7 +54,10 @@ func runWorkspace(c contextIO, raw []string) error {
 	if args.HasValue("--workspace") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "workspace list는 --workspace를 지원하지 않습니다", "현재 로그인에 허용된 워크스페이스만 조회합니다"))
 	}
-	q := userapi.WorkspaceListRequest{Limit: 50}
+	if !validReadView(args) {
+		return c.fail(args.JSON, requestID, selectionUsage())
+	}
+	q := userapi.WorkspaceListRequest{Limit: 50, Full: args.Value("--view") == "full"}
 	if args.HasValue("--limit") {
 		value, err := strconv.Atoi(args.Value("--limit"))
 		if err != nil {

@@ -12,7 +12,7 @@ import (
 
 const (
 	sprintCurrentUsage = "riido sprint current --team-id <ID> [--json]"
-	sprintListUsage    = "riido sprint list --team-id <ID> [--page N] [--limit 1..100] [--json]"
+	sprintListUsage    = "riido sprint list --team-id <ID> [--page N] [--limit N] [--json]"
 	sprintGetUsage     = "riido sprint get <ID> --team-id <ID> [--json]"
 )
 
@@ -74,7 +74,7 @@ func runSprint(c contextIO, raw []string) error {
 	if args.HasValue("--limit") {
 		page.Limit = args.Value("--limit")
 	}
-	if !page.Valid() {
+	if !userapi.ValidSprintPagination(page) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "페이지 또는 조회 개수를 확인하세요", usage))
 	}
 	session, err := c.openUserSession(args)

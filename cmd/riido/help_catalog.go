@@ -104,7 +104,7 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},
 			{"done", "작업을 팀의 완료 상태로 전환합니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --workspace <ID> --team-id <ID>"},
 			{"list", "팀의 작업과 하위 작업을 봅니다.", "riido work list --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work list --team-id <ID>"},
-			{"options", "팀·프로젝트·목표는 워크스페이스에서 조회합니다. 참여자·상태·라벨·우선순위·추정 방식은 팀 ID가 필요합니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates|task-templates> --workspace <ID> [--team-id <ID>]", pageFlags, "riido work options teams --workspace <ID>"},
+			{"options", "팀·프로젝트·목표는 워크스페이스에서 조회합니다. 참여자·상태·라벨·우선순위·추정 방식은 팀 ID가 필요합니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates|task-templates> [--view full|compact] --workspace <ID> [--team-id <ID>]", pageFlags, "riido work options teams [--view full|compact] --workspace <ID>"},
 			{"mine", "팀에서 내가 참여한 작업을 봅니다.", "riido work mine --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work mine --team-id <ID>"},
 			{"branch", "작업의 Git 브랜치명을 출력합니다.", "riido work branch <RIID-1234|ID|URL>", nil, "riido work branch RIID-1234"},
 			{"search", "제목·키·본문으로 작업을 찾습니다.", "riido work search --query <TEXT>", []helpEntry{{"--query <TEXT>", "검색어"}, {"--limit <N>", "결과 개수"}, {"--cursor <C>", "다음 페이지"}}, "riido work search --query \"로그인\""},
@@ -152,7 +152,7 @@ var commandHelpCatalog = map[string]commandHelp{
 	"meeting": {
 		name: "meeting", summary: "팀의 미팅을 찾고 상세·본문·보드·댓글을 조회합니다.", usage: "riido meeting <명령> [옵션]",
 		subs: append([]subHelp{
-			{"list", "팀 미팅을 검색하거나 작업에 연결된 미팅을 봅니다.", "riido meeting list --workspace <ID> --team-id <ID> [--query <검색어>] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page <N>] [--limit <N>]", []helpEntry{workFlag, {"--from YYYY-MM-DD", "조회 시작일(UTC)."}, {"--until YYYY-MM-DD", "조회 종료일(UTC, 당일 포함)."}, {"--page <N>", "1부터 시작하는 페이지 번호."}, {"--limit <N>", "페이지당 미팅 수(1~100)."}}, "riido meeting list --workspace <ID> --team-id <ID> --query 스탠드업"},
+			{"list", "팀 미팅을 검색하거나 작업에 연결된 미팅을 봅니다.", "riido meeting list --workspace <ID> --team-id <ID> [--query <검색어>] [--from DATE|RFC3339] [--until DATE|RFC3339] [--calendar] [--view full|compact] [--page <N>] [--limit <N>]", []helpEntry{workFlag, {"--from YYYY-MM-DD", "조회 시작일(UTC)."}, {"--until YYYY-MM-DD", "조회 종료일(UTC, 당일 포함)."}, {"--page <N>", "1부터 시작하는 페이지 번호."}, {"--limit <N>", "페이지당 미팅 수(1~100)."}}, "riido meeting list --workspace <ID> --team-id <ID> --query 스탠드업"},
 			{"from-template", "템플릿으로 미팅 한 건을 만듭니다.", meetingOnceUsage, []helpEntry{teamFlag, jsonFlag}, meetingOnceUsage},
 			{"repeat", "팀 미팅 템플릿의 반복 일정을 설정합니다.", meetingRepeatUsage, []helpEntry{teamFlag, jsonFlag}, meetingRepeatUsage},
 			{"templates", "미팅 템플릿을 찾고 반복 일정과 시간대를 확인합니다.", meetingTemplatesUsage, []helpEntry{teamFlag, jsonFlag}, "riido meeting templates --workspace <ID> --team-id <ID>"},
@@ -223,7 +223,7 @@ var commandHelpCatalog = map[string]commandHelp{
 	"workspace": {
 		name: "workspace", summary: "참여 중인 워크스페이스를 보고 기본값을 정합니다.", usage: "riido workspace <명령> [옵션]",
 		subs: []subHelp{
-			{"list", "참여 중인 워크스페이스를 봅니다.", "riido workspace list", []helpEntry{{"--limit <N>", "한 번에 볼 개수 (기본 50, 최대 100)"}, {"--cursor <C>", "다음 페이지"}}, "riido workspace list"},
+			{"list", "참여 중인 워크스페이스를 봅니다.", "riido workspace list [--view full|compact]", []helpEntry{{"--limit <N>", "한 번에 볼 개수 (기본 50, 최대 100)"}, {"--cursor <C>", "다음 페이지"}}, "riido workspace list"},
 			{"dashboard", "관리자가 팀 현황과 작업 목록을 조회합니다.", dashboardUsage, []helpEntry{{"--from <날짜>", "조회 시작일 (UTC)"}, {"--through <날짜>", "마지막 날짜 포함 (UTC)"}, {"--page <번호>", "조회할 페이지"}, {"--limit <건수>", "페이지당 1~100건"}}, "riido workspace dashboard --workspace <ID> --team-id <ID> --from 2026-12-01"},
 			{"billing", "관리자가 구독과 청구 금액을 확인하고 변경 화면을 엽니다.", billingUsage, []helpEntry{{"--open <plans|billing>", "요금제 또는 청구 설정 열기"}}, "riido workspace billing --workspace <ID>"},
 			{"integration", "연결 상태를 확인하고 서비스의 연결·설정·해제 화면을 엽니다.", integrationUsage, []helpEntry{{"--open", "브라우저에서 해당 서비스 설정 열기"}}, "riido workspace integration github --workspace <ID> --open"},
@@ -233,7 +233,7 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"use", "기본 워크스페이스로 저장합니다. 지금 멤버인지 확인한 뒤 저장해요.", "riido workspace use <WORKSPACE-ID>", nil, "riido workspace use <WORKSPACE-ID>"},
 		},
 		flags:    []helpEntry{{"--profile <NAME>", "저장할 프로필"}, jsonFlag},
-		examples: []string{"riido workspace list", "riido workspace use <WORKSPACE-ID>"},
+		examples: []string{"riido workspace list [--view full|compact]", "riido workspace use <WORKSPACE-ID>"},
 	},
 	"config": {
 		name: "config", summary: "이 기기의 CLI 기본 설정을 보고 바꿉니다.", usage: "riido config <명령> [옵션]",

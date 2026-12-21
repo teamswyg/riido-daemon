@@ -14,9 +14,9 @@ var allowedCLIAttributes = map[string][]string{
 	"intake.update":    strings.Fields("startDate endDate estimate importance urgent assigneeId"),
 	"intake.approve":   strings.Fields("title content endDate memberIds parentId componentType"),
 	"project.create":   strings.Fields("body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId"),
-	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds"),
-	"milestone.create": strings.Fields("body content endDate memberIds labelIds editorTemplateId"),
-	"milestone.update": strings.Fields("memberIds labelIds"),
+	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds"),
+	"milestone.create": strings.Fields("body content endDate memberIds labelIds editorTemplateId isTemplate"),
+	"milestone.update": strings.Fields("memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds"),
 }
 
 func ValidCLIAttributes(operation string, fields map[string]any) bool {
@@ -29,6 +29,45 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 	}
 	for k := range fields {
 		if !slices.Contains(allowedCLIAttributes[operation], k) {
+			return false
+		}
+	}
+	if v, present := fields["isTemplate"]; present {
+		if _, ok := v.(bool); !ok {
+			return false
+		}
+	}
+	if v, present := fields["dueOffsetDays"]; present && v != nil {
+		raw, err := json.Marshal(v)
+		var offset int
+		if err != nil || json.Unmarshal(raw, &offset) != nil || offset < 0 || offset > 999 {
+			return false
+		}
+	}
+	preset, hasPreset := fields["templateParticipantPreset"]
+	ids, hasIDs := fields["templateParticipantIds"]
+	if hasPreset != hasIDs {
+		return false
+	}
+	if hasIDs {
+		if preset != nil && preset != "project_creator" && preset != "applying_member" {
+			return false
+		}
+		members, ok := ids.([]any)
+		if !ok || len(members) > 256 {
+			return false
+		}
+		for _, v := range members {
+			if id, ok := v.(string); !ok || strings.TrimSpace(id) == "" {
+				return false
+			}
+		}
+	}
+	if v, present := fields["componentOrder"]; present {
+		// CLI JSON and GraphQL decode the same index into different number types.
+		raw, err := json.Marshal(v)
+		var index int32
+		if err != nil || string(raw) == "null" || json.Unmarshal(raw, &index) != nil || index < 0 {
 			return false
 		}
 	}

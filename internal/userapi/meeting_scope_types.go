@@ -13,7 +13,15 @@ func (q MeetingReadRequest) Valid() bool {
 	return q.MeetingID != "" && q.TeamID != "" && q.BoardLimit >= 1 && q.BoardLimit <= 200 && len(q.BoardCursor) <= 1024
 }
 
+type MeetingDocument struct {
+	ID               string  `json:"id"`
+	TiptapDocumentID *string `json:"tiptapDocumentId"`
+	Content          *string `json:"content,omitempty"`
+}
+
 type ReadMeeting struct {
+	Description            *string              `json:"description,omitempty"`
+	Document               *MeetingDocument     `json:"document,omitempty"`
 	WebLinks               *[]MeetingLink       `json:"webLinks,omitempty"`
 	LinkedComponents       json.RawMessage      `json:"linkedComponents,omitempty"`
 	NotificationSubscribed *bool                `json:"notificationSubscribed,omitempty"`

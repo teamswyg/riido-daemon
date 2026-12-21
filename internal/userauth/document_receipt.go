@@ -132,6 +132,16 @@ func (r *DocumentReceipt) capture(raw []byte, input any, id string) {
 			out[key] = html
 		}
 	}
+	if empty, ok := p["isEmpty"].(bool); ok {
+		out["isEmpty"] = empty
+	}
+	if r.full {
+		if m, ok := p["markdown"]; ok {
+			if _, valid := m.(string); valid || m == nil {
+				out["markdown"] = m
+			}
+		}
+	}
 	if !r.full {
 		out["content_echo"] = "omitted; pass --return-content true for full bodies"
 	}

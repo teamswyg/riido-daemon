@@ -1,27 +1,63 @@
 package userapi
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 type BacklogItem struct {
-	ID    string  `json:"id"`
-	Title *string `json:"title"`
+	Details json.RawMessage `json:"details,omitempty"`
+	ID      string          `json:"id"`
+	Title   *string         `json:"title"`
 }
 
 type BacklogPage struct {
-	TeamID    string        `json:"teamId"`
-	SectionID string        `json:"sectionId"`
-	Page      int           `json:"page"`
-	NextPage  *int          `json:"nextPage"`
-	Items     []BacklogItem `json:"items"`
+	Meta      json.RawMessage `json:"meta,omitempty"`
+	TeamID    string          `json:"teamId"`
+	SectionID string          `json:"sectionId"`
+	Page      int             `json:"page"`
+	NextPage  *int            `json:"nextPage"`
+	Items     []BacklogItem   `json:"items"`
 }
 
 func (r Reader) BacklogList(ctx context.Context, team, section string, page ActivityPagination) (*BacklogPage, error) {
 	if !teamWorkID.MatchString(team) || !teamWorkID.MatchString(section) || !ValidIntakePagination(page) {
 		return nil, ErrInvalidRequest
 	}
+	number, limit, _ := CommentPagination(page).nativeRange()
+	if limit > nativeOffsetLimit {
+		rows, meta, err := collectOffsetPages(ctx, CommentPagination(page), func(q CommentPagination) ([]BacklogItem, *OffsetMeta, error) {
+			result, err := r.backlogPage(ctx, team, section, ActivityPagination(q))
+			if err != nil {
+				return nil, nil, err
+			}
+			var m OffsetMeta
+			if json.Unmarshal(result.Meta, &m) != nil {
+				return nil, nil, ErrInvalidResponse
+			}
+			return result.Items, &m, nil
+		}, func(i BacklogItem) string { return i.ID })
+		if err != nil {
+			return nil, err
+		}
+		raw, err := json.Marshal(meta)
+		if err != nil {
+			return nil, err
+		}
+		result := &BacklogPage{TeamID: team, SectionID: section, Page: int(number), Items: rows, Meta: raw}
+		if *meta.CurrentPage < *meta.LastPage {
+			next := int(number + 1)
+			result.NextPage = &next
+		}
+		return result, nil
+	}
+	return r.backlogPage(ctx, team, section, page)
+}
+
+func (r Reader) backlogPage(ctx context.Context, team, section string, page ActivityPagination) (*BacklogPage, error) {
 	pageNumber, pageLimit, _ := CommentPagination(page).valid()
 	number, limit := int(pageNumber), int(pageLimit)
-	const query = `query RiidoCLIBacklogList($team:String!,$section:String!,$page:Int!,$limit:Int!){getCLIBacklogList(teamId:$team,sectionId:$section,page:$page,limit:$limit){teamId sectionId page nextPage items{id title}}}`
+	const query = `query RiidoCLIBacklogList($team:String!,$section:String!,$page:Int!,$limit:Int!){getCLIBacklogList(teamId:$team,sectionId:$section,page:$page,limit:$limit){teamId sectionId page nextPage meta items{id title details}}}`
 	var data struct {
 		Page *BacklogPage `json:"getCLIBacklogList"`
 	}

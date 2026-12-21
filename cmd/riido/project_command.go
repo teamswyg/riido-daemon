@@ -53,12 +53,13 @@ func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
 		}
 	case "edit":
 		usage = projectEditUsage(kind)
-		spec.Values = append(spec.Values, "--add-member", "--remove-member", "--add-label", "--remove-label")
+		spec.Values = append(spec.Values, "--metadata-description", "--add-member", "--remove-member", "--add-label", "--remove-label")
 		if kind == "milestone" {
 			spec.Values = append(spec.Values, "--project-id")
 		}
 		spec.Values = append(spec.Values, "--title", "--end-date", "--timezone", "--input-format", "--return-content", "--description", "--description-file", "--expected-body-revision")
-		spec.Bools = append(spec.Bools, "--clear-end-date")
+		spec.Bools = append(spec.Bools, "--clear-end-date", "--clear-metadata-description")
+		usage += " [--metadata-description TEXT | --clear-metadata-description]"
 		if kind == "project" {
 			spec.Values = append(spec.Values, "--start-date")
 			spec.Bools = append(spec.Bools, "--clear-start-date")
@@ -72,10 +73,17 @@ func projectCommandSpec(kind, sub string) (contextcli.ArgSpec, string) {
 		usage = projectArchiveUsage(kind, sub)
 	}
 	if sub == "create" || sub == "edit" {
-		spec.Values = append(spec.Values, "--attributes")
-		usage += " [--attributes JSON]"
+		spec.Values = append(spec.Values, "--attributes", "--return-component-data")
+		usage += " [--attributes JSON] [--return-component-data true|false]"
 	}
-	spec.UniqueValues = spec.Values
+	for _, v := range spec.Values {
+		switch v {
+		case "--add-member", "--remove-member", "--add-label", "--remove-label":
+			spec.RepeatValues = append(spec.RepeatValues, v)
+		default:
+			spec.UniqueValues = append(spec.UniqueValues, v)
+		}
+	}
 	return spec, usage
 }
 
@@ -114,6 +122,10 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "프로젝트와 목표는 개인 CLI에서 관리할 수 있습니다.", usage))
 	}
 	q := userauth.ProjectChange{WorkspaceID: args.Workspace, Kind: kind, Action: map[string]string{"create": "CREATE", "edit": "UPDATE", "archive": "ARCHIVE", "restore": "RESTORE", "trash": "TRASH", "delete": "TRASH"}[sub], Key: args.Value("--idempotency-key")}
+	if !validComponentReturn(args) {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "--return-component-data는 true 또는 false로 지정하세요", usage))
+	}
+	q.MetadataDescription, q.ClearMetadataDescription = componentMetadata(args)
 	if args.HasValue("--attributes") {
 		a, ok := userauth.ParseCLIAttributes(kind+"."+strings.ToLower(q.Action), args.Value("--attributes"))
 		if !ok {
@@ -125,21 +137,31 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		title := args.Value("--title")
 		q.Title = &title
 	}
-	if args.HasValue("--add-member") {
-		v := args.Value("--add-member")
-		q.AddMember = &v
-	}
-	if args.HasValue("--remove-member") {
-		v := args.Value("--remove-member")
-		q.RemoveMember = &v
-	}
-	if args.HasValue("--add-label") {
-		v := args.Value("--add-label")
-		q.AddLabel = &v
-	}
-	if args.HasValue("--remove-label") {
-		v := args.Value("--remove-label")
-		q.RemoveLabel = &v
+	for _, delta := range []struct {
+		flag, key string
+		target    **string
+	}{
+		{"--add-member", "addMemberIds", &q.AddMember}, {"--remove-member", "removeMemberIds", &q.RemoveMember}, {"--add-label", "addLabelIds", &q.AddLabel}, {"--remove-label", "removeLabelIds", &q.RemoveLabel},
+	} {
+		values := args.Repeated[delta.flag]
+		if len(values) == 0 {
+			continue
+		}
+		if !repeatedDelta(args) {
+			*delta.target = &values[0]
+			continue
+		}
+		if q.Attributes == nil {
+			q.Attributes = make(map[string]any)
+		}
+		if _, ok := q.Attributes[delta.key]; ok {
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "같은 참여자·라벨 옵션을 중복 지정할 수 없습니다.", usage))
+		}
+		list := make([]any, len(values))
+		for j, v := range values {
+			list[j] = v
+		}
+		q.Attributes[delta.key] = list
 	}
 	if args.HasValue("--project-id") {
 		parent := args.Value("--project-id")
@@ -233,6 +255,12 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			if q.Attributes != nil {
 				fmt.Fprintf(w, "속성 %q\n", fmt.Sprint(q.Attributes))
 			}
+			if q.MetadataDescription != nil {
+				fmt.Fprintf(w, "설명 속성 %q\n", *q.MetadataDescription)
+			}
+			if q.ClearMetadataDescription {
+				fmt.Fprintln(w, "설명 속성 해제")
+			}
 			if q.Title != nil {
 				fmt.Fprintf(w, "제목 %q\n", *q.Title)
 			}
@@ -262,12 +290,15 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	if q.Description != nil {
 		ctx, receipt = userauth.WithDocumentReceipt(ctx, args.Value("--return-content") == "true")
 	}
+	ctx, component := userauth.WithComponentReceipt(ctx, (sub == "create" || sub == "edit") && args.Value("--return-component-data") != "false")
 	saved, err := s.ChangeProject(ctx, q)
 	if err != nil {
 		return c.fail(args.JSON, id, projectChangeError(args, err, usage))
 	}
 	result := map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}
 	receipt.AddTo(result)
+	component.AddTo(result)
+	attachSavedLink(args, result)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "저장 완료 · %s\n", saved) })
 }
 

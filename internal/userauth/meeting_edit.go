@@ -59,9 +59,11 @@ func (q MeetingEdit) Valid() bool {
 		return false
 	}
 	if q.Action == "CREATE" {
-		start, e1 := time.Parse(time.RFC3339Nano, q.StartTime)
-		end, e2 := time.Parse(time.RFC3339Nano, q.EndTime)
-		return q.MeetingID == "" && q.TargetID == "" && strings.TrimSpace(q.Title) != "" && q.Body == nil && q.ExpectedRevision == nil && q.ExpectedUpdatedAt == "" && e1 == nil && e2 == nil && end.After(start)
+		// Omitting the whole schedule uses the native meeting defaults. A
+		// partially specified schedule must never turn into a different time.
+		defaults := q.Title == "" && q.StartTime == "" && q.EndTime == "" && q.Description == nil && q.Location == nil && q.Online == nil && q.AllDay == nil
+		scheduled := strings.TrimSpace(q.Title) != "" && q.StartTime != "" && q.EndTime != ""
+		return q.MeetingID == "" && q.TargetID == "" && q.Body == nil && q.ExpectedRevision == nil && q.ExpectedUpdatedAt == "" && (defaults || scheduled)
 	}
 	if !threadReadID(q.MeetingID) || len(q.MeetingID) > 128 {
 		return false
