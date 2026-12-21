@@ -878,9 +878,11 @@ riido intake update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"ur
 - `intake update` — startDate endDate estimate importance urgent assigneeId
 - `intake approve` — title content endDate memberIds parentId componentType
 - `project create` — body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId
-- `project edit` — teamIds leadMemberId memberIds labelIds
+- `project edit` — teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder
 - `milestone create` — body content endDate memberIds labelIds editorTemplateId
-- `milestone edit` — memberIds labelIds
+- `milestone edit` — memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder
+
+프로젝트나 목표를 옮길 때 `--attributes '{"componentOrder":1}'`을 지정하면 같은 목록의 두 번째 위치에 놓입니다. 첫 위치는 0이고 목록 길이를 넘는 값은 맨 뒤로 이동합니다. 목표 순서는 소속 프로젝트별로 계산합니다.
 
 ## 항목 삭제와 복구
 

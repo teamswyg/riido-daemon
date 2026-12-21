@@ -14,9 +14,9 @@ var allowedCLIAttributes = map[string][]string{
 	"intake.update":    strings.Fields("startDate endDate estimate importance urgent assigneeId"),
 	"intake.approve":   strings.Fields("title content endDate memberIds parentId componentType"),
 	"project.create":   strings.Fields("body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId"),
-	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds"),
+	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder"),
 	"milestone.create": strings.Fields("body content endDate memberIds labelIds editorTemplateId"),
-	"milestone.update": strings.Fields("memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds"),
+	"milestone.update": strings.Fields("memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder"),
 }
 
 func ValidCLIAttributes(operation string, fields map[string]any) bool {
@@ -29,6 +29,14 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 	}
 	for k := range fields {
 		if !slices.Contains(allowedCLIAttributes[operation], k) {
+			return false
+		}
+	}
+	if v, present := fields["componentOrder"]; present {
+		// CLI JSON and GraphQL decode the same index into different number types.
+		raw, err := json.Marshal(v)
+		var index int32
+		if err != nil || string(raw) == "null" || json.Unmarshal(raw, &index) != nil || index < 0 {
 			return false
 		}
 	}
