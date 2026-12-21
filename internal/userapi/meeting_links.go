@@ -22,26 +22,34 @@ func (q MeetingPageRequest) Valid() bool {
 type MeetingLinksRequest = MeetingPageRequest
 
 type MeetingLink struct {
+	CreatedAt        string `json:"createdAt"`
+	IsLogoCustomized bool   `json:"isLogoCustomized"`
+	Logo             *struct {
+		FileLocation string `json:"fileLocation"`
+	} `json:"logo"`
 	ID          string `json:"id"`
 	URL         string `json:"url"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
 type MeetingLinksPage struct {
-	Linked   json.RawMessage `json:"linkedComponents,omitempty"`
-	Online   *bool           `json:"isOnline,omitempty"`
-	Items    []MeetingLink   `json:"items"`
-	NextPage *int            `json:"nextPage"`
+	Description      *string         `json:"description,omitempty"`
+	DocumentID       *string         `json:"documentId,omitempty"`
+	TiptapDocumentID *string         `json:"tiptapDocumentId,omitempty"`
+	Linked           json.RawMessage `json:"linkedComponents,omitempty"`
+	Online           *bool           `json:"isOnline,omitempty"`
+	Items            []MeetingLink   `json:"items"`
+	NextPage         *int            `json:"nextPage"`
 }
 
 func (r Reader) MeetingLinks(ctx context.Context, q MeetingLinksRequest, detail ...bool) (MeetingLinksPage, error) {
 	if !q.Valid() {
 		return MeetingLinksPage{}, ErrInvalidRequest
 	}
-	query := `query RiidoCLIMeetingLinks($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingLinks(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id name url description} nextPage}}`
+	query := `query RiidoCLIMeetingLinks($workspace:String!,$team:String!,$meeting:String!,$page:Int!,$limit:Int!){getCLIMeetingLinks(workspaceId:$workspace,teamId:$team,meetingId:$meeting,page:$page,limit:$limit){items{id name url description isLogoCustomized createdAt logo{fileLocation}} nextPage}}`
 	if len(detail) > 0 && detail[0] {
 		query = strings.Replace(query, "getCLIMeetingLinks(workspaceId:", "getCLIMeetingLinks(withDetails:true,workspaceId:", 1)
-		query = strings.Replace(query, "{items{id", "{linkedComponents isOnline items{id", 1)
+		query = strings.Replace(query, "{items{id", "{linkedComponents isOnline description documentId tiptapDocumentId items{id", 1)
 	}
 	var data struct {
 		Page *MeetingLinksPage `json:"getCLIMeetingLinks"`

@@ -69,6 +69,7 @@ func (s readSelection) includes(key string) bool {
 
 func (s readSelection) selectContext(data map[string]any) bool {
 	truncated := false
+	incomplete := false
 	if !s.includes("relations") {
 		delete(data, "meetings")
 	} else if len(s.include) > 0 {
@@ -108,20 +109,83 @@ func (s readSelection) selectContext(data map[string]any) bool {
 				}
 			}
 		}
-		if s.limitComments {
-			page, _ := item["comments"].(map[string]any)
+
+		page, _ := item["comments"].(map[string]any)
+		if s.limitComments && page != nil && page["contentPage"] == nil {
 			comments, _ := page["items"].([]any)
 			if len(comments) > s.comments {
 				page["items"] = comments[:s.comments]
-				page["complete"] = false
-				page["truncated"] = true
+				page["complete"], page["truncated"], page["status"] = false, true, "partial"
+				page["nextPage"] = nil
+				if s.comments > 0 {
+					page["nextPage"] = 2
+				}
 				truncated = true
+			}
+			if item["id"] == data["rootId"] || len(comments) > s.comments {
+				page["limit"] = s.comments
+			}
+		}
+		if page != nil && page["complete"] != true {
+			incomplete = true
+		}
+		if parts, ok := item["partsStatus"].([]any); ok {
+			kept := parts[:0]
+			for _, raw := range parts {
+				part, _ := raw.(map[string]any)
+				name, _ := part["name"].(string)
+				if !s.includes(contextPartSection(name)) {
+					continue
+				}
+				if name == "comments" && page != nil {
+					part["status"], part["complete"] = page["status"], page["complete"]
+				}
+				if part["complete"] == false {
+					incomplete = true
+				}
+				kept = append(kept, raw)
+			}
+			item["partsStatus"] = kept
+		}
+		for _, key := range []string{"body", "descriptionBody", "alternateBody", "contentPage"} {
+			if part, ok := item[key].(map[string]any); ok && part["complete"] == false {
+				incomplete = true
 			}
 		}
 		selected = append(selected, item)
 	}
 	data["works"] = selected
+	if len(s.include) == 0 {
+		meetings, _ := data["meetings"].([]any)
+		for _, raw := range meetings {
+			meeting, _ := raw.(map[string]any)
+			snapshot, _ := meeting["snapshot"].(map[string]any)
+			board, _ := snapshot["board"].(map[string]any)
+			if snapshot["status"] == "partial" || board["complete"] == false {
+				incomplete = true
+			}
+		}
+	}
+	if len(s.include) > 0 || s.limitComments {
+		data["status"] = "available"
+		if incomplete {
+			data["status"] = "partial"
+		}
+	}
 	return truncated
+}
+
+func contextPartSection(name string) string {
+	switch name {
+	case "comments":
+		return "comments"
+	case "document", "document_alternate", "description", "body":
+		return "body"
+	case "links", "github", "repositories", "figma", "origin", "relations":
+		return "relations"
+	default:
+		return "detail"
+	}
 }
 
 func (s readSelection) project(kind string, raw any) (map[string]any, error) {
@@ -153,6 +217,9 @@ func (s readSelection) project(kind string, raw any) (map[string]any, error) {
 	sum := sha256.Sum256(append([]byte(kind+"\n"+strconv.Itoa(s.budget)+"\n"+strconv.FormatBool(truncated)+"\n"), b...))
 	digest := hex.EncodeToString(sum[:])
 	out := map[string]any{"digest": digest, "unchanged": digest == s.known}
+	if kind == "context" && (s.budget == 0 || s.budget >= 256) {
+		return s.boundedContext(data, out, truncated), nil
+	}
 	if s.budget > 0 && utf8.RuneCount(b) > s.budget {
 		truncated = true
 		// A preview is marked separately and must never be consumed as complete JSON.
@@ -176,6 +243,12 @@ func (c contextIO) selectedRead(env contextcli.Envelope, kind string, raw any, s
 	out["mode"] = "user"
 	out["live"] = true
 	env.Data = out
+	if kind == "context" {
+		selected, _ := out["context"].(map[string]any)
+		env.Warnings = slices.DeleteFunc(env.Warnings, func(w contextcli.Warning) bool {
+			return w.Code == "CONTEXT_INCOMPLETE" && selected["status"] != "partial" || w.Code == "CONTENT_DEFERRED" && !s.includes("body") && !s.includes("comments")
+		})
+	}
 	if out["truncated"] == true {
 		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "OUTPUT_TRUNCATED", Message: "출력 제한으로 일부만 표시했습니다. 전체 결과는 제한 없이 조회하세요."})
 	}

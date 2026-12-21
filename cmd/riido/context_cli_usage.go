@@ -58,8 +58,9 @@ func printWorkUsage(w io.Writer) {
 	for _, k := range []string{"workspace-members", "priorities", "changes", "browse"} {
 		fmt.Fprintln(w, "  "+inspectUsage[k])
 	}
-	fmt.Fprintln(w, "  riido work options <teams|project-teams|projects|milestones> --workspace <ID> [--page N] [--limit 1..100] [--json]")
-	fmt.Fprintln(w, "  riido work options <members|statuses|labels|priorities|estimates|task-templates> --workspace <ID> --team-id <ID> [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "  riido work options <teams|project-teams|projects|milestones> --workspace <ID> [--view full|compact] [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "  riido work options <members|statuses|labels|priorities|estimates|task-templates> --workspace <ID> --team-id <ID> [--view full|compact] [--page N] [--limit 1..100] [--json]")
+	fmt.Fprintln(w, "  riido work options --kinds members,teams --workspace <ID> [--view full] [--json]")
 	fmt.Fprintln(w, "    프로젝트·목표의 수정 시각과 보관 여부를 보려면 --with-updated-at를 지정하세요.")
 	fmt.Fprintln(w, "  "+workTemplatesUsage)
 	fmt.Fprintln(w, "  "+workTemplateGetUsage)
@@ -83,7 +84,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "    riido work body <ID> --team-id <TEAM-ID> --version <VERSION> [--kind component|backlog|intake] [--part document|description|document_alternate|metadata|comments_page] [--offset N] [--limit BYTES] [--json]")
 	fmt.Fprintln(w, "      comments_page: copy contentPage.selector with [--comment-id ID] [--page N] [--comments-limit N]; keep it unchanged while reading byte pages")
 	fmt.Fprintln(w, "    riido work comments <RIID-1234|ID> [--cursor C] [--json]   (agent snapshot; --cursor is for legacy 20-item pages; new captured parts use riido context part)")
-	fmt.Fprintln(w, "    riido work comments <ID> --team-id <TEAM-ID> [--page N] [--limit N] [--json]   (user API; defaults 1/20, limit <= 100)")
+	fmt.Fprintln(w, "    riido work comments <ID> --team-id <TEAM-ID> [--page N] [--limit N] [--json]   (user API; defaults 1/20)")
 	fmt.Fprintln(w, "    riido work replies <ID> --team-id <TEAM-ID> --comment-id <COMMENT-ID> [--json]   (user API; no pagination; agent replies unsupported)")
 	fmt.Fprintln(w, "    riido work comments|replies <ID> --kind component|backlog|intake --team-id <TEAM-ID> [--comment-id <PARENT-ID>] [--page N] [--limit N] [--version <VERSION>] [--json]   (user read-scope API; replies need parent ID, page > 1 needs original version)")
 	fmt.Fprintln(w, "    riido work activity <ID> --team-id <TEAM-ID> [--page N] [--limit N] [--json]   (live activity; defaults 1/20, limit <= 100; agent mode omits --team-id and uses the active run)")
@@ -146,7 +147,7 @@ func printMeetingUsage(w io.Writer) {
 	for _, sub := range documentHelp() {
 		fmt.Fprintln(w, "  "+sub.usage)
 	}
-	fmt.Fprintln(w, "  riido meeting list --workspace <ID> --team-id <ID> [--query TEXT] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page N] [--limit N] [--json]   (personal team meeting search, UTC date range, up to 100 per page)")
+	fmt.Fprintln(w, "  riido meeting list --workspace <ID> --team-id <ID> [--query TEXT] [--from DATE|RFC3339] [--until DATE|RFC3339] [--calendar] [--view full|compact] [--page N] [--limit N] [--json]   (personal team meeting search, dates or precise instants, up to 100 per page)")
 	fmt.Fprintln(w, "  riido meeting list [--work <RIID-1234|ID>] [--budget CHARS] [--json]   (snapshot metadata; defaults to the assigned task)")
 	fmt.Fprintln(w, "  riido meeting list --work <ID> --team-id <TEAM-ID> [--json]   (user API; selected direct meetings, maximum 5; summaries only)")
 	fmt.Fprintln(w, "  riido meeting list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (user key lookup; configured scope defaults supported)")

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted,rejected] [--urgent low,medium,high,critical] [--order asc|desc] [--label-ids <IDs>] [--created-by-ids <IDs>] [--created-at-start YYYY-MM-DD] [--created-at-end YYYY-MM-DD] [--view compact|full] [--page N] [--limit 1..100] [--json]"
+	intakeListUsage = "riido intake list --team-id <ID> [--closed] [--status open|accepted,rejected] [--urgent low,medium,high,critical] [--order asc|desc] [--label-ids <IDs>] [--created-by-ids <IDs>] [--created-at-start DATE|RFC3339] [--created-at-end DATE|RFC3339] [--view compact|full] [--page N] [--limit N] [--json]"
 	intakeGetUsage  = "riido intake get <ID> --team-id <ID> [--body] [--view compact|full] [--json]"
 )
 
@@ -79,14 +79,19 @@ func runIntake(c contextIO, raw []string) error {
 	}
 	filters, ok := intakeListFilters(args)
 	filters.Start, filters.End = args.Value("--created-at-start"), args.Value("--created-at-end")
-	for _, v := range []string{filters.Start, filters.End} {
-		if v != "" {
-			if _, e := time.Parse(time.DateOnly, v); e != nil {
-				ok = false
-			}
+	parse := func(v string) (time.Time, bool) {
+		if v == "" {
+			return time.Time{}, true
 		}
+		at, e := time.Parse(time.DateOnly, v)
+		if e != nil {
+			at, e = time.Parse(time.RFC3339Nano, v)
+		}
+		return at, e == nil
 	}
-	if !ok || !validReadView(args) || filters.End != "" && filters.Start > filters.End {
+	from, fromOK := parse(filters.Start)
+	until, untilOK := parse(filters.End)
+	if !ok || !validReadView(args) || !fromOK || !untilOK || filters.End != "" && filters.Start != "" && from.After(until) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
 	}
 	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && filters.Statuses[0] != "open")

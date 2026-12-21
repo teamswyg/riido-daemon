@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func (c contextIO) runUserContext(raw []string) error {
@@ -39,6 +40,24 @@ func (c contextIO) runUserContext(raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
+		for _, item := range scope.Works {
+			if item.ID != scope.RootID || item.Comments == nil {
+				continue
+			}
+			if q, ok := sel.contextCommentsRequest(item.Comments.ContentView()); ok {
+				if item.TeamID != nil {
+					q.TeamID = *item.TeamID
+				}
+				ref := userV2Reference(args, item.ID, q.TeamID)
+				ref.WorkspaceID = scope.WorkspaceID
+				page, err := session.ScopeCommentsV2(ctx, ref, q)
+				if err != nil {
+					return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+				}
+				item.Comments = &page
+			}
+			break
+		}
 		env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "context": scope})
 		if scope.Status == "partial" {
 			env.Warnings = append(env.Warnings, contextcli.Warning{Code: "CONTEXT_INCOMPLETE", Message: "일부 자료를 완전히 읽지 못했습니다. 각 자료의 상태와 다음 페이지를 확인하세요"})
@@ -55,6 +74,21 @@ func (c contextIO) runUserContext(raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
+	for _, item := range scope.Works {
+		if item.ID != scope.RootID || item.Comments == nil {
+			continue
+		}
+		if q, ok := sel.contextCommentsRequest(*item.Comments); ok {
+			q.TeamID = item.TeamID
+			page, err := session.ScopeComments(ctx, q, args.Workspace)
+			if err != nil {
+				return c.fail(args.JSON, requestID, workReadError(args, err))
+			}
+			item.Comments = &page
+		}
+		break
+	}
+
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "context": scope})
 	if scope.Status == "partial" {
 		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "CONTEXT_INCOMPLETE", Message: "일부 자료를 완전히 읽지 못했습니다. 각 자료의 상태와 다음 페이지를 확인하세요"})
@@ -73,4 +107,13 @@ func userContextArguments(args contextcli.Args) (string, string, *contextcli.CLI
 		return "", "", contextcli.Fail(contextcli.CodeUnsupported, "사용자 맥락 조회에 스냅샷 cursor를 사용할 수 없습니다", "작업 키나 ID를 지정하세요")
 	}
 	return relatedWorkTarget(args, args.Value("--work"))
+}
+
+// A scope embeds the first 20 comments. Expanding an incomplete page (or
+// changing a deferred selector) needs the original version and root locator.
+func (s readSelection) contextCommentsRequest(page userapi.ReadScopeCommentPage) (userapi.ReadScopeCommentsRequest, bool) {
+	if !s.limitComments || s.comments == 0 || s.comments == page.Limit || page.Version == "" || page.ContentPage == nil && (s.comments < page.Limit || page.NextPage == nil) {
+		return userapi.ReadScopeCommentsRequest{}, false
+	}
+	return userapi.ReadScopeCommentsRequest{ResourceID: page.ResourceID, ResourceKind: page.ResourceKind, Version: page.Version, Page: 1, Limit: s.comments}, true
 }

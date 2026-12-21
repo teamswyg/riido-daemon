@@ -43,6 +43,17 @@ func (c contextIO) runUserMeeting(raw []string) error {
 			if p == 1 {
 				meeting.LinkedComponents = part.Linked
 				meeting.IsOnline = part.Online
+				if part.DocumentID != nil {
+					meeting.Document = &userapi.MeetingDocument{ID: *part.DocumentID, TiptapDocumentID: part.TiptapDocumentID}
+				}
+				if args.Value("--include-body") != "false" {
+					meeting.Description = part.Description
+					// Preserve cursor-based reads for partial bodies. Never expose a
+					// truncated document as a complete provider snapshot.
+					if b := meeting.Body; meeting.Document != nil && b != nil && b.Complete != nil && *b.Complete && (b.Status == "available" || b.Status == "empty") {
+						meeting.Document.Content = &b.Content
+					}
+				}
 			}
 			links = append(links, part.Items...)
 			if part.NextPage == nil {
@@ -58,6 +69,7 @@ func (c contextIO) runUserMeeting(raw []string) error {
 	}
 	if args.Value("--include-body") == "false" || args.Value("--view") == "compact" && !args.HasValue("--include-body") {
 		meeting.Body = nil
+		meeting.ContentPage = nil
 		meeting.AlternateBody = nil
 		meeting.DescriptionBody = nil
 	}

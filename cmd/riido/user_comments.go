@@ -95,7 +95,7 @@ func userCommentArguments(sub workCommand, args contextcli.Args) (work, team, pa
 		pagination.Limit = args.Value("--limit")
 	}
 	if !pagination.Valid() {
-		cliErr = contextcli.Fail(contextcli.CodeUsage, "페이지는 양의 int32 정수, limit은 1~100이며 offset은 int32 범위여야 합니다", "riido work comments <ID> --team-id <TEAM-ID> --page 1 --limit 20")
+		cliErr = contextcli.Fail(contextcli.CodeUsage, "페이지와 조회 개수를 양의 정수로 지정하고 32비트 정수 범위를 확인하세요", "riido work comments <ID> --team-id <TEAM-ID> --page 1 --limit 20")
 	}
 	return work, team, parent, pagination, cliErr
 }

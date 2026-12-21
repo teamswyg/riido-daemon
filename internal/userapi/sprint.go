@@ -44,10 +44,33 @@ type SprintPage struct {
 	Meta    *OffsetMeta `json:"meta"`
 }
 
+func ValidSprintPagination(page ActivityPagination) bool {
+	n, l, ok := CommentPagination(page).nativeRange()
+	return ok && n*l <= 2147483647
+}
+
 func (r Reader) SprintList(ctx context.Context, team string, page ActivityPagination) (*SprintPage, error) {
-	if !teamWorkID.MatchString(team) || !page.Valid() {
+	if !teamWorkID.MatchString(team) || !ValidSprintPagination(page) {
 		return nil, ErrInvalidRequest
 	}
+	_, limit, _ := CommentPagination(page).nativeRange()
+	if limit > nativeOffsetLimit {
+		rows, meta, err := collectOffsetPages(ctx, CommentPagination(page), func(q CommentPagination) ([]Sprint, *OffsetMeta, error) {
+			result, err := r.sprintPage(ctx, team, ActivityPagination(q))
+			if err != nil {
+				return nil, nil, err
+			}
+			return result.Sprints, result.Meta, nil
+		}, func(s Sprint) string { return s.ID })
+		if err != nil {
+			return nil, err
+		}
+		return &SprintPage{Sprints: rows, Meta: meta}, nil
+	}
+	return r.sprintPage(ctx, team, page)
+}
+
+func (r Reader) sprintPage(ctx context.Context, team string, page ActivityPagination) (*SprintPage, error) {
 	const query = "query RiidoCLISprints($team:String!,$options:SprintP01OffsetInput!){getSprints(teamId:$team,offsetBasedPaginationDto:$options){sprints{" + sprintFields + " isCurrentSprint state tasksCount projectsCount completedTasksCount} meta{total currentPage nextPage prevPage lastPage}}}"
 	var data struct {
 		Page *SprintPage `json:"getSprints"`
@@ -59,7 +82,7 @@ func (r Reader) SprintList(ctx context.Context, team string, page ActivityPagina
 	if p == nil || p.Sprints == nil || !validCommentMeta(p.Meta, CommentPagination(page)) {
 		return nil, ErrInvalidResponse
 	}
-	number, limit, _ := CommentPagination(page).valid()
+	number, limit, _ := CommentPagination(page).nativeRange()
 	if int64(len(p.Sprints)) != min(limit, max(int64(*p.Meta.Total)-(number-1)*limit, 0)) {
 		return nil, ErrInvalidResponse
 	}

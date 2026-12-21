@@ -1,8 +1,12 @@
 package userapi
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 type MeetingTemplatesRequest struct {
+	Full        bool   `json:"-"`
 	WorkspaceID string `json:"workspace"`
 	TeamID      string `json:"team"`
 	Query       string `json:"query"`
@@ -15,14 +19,17 @@ func (q MeetingTemplatesRequest) Valid() bool {
 }
 
 type MeetingTemplate struct {
-	ID             string  `json:"id"`
-	Title          string  `json:"title"`
-	UpdatedAt      string  `json:"updatedAt"`
-	RepeatType     *string `json:"repeatType"`
-	Timezone       *string `json:"timezone"`
-	NextOccurrence *string `json:"nextOccurrence"`
+	TemplateInformation json.RawMessage `json:"templateInformation,omitempty"`
+	Repetition          json.RawMessage `json:"repetition,omitempty"`
+	ID                  string          `json:"id"`
+	Title               string          `json:"title"`
+	UpdatedAt           string          `json:"updatedAt"`
+	RepeatType          *string         `json:"repeatType"`
+	Timezone            *string         `json:"timezone"`
+	NextOccurrence      *string         `json:"nextOccurrence"`
 }
 type MeetingTemplatesPage struct {
+	Total    *int              `json:"total,omitempty"`
 	Items    []MeetingTemplate `json:"items"`
 	NextPage *int              `json:"nextPage"`
 }
@@ -31,7 +38,18 @@ func (r Reader) MeetingTemplates(ctx context.Context, q MeetingTemplatesRequest)
 	if !q.Valid() {
 		return MeetingTemplatesPage{}, ErrInvalidRequest
 	}
-	const query = `query RiidoCLIMeetingTemplates($workspace:String!,$team:String!,$query:String!,$page:Int!,$limit:Int!){getCLIMeetingTemplates(workspaceId:$workspace,teamId:$team,query:$query,page:$page,limit:$limit){items{id title updatedAt repeatType timezone nextOccurrence} nextPage}}`
+	query := `query RiidoCLIMeetingTemplates($workspace:String!,$team:String!,$query:String!,$page:Int!,$limit:Int!){getCLIMeetingTemplates(workspaceId:$workspace,teamId:$team,query:$query,page:$page,limit:$limit){items{id title updatedAt repeatType timezone nextOccurrence} nextPage}}`
+	if q.Full {
+		query = `query RiidoCLIMeetingTemplates($workspace:String!,$team:String!,$query:String!,$page:Int!,$limit:Int!){
+ getCLIMeetingTemplates(workspaceId:$workspace,teamId:$team,query:$query,page:$page,limit:$limit){
+  items{id title updatedAt repeatType timezone nextOccurrence
+   templateInformation{id templateOrder descriptionTitle descriptionContext isMadeByRiido isSlackNotificationAllowed}
+   repetition{id createdAt repeatType startDate timezone dayOfMonth dayOfWeek}
+  }
+  nextPage total
+ }
+}`
+	}
 	var data struct {
 		Page *MeetingTemplatesPage `json:"getCLIMeetingTemplates"`
 	}
@@ -39,6 +57,9 @@ func (r Reader) MeetingTemplates(ctx context.Context, q MeetingTemplatesRequest)
 		return MeetingTemplatesPage{}, err
 	}
 	if data.Page == nil || data.Page.Items == nil || len(data.Page.Items) > q.Limit || (data.Page.NextPage != nil && (*data.Page.NextPage != q.Page+1 || len(data.Page.Items) != q.Limit)) {
+		return MeetingTemplatesPage{}, ErrInvalidResponse
+	}
+	if q.Full && (data.Page.Total == nil || *data.Page.Total < 0) {
 		return MeetingTemplatesPage{}, ErrInvalidResponse
 	}
 	seen := make(map[string]bool, len(data.Page.Items))

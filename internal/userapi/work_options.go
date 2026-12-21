@@ -2,6 +2,7 @@ package userapi
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ const workOptionsQuery = `query RiidoCLIWorkOptions($workspaceId:String!,$teamId
 }`
 
 type WorkOptionsRequest struct {
+	Full          bool   `json:"-"`
 	WithUpdatedAt bool   `json:"-"`
 	WorkspaceID   string `json:"workspaceId"`
 	TeamID        string `json:"teamId,omitempty"`
@@ -38,11 +40,12 @@ func (q WorkOptionsRequest) Valid() bool {
 }
 
 type WorkOption struct {
-	Members    *[]WorkOption `json:"members,omitempty"`
-	UpdatedAt  *string       `json:"updatedAt,omitempty"`
-	IsArchived *bool         `json:"isArchived,omitempty"`
-	ID         string        `json:"id"`
-	Name       string        `json:"name"`
+	Details    json.RawMessage `json:"details,omitempty"`
+	Members    *[]WorkOption   `json:"members,omitempty"`
+	UpdatedAt  *string         `json:"updatedAt,omitempty"`
+	IsArchived *bool           `json:"isArchived,omitempty"`
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
 }
 type WorkOptionsPage struct {
 	WorkspaceID string       `json:"workspaceId"`
@@ -61,6 +64,10 @@ func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOpt
 		Page *WorkOptionsPage `json:"getCLIWorkOptions"`
 	}
 	query := workOptionsQuery
+	if q.Full {
+		query = strings.Replace(query, "getCLIWorkOptions(", "getCLIWorkOptions(full:true,", 1)
+		query = strings.Replace(query, "items{id name}", "items{id name details}", 1)
+	}
 	if q.WithUpdatedAt {
 		query = strings.Replace(query, "items{id name}", "items{id name updatedAt isArchived}", 1)
 	}

@@ -29,8 +29,8 @@ var workChangeUsage = map[workCommand]string{
 	workCommandTrash:   "riido work trash <KEY|ID> --workspace <ID> --team-id <ID> [--dry-run | --confirm --idempotency-key <KEY>] (하위 작업 포함)",
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> [--return-component-data true|false] --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -59,9 +59,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		fields = append(fields, "--template-id", "--project-id", "--milestone-id")
 	}
 	if create || edit {
-		fields = append(fields, "--input-format", "--board-order")
+		fields = append(fields, "--input-format", "--board-order", "--return-component-data")
 		if edit {
-			fields = append(fields, "--component-order", "--return-content")
+			fields = append(fields, "--component-order", "--return-content", "--metadata-description", "--cancellation-reason")
 		}
 		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
@@ -77,9 +77,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if edit {
 		fields = append(fields, "--urgent", "--importance", "--expected-revision", "--estimate", "--add-member", "--remove-member", "--add-label", "--remove-label")
-		bools = append(bools, "--clear-parent", "--clear-estimate", "--clear-start-date", "--clear-end-date")
+		bools = append(bools, "--clear-metadata-description", "--clear-parent", "--clear-estimate", "--clear-start-date", "--clear-end-date")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, RepeatValues: []string{"--add-label", "--remove-label"}, UniqueValues: []string{"--urgent", "--importance", "--expected-revision", "--template-id", "--add-member", "--remove-member", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, RepeatValues: []string{"--add-member", "--remove-member", "--add-label", "--remove-label"}, UniqueValues: []string{"--metadata-description", "--cancellation-reason", "--return-component-data", "--urgent", "--importance", "--expected-revision", "--template-id", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -123,6 +123,20 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("제목은 비워 둘 수 없습니다")
 		}
 		plan.Changes.Title = &title
+	}
+	if !validComponentReturn(args) {
+		return fail("--return-component-data는 true 또는 false로 지정하세요")
+	}
+	plan.Changes.MetadataDescription, plan.Changes.ClearMetadataDescription = componentMetadata(args)
+	if !userauth.ValidMetadataDescription(plan.Changes.MetadataDescription, plan.Changes.ClearMetadataDescription) {
+		return fail("설명 속성을 입력하거나 해제하는 옵션 중 하나만 지정하고 UTF-8 1 MiB 이하의 값을 입력하세요")
+	}
+	if args.HasValue("--cancellation-reason") {
+		reason := args.Value("--cancellation-reason")
+		if !args.HasValue("--status-id") || strings.TrimSpace(reason) == "" || !userauth.ValidMetadataDescription(&reason, false) {
+			return fail("취소 상태 ID와 비어 있지 않은 취소 사유를 함께 지정하세요")
+		}
+		plan.Changes.CancellationReason = &reason
 	}
 	plan.Changes.IsTemplate = args.Bool("--is-template")
 	plan.Changes.AtOnce = args.Bool("--at-once")
@@ -196,6 +210,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 		plan.Changes.Description = &description
 	}
+	if plan.Changes.Description != nil && len(*plan.Changes.Description) > maxWorkDescriptionBytes {
+		return fail("작업 본문은 1 MiB 이하여야 합니다")
+	}
 	if !validContentReturn(args, plan.Changes.Description) {
 		return fail("본문을 편집할 때 --return-content true 또는 false를 지정하세요.")
 	}
@@ -265,8 +282,8 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if edit && plan.Changes.HasPlanning() && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
 		return fail("일정·추정치 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
 	}
-	if edit && (plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
-		return fail("제목·상태 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
+	if edit && (plan.Changes.MetadataDescription != nil || plan.Changes.ClearMetadataDescription || plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
+		return fail("제목·상태·설명 속성 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
 	}
 	key := id
 	if args.HasValue("--idempotency-key") {
@@ -275,25 +292,39 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("중복 방지 키는 영문, 숫자, 마침표, 밑줄, 하이픈으로 1~128자까지 지정하세요")
 		}
 	}
-	if edit && (len(args.Repeated["--add-label"]) > 1 || len(args.Repeated["--remove-label"]) > 1) {
-		if plan.Changes != (userauth.WorkFields{AddLabel: plan.Changes.AddLabel, RemoveLabel: plan.Changes.RemoveLabel}) {
-			return fail("여러 라벨 변경은 다른 항목과 따로 요청하세요")
+	if edit && repeatedDelta(args) {
+		if plan.Changes != (userauth.WorkFields{AddMember: plan.Changes.AddMember, RemoveMember: plan.Changes.RemoveMember, AddLabel: plan.Changes.AddLabel, RemoveLabel: plan.Changes.RemoveLabel}) {
+			return fail("참여자와 라벨을 여러 개 변경할 때는 다른 항목을 따로 요청하세요")
 		}
 		steps := []workEditStep{}
-		seen := map[string]bool{}
-		for _, op := range []string{"--add-label", "--remove-label"} {
-			for _, v := range args.Repeated[op] {
-				if seen[v] || len(steps) >= standalonecli.MaxWorkBatchSize || strings.TrimSpace(v) == "" || len(v) > 512 || strings.IndexFunc(v, unicode.IsControl) >= 0 || v == "name:" || strings.HasPrefix(v, "id:") && !workChangeID.MatchString(v[3:]) {
-					return fail("중복되지 않는 라벨 이름 또는 ID를 최대 25개 지정하세요")
+		for _, kind := range []string{"member", "label"} {
+			seen := map[string]bool{}
+			// Preserve label_N retry keys from previous CLI versions.
+			actions := []string{"add", "remove"}
+			if kind == "member" {
+				actions = []string{"remove", "add"}
+			}
+			for _, action := range actions {
+				op := "--" + action + "-" + kind
+				for _, v := range args.Repeated[op] {
+					selector := strings.TrimPrefix(v, "id:")
+					if seen[selector] || len(steps) >= standalonecli.MaxWorkBatchSize || !validWorkSelector(v) {
+						return fail("중복되지 않는 이름 또는 ID를 최대 25개 지정하세요")
+					}
+					seen[selector] = true
+					var change userauth.WorkFields
+					switch op {
+					case "--add-member":
+						change.AddMember = &v
+					case "--remove-member":
+						change.RemoveMember = &v
+					case "--add-label":
+						change.AddLabel = &v
+					case "--remove-label":
+						change.RemoveLabel = &v
+					}
+					steps = append(steps, workEditStep{Name: fmt.Sprintf("%s_%d", kind, len(steps)+1), Changes: change, Status: "not_attempted"})
 				}
-				seen[v] = true
-				var change userauth.WorkFields
-				if op == "--add-label" {
-					change.AddLabel = &v
-				} else {
-					change.RemoveLabel = &v
-				}
-				steps = append(steps, workEditStep{Name: fmt.Sprintf("label_%d", len(steps)+1), Changes: change, Status: "not_attempted"})
 			}
 		}
 		return c.submitWorkEditParts(id, args, plan, key, steps)
@@ -332,15 +363,16 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 	if plan.Action == workCommandUpdate && plan.Changes.Description != nil {
 		ctx, receipt = userauth.WithDocumentReceipt(ctx, args.Value("--return-content") == "true")
 	}
+	ctx, component := userauth.WithComponentReceipt(ctx, (plan.Action == workCommandCreate || plan.Action == workCommandUpdate) && args.Value("--return-component-data") != "false")
 	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.WorkspaceID, plan.TeamID, key, plan.targetRequest, plan.parentRequest, plan.Changes)
-	return c.finishWorkChangeWithReceipt(id, args, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, key, workID, receipt, err)
+	return c.finishWorkChangeWithReceipt(id, args, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, key, workID, receipt, component, err)
 }
 
 func (c contextIO) finishWorkChange(id string, args contextcli.Args, usage, workspace, team, key, workID string, err error) error {
-	return c.finishWorkChangeWithReceipt(id, args, usage, workspace, team, key, workID, nil, err)
+	return c.finishWorkChangeWithReceipt(id, args, usage, workspace, team, key, workID, nil, nil, err)
 }
 
-func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, usage, workspace, team, key, workID string, receipt *userauth.DocumentReceipt, err error) error {
+func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, usage, workspace, team, key, workID string, receipt *userauth.DocumentReceipt, component *userauth.ComponentReceipt, err error) error {
 	if err != nil {
 		var selection *standalonecli.WorkOptionError
 		if errors.As(err, &selection) {
@@ -366,6 +398,7 @@ func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, 
 	}
 	result := map[string]any{"workId": workID, "idempotencyKey": key}
 	receipt.AddTo(result)
+	component.AddTo(result)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintln(w, workID) })
 }
 
@@ -409,7 +442,7 @@ func readWorkAttributes(args contextcli.Args, fields *userauth.WorkFields) error
 			continue
 		}
 		value := args.Value(field.flag)
-		if strings.TrimSpace(value) == "" || len(value) > 512 || strings.IndexFunc(value, unicode.IsControl) >= 0 || value == "name:" || strings.HasPrefix(value, "id:") && !workChangeID.MatchString(value[3:]) {
+		if !validWorkSelector(value) {
 			return fmt.Errorf("이름 또는 id:<ID>를 지정하세요")
 		}
 		*field.target = &value
@@ -429,4 +462,30 @@ func readWorkAttributes(args contextcli.Args, fields *userauth.WorkFields) error
 		}
 	}
 	return nil
+}
+
+func validComponentReturn(args contextcli.Args) bool {
+	return !args.HasValue("--return-component-data") || args.Value("--return-component-data") == "true" || args.Value("--return-component-data") == "false"
+}
+
+func componentMetadata(args contextcli.Args) (*string, bool) {
+	var v *string
+	if args.HasValue("--metadata-description") {
+		text := args.Value("--metadata-description")
+		v = &text
+	}
+	return v, args.Bool("--clear-metadata-description")
+}
+
+func validWorkSelector(value string) bool {
+	return strings.TrimSpace(value) != "" && len(value) <= 512 && strings.IndexFunc(value, unicode.IsControl) < 0 && value != "name:" && (!strings.HasPrefix(value, "id:") || workChangeID.MatchString(value[3:]))
+}
+
+func repeatedDelta(args contextcli.Args) bool {
+	for _, flag := range []string{"--add-member", "--remove-member", "--add-label", "--remove-label"} {
+		if len(args.Repeated[flag]) > 1 {
+			return true
+		}
+	}
+	return false
 }

@@ -14,9 +14,9 @@ var allowedCLIAttributes = map[string][]string{
 	"intake.update":    strings.Fields("startDate endDate estimate importance urgent assigneeId"),
 	"intake.approve":   strings.Fields("title content endDate memberIds parentId componentType"),
 	"project.create":   strings.Fields("body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId"),
-	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds"),
+	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds"),
 	"milestone.create": strings.Fields("body content endDate memberIds labelIds editorTemplateId"),
-	"milestone.update": strings.Fields("memberIds labelIds"),
+	"milestone.update": strings.Fields("memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds"),
 }
 
 func ValidCLIAttributes(operation string, fields map[string]any) bool {

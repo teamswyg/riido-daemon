@@ -32,6 +32,7 @@ type Reader struct {
 	Client   ReadClient
 }
 type Identity struct {
+	Language              string `json:"language,omitempty"`
 	ID                    string `json:"id"`
 	Email                 string `json:"email,omitempty"`
 	Username              string `json:"username,omitempty"`
@@ -39,34 +40,54 @@ type Identity struct {
 	LastViewedWorkspaceID string `json:"lastViewedWorkspaceId,omitempty"`
 }
 type WorkParent struct {
-	ID        string  `json:"id"`
-	KeyNumber *string `json:"keyNumber"`
+	Title         *string      `json:"title,omitempty"`
+	DeletedAt     *string      `json:"deletedAt,omitempty"`
+	ComponentType string       `json:"componentType,omitempty"`
+	IsPublished   *bool        `json:"isPublished,omitempty"`
+	IsDone        *bool        `json:"isDone,omitempty"`
+	Project       *WorkParent  `json:"project,omitempty"`
+	Status        *WorkStatus  `json:"status,omitempty"`
+	Members       []WorkMember `json:"componentMembers,omitempty"`
+	Labels        []WorkLabel  `json:"componentLabels,omitempty"`
+	ID            string       `json:"id"`
+	KeyNumber     *string      `json:"keyNumber"`
 }
 type Work struct {
-	Urgent             *string      `json:"urgent"`
-	Importance         *int         `json:"importance"`
-	CanEdit            *bool        `json:"canEdit,omitempty"`
-	Task               *WorkParent  `json:"task"`
-	Project            *WorkParent  `json:"project"`
-	Milestone          *WorkParent  `json:"milestone"`
-	WorkspaceID        string       `json:"workspaceId,omitempty"`
-	ID                 string       `json:"id"`
-	Title              string       `json:"title"`
-	ComponentType      string       `json:"componentType,omitempty"`
-	KeyNumber          string       `json:"keyNumber,omitempty"`
-	Description        string       `json:"description,omitempty"`
-	CreatedAt          string       `json:"createdAt,omitempty"`
-	UpdatedAt          string       `json:"updatedAt,omitempty"`
-	Document           *Document    `json:"document,omitempty"`
-	StartDate          *string      `json:"startDate"`
-	EndDate            *string      `json:"endDate"`
-	Estimate           *int         `json:"estimate"`
-	TotalPriorityScore *int         `json:"totalPriorityScore"`
-	IsDone             bool         `json:"isDone"`
-	IsArchived         bool         `json:"isArchived"`
-	Status             *WorkStatus  `json:"status"`
-	ComponentMembers   []WorkMember `json:"componentMembers"`
-	ComponentLabels    []WorkLabel  `json:"componentLabels"`
+	IsTemplate             *bool           `json:"isTemplate,omitempty"`
+	IsPublished            *bool           `json:"isPublished,omitempty"`
+	DoneDate               *string         `json:"doneDate"`
+	CancelledAt            *string         `json:"cancelledAt"`
+	CancellationReason     *string         `json:"cancellationReason"`
+	ArchivedDate           *string         `json:"archivedDate"`
+	DeletedAt              *string         `json:"deletedAt"`
+	IsOnboardingComponent  *bool           `json:"isOnboardingComponent,omitempty"`
+	NotificationSubscribed *bool           `json:"notificationSubscribed,omitempty"`
+	CreatedBy              *WorkTeamMember `json:"createdBy,omitempty"`
+	LastUpdatedBy          *WorkTeamMember `json:"lastUpdatedBy,omitempty"`
+	Urgent                 *string         `json:"urgent"`
+	Importance             *int            `json:"importance"`
+	CanEdit                *bool           `json:"canEdit,omitempty"`
+	Task                   *WorkParent     `json:"task"`
+	Project                *WorkParent     `json:"project"`
+	Milestone              *WorkParent     `json:"milestone"`
+	WorkspaceID            string          `json:"workspaceId,omitempty"`
+	ID                     string          `json:"id"`
+	Title                  string          `json:"title"`
+	ComponentType          string          `json:"componentType,omitempty"`
+	KeyNumber              string          `json:"keyNumber,omitempty"`
+	Description            string          `json:"description,omitempty"`
+	CreatedAt              string          `json:"createdAt,omitempty"`
+	UpdatedAt              string          `json:"updatedAt,omitempty"`
+	Document               *Document       `json:"document,omitempty"`
+	StartDate              *string         `json:"startDate"`
+	EndDate                *string         `json:"endDate"`
+	Estimate               *int            `json:"estimate"`
+	TotalPriorityScore     *int            `json:"totalPriorityScore"`
+	IsDone                 bool            `json:"isDone"`
+	IsArchived             bool            `json:"isArchived"`
+	Status                 *WorkStatus     `json:"status"`
+	ComponentMembers       []WorkMember    `json:"componentMembers"`
+	ComponentLabels        []WorkLabel     `json:"componentLabels"`
 }
 type Document struct {
 	ID               string `json:"id"`

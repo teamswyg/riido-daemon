@@ -56,15 +56,17 @@ func runBacklog(c contextIO, raw []string) error {
 	if !workChangeID.MatchString(team) {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "팀 ID를 지정하세요", backlogSectionsUsage))
 	}
+	filter, ok := sectionArgs(args)
+	if !ok {
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "섹션 조건을 확인하세요", backlogSectionsUsage))
+	}
 	session, err := c.openUserSession(args)
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	if filter, ok := sectionArgs(args); !ok {
-		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "섹션 조건을 확인하세요", backlogSectionsUsage))
-	} else if filter != nil {
+	if filter != nil {
 		raw, err := session.SectionPage(ctx, team, *filter)
 		if err != nil {
 			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
@@ -141,5 +143,5 @@ func sectionArgs(a contextcli.Args) (*userapi.SectionFilter, bool) {
 			return nil, false
 		}
 	}
-	return &o, (!filtered || !o.Flat) && o.Page > 0 && o.Limit > 0 && o.Limit <= 100
+	return &o, (!filtered || !o.Flat) && o.Page > 0 && o.Limit > 0 && o.Page <= 2147483647/o.Limit
 }

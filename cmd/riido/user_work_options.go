@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
@@ -51,6 +52,10 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if !validReadView(args) || args.Bool("--include-members") && !slices.Contains(kinds, "teams") || args.HasValue("--is-removed") && (!slices.Contains(kinds, "labels") || !slices.Contains([]string{"true", "false"}, args.Value("--is-removed"))) {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "목록 종류와 옵션 조합을 확인하세요", "riido work options --help"))
 	}
+	workspacePair := q.TeamID == "" && len(kinds) == 2 && slices.Contains(kinds, "members") && slices.Contains(kinds, "teams")
+	if workspacePair {
+		q.Kind = "teams"
+	}
 	switch q.Kind {
 	case "teams", "project-teams", "projects", "milestones":
 		if args.HasValue("--team-id") {
@@ -72,6 +77,9 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	for i, kind := range kinds {
 		check := q
 		check.Kind = kind
+		if workspacePair && kind == "members" {
+			continue
+		}
 		if !check.Valid() || slices.Contains(kinds[:i], kind) {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "같은 범위의 서로 다른 종류를 지정하세요", "riido work options --help"))
 		}
@@ -88,10 +96,40 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	pages := make(map[string]*userapi.WorkOptionsPage, len(kinds))
 	for _, kind := range kinds {
 		q.Kind = kind
+		if workspacePair && kind == "members" {
+			data, e := session.Inspect(ctx, userapi.InspectRequest{Kind: "workspace-members", WorkspaceID: q.WorkspaceID})
+			if e != nil {
+				return c.fail(args.JSON, id, userAuthErrorFor(args, e))
+			}
+			var payload struct{ Members []json.RawMessage }
+			if json.Unmarshal(data, &payload) != nil || payload.Members == nil {
+				return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
+			}
+			page := &userapi.WorkOptionsPage{WorkspaceID: q.WorkspaceID, Kind: "members", Page: q.Page, Items: []userapi.WorkOption{}}
+			start := (q.Page - 1) * q.Limit
+			for i, raw := range payload.Members {
+				if i < start {
+					continue
+				}
+				if i >= start+q.Limit {
+					next := q.Page + 1
+					page.NextPage = &next
+					break
+				}
+				var member struct{ ID, Nickname string }
+				if json.Unmarshal(raw, &member) != nil || member.ID == "" {
+					return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
+				}
+				page.Items = append(page.Items, userapi.WorkOption{ID: member.ID, Name: member.Nickname, Details: raw})
+			}
+			pages[kind] = page
+			continue
+		}
 		if kind == "labels" && args.Value("--is-removed") == "true" {
 			q.Kind = "removed-labels"
 		}
 		request := q
+		request.Full = args.Value("--view") == "full" && slices.Contains([]string{"labels", "statuses", "members", "priorities", "teams"}, kind)
 		if args.Value("--view") == "full" && (kind == "projects" || kind == "milestones") {
 			request.WithUpdatedAt = true
 		}

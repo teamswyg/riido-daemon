@@ -10,22 +10,31 @@ import (
 )
 
 type CommentResult struct {
-	Emoji           string `json:"emoji,omitempty"`
-	WorkID          string `json:"work_id"`
-	TeamID          string `json:"team_id"`
-	AccountID       string `json:"account_id"`
-	Key             string `json:"idempotency_key"`
-	DryRun          bool   `json:"dry_run"`
-	TargetCommentID string `json:"target_comment_id,omitempty"`
-	ParentID        string `json:"parent_id,omitempty"`
-	Action          string `json:"action,omitempty"`
-	CommentID       string `json:"comment_id,omitempty"`
+	*userauth.CommentReceipt
+	ComponentID        string `json:"component_id,omitempty"`
+	StatusCode         int    `json:"status_code,omitempty"`
+	Success            bool   `json:"success,omitempty"`
+	CommentDataWarning string `json:"commentDataWarning,omitempty"`
+	InputFormat        string `json:"input_format,omitempty"`
+	Emoji              string `json:"emoji,omitempty"`
+	WorkID             string `json:"work_id"`
+	TeamID             string `json:"team_id"`
+	AccountID          string `json:"account_id"`
+	Key                string `json:"idempotency_key"`
+	DryRun             bool   `json:"dry_run"`
+	TargetCommentID    string `json:"target_comment_id,omitempty"`
+	ParentID           string `json:"parent_id,omitempty"`
+	Action             string `json:"action,omitempty"`
+	CommentID          string `json:"comment_id,omitempty"`
 }
 
 func (s *Service) ChangeComment(ctx context.Context, work, team, workspace string, change userauth.CommentWrite, dryRun bool) (CommentResult, error) {
 	body, key := change.Body, change.Key
 	var result CommentResult
 	var parent string
+	if change.InputFormat != "" && (change.Scope() != userauth.CommentWriteScope || change.InputFormat != "html" && change.InputFormat != "text") {
+		return result, userapi.ErrInvalidRequest
+	}
 	writesBody := change.Action != "DELETE" && change.Action != "REACT"
 	if (change.Action == "REACT") != (change.Emoji != "") || len(change.Emoji) > 128 || strings.TrimSpace(change.Emoji) != change.Emoji {
 		return result, userapi.ErrInvalidRequest
@@ -121,7 +130,7 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 				return err
 			}
 		}
-		result = CommentResult{Emoji: change.Emoji, TargetCommentID: change.CommentID, ParentID: change.ParentID, Action: change.Action, AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
+		result = CommentResult{InputFormat: change.InputFormat, Emoji: change.Emoji, TargetCommentID: change.CommentID, ParentID: change.ParentID, Action: change.Action, AccountID: person.ID, TeamID: team, WorkID: work, Key: key, DryRun: dryRun}
 		return nil
 	})
 	if err != nil {
@@ -134,7 +143,19 @@ func (s *Service) ChangeComment(ctx context.Context, work, team, workspace strin
 		var err error
 		change.ComponentID, change.TeamID, change.ExpectedUserID = work, team, result.AccountID
 		change.ParentGrantID, change.WorkspaceID = parent, workspace
+		if change.Scope() == userauth.CommentWriteScope {
+			change.Receipt = new(userauth.CommentReceipt)
+		}
 		result.CommentID, err = writer.SubmitComment(ctx, grant, change)
+		if err == nil && change.Scope() == userauth.CommentWriteScope {
+			if change.Receipt.ID != "" {
+				result.CommentReceipt = change.Receipt
+				result.StatusCode = change.Receipt.Status
+				result.Success, result.ComponentID = true, work
+			} else {
+				result.CommentDataWarning = "댓글은 저장됐지만 저장 당시의 상태 정보는 확인할 수 없습니다."
+			}
+		}
 		return err
 	})
 	if err != nil {

@@ -14,11 +14,11 @@ import (
 )
 
 var inspectUsage = map[string]string{
-	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog [--team-id ID] [--section-id ID] [--archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--urgent low,high] [--importance 0,1,2,3,4,5] [--order-by FIELD] [--order asc|desc] [--page N] [--limit 1..100] [--view compact|full] [--known-digest DIGEST] [--json]",
+	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog|hierarchy [--team-id ID] [--section-id ID] [--archived | --include-archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--urgent low,high] [--importance 0,1,2,3,4,5] [--order-by FIELD] [--order asc|desc] [--page N] [--limit N] [--view compact|full] [--known-digest DIGEST] [--json]",
 	"priorities":        "riido work priorities <ID> --workspace <ID> [--team-id <ID>] [--json]",
 	"changes":           "riido work changes --workspace <ID> --team-id <ID> [--type deleted|period_changed] [--start-date DATE] [--end-date DATE] [--order asc|desc] [--page N] [--limit 1..100] [--json]",
 	"workspace-members": "riido work options workspace-members --workspace <ID> [--json]",
-	"backlog":           "riido backlog get <ID> --workspace <ID> --team-id <ID> [--json [--view full|compact] [--digest] [--known-digest HASH]]",
+	"backlog":           "riido backlog get <ID> [--get-document true|false] --workspace <ID> --team-id <ID> [--json [--view full|compact] [--digest] [--known-digest HASH]]",
 }
 
 func (c contextIO) runInspect(kind string, raw []string) error {
@@ -28,7 +28,7 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 		spec.Values = []string{"--team-id"}
 	}
 	if kind == "backlog" {
-		spec.Values = append(spec.Values, "--view", "--known-digest")
+		spec.Values = append(spec.Values, "--view", "--known-digest", "--get-document")
 		spec.Bools = []string{"--digest"}
 	}
 	if kind == "priorities" || kind == "backlog" {
@@ -37,7 +37,7 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	if kind == "browse" {
 		spec.AllowLimit = true
 		spec.Values = append(spec.Values, "--page", "--type", "--section-id", "--query", "--member-ids", "--label-ids", "--project-ids", "--status-ids", "--urgent", "--importance", "--order-by", "--order", "--view", "--known-digest")
-		spec.Bools = []string{"--archived"}
+		spec.Bools = []string{"--archived", "--include-archived"}
 	}
 	if kind == "changes" {
 		spec.AllowLimit = true
@@ -60,6 +60,15 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	if kind == "backlog" {
 		var ok bool
 		sel, ok = readSelectionArgs(a)
+		if a.HasValue("--get-document") {
+			v := a.Value("--get-document")
+			if v != "true" && v != "false" {
+				return c.fail(a.JSON, id, selectionUsage())
+			}
+			q.GetDocument = v == "true"
+		} else {
+			q.GetDocument = a.Value("--view") == "full"
+		}
 		if !ok {
 			return c.fail(a.JSON, id, selectionUsage())
 		}
@@ -68,6 +77,7 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 		q.Urgents, q.Importances = backlogFilters(a)
 		q.Section = a.Value("--section-id")
 		q.Archived = a.Bool("--archived")
+		q.IncludeArchived = a.Bool("--include-archived")
 		q.OrderBy = a.Value("--order-by")
 		q.Query = strings.TrimSpace(a.Value("--query"))
 		q.KnownDigest = a.Value("--known-digest")
