@@ -48,12 +48,13 @@ type WorkOption struct {
 	Name       string          `json:"name"`
 }
 type WorkOptionsPage struct {
-	WorkspaceID string       `json:"workspaceId"`
-	TeamID      *string      `json:"teamId"`
-	Kind        string       `json:"kind"`
-	Page        int          `json:"page"`
-	NextPage    *int         `json:"nextPage"`
-	Items       []WorkOption `json:"items"`
+	LabelGroups json.RawMessage `json:"labelGroups,omitempty"`
+	WorkspaceID string          `json:"workspaceId"`
+	TeamID      *string         `json:"teamId"`
+	Kind        string          `json:"kind"`
+	Page        int             `json:"page"`
+	NextPage    *int            `json:"nextPage"`
+	Items       []WorkOption    `json:"items"`
 }
 
 func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOptionsPage, error) {
@@ -67,6 +68,9 @@ func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOpt
 	if q.Full {
 		query = strings.Replace(query, "getCLIWorkOptions(", "getCLIWorkOptions(full:true,", 1)
 		query = strings.Replace(query, "items{id name}", "items{id name details}", 1)
+		if q.Kind == "labels" || q.Kind == "removed-labels" {
+			query = strings.Replace(query, "nextPage items", "nextPage labelGroups items", 1)
+		}
 	}
 	if q.WithUpdatedAt {
 		query = strings.Replace(query, "items{id name}", "items{id name updatedAt isArchived}", 1)

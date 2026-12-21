@@ -139,6 +139,14 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 		}
 		if kind == "teams" && args.Bool("--include-members") {
 			for i, team := range page.Items {
+				if request.Full {
+					members, decodeErr := directoryMembers(team.Details)
+					if decodeErr != nil {
+						return c.fail(args.JSON, id, userAuthErrorFor(args, decodeErr))
+					}
+					page.Items[i].Members = &members
+					continue
+				}
 				members := []userapi.WorkOption{}
 				for n := 1; ; n++ {
 					part, err := session.WorkOptions(ctx, userapi.WorkOptionsRequest{WorkspaceID: q.WorkspaceID, TeamID: team.ID, Kind: "members", Page: n, Limit: 100})
@@ -192,4 +200,26 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 
 func validReadView(a contextcli.Args) bool {
 	return !a.HasValue("--view") || a.Value("--view") == "full" || a.Value("--view") == "compact"
+}
+
+// The workspace directory can include visible teams the caller has not joined.
+// Their member cards are already scoped by the directory query.
+func directoryMembers(details json.RawMessage) ([]userapi.WorkOption, error) {
+	var directory struct {
+		Members []struct {
+			ID               string
+			WorkspaceProfile struct{ Nickname string }
+		}
+	}
+	if json.Unmarshal(details, &directory) != nil {
+		return nil, userapi.ErrInvalidResponse
+	}
+	result := make([]userapi.WorkOption, 0, len(directory.Members))
+	for _, card := range directory.Members {
+		if card.ID == "" {
+			return nil, userapi.ErrInvalidResponse
+		}
+		result = append(result, userapi.WorkOption{ID: card.ID, Name: card.WorkspaceProfile.Nickname})
+	}
+	return result, nil
 }

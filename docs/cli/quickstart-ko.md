@@ -1002,3 +1002,12 @@ riido meeting create --workspace "$WS" --team-id "$TEAM" --dry-run --profile sta
 예를 들어 `--page 2 --limit 101`은 102번째부터 202번째까지다. CLI는 동일한 팀과 필터로 서버에 최대 100개씩 요청하고 해당 구간만 합친다. 전체 건수나 항목이 일관되지 않으면 부분 결과를 성공으로 반환하지 않는다. JSON 응답의 페이지 번호와 다음·이전·마지막 페이지도 요청한 크기를 기준으로 표시한다. `backlog sections --flat true`는 전체 섹션 배열에서 직접 구간을 잘라 기존 `page`와 `total` 형식을 유지한다.
 
 `work replies`는 원 댓글과 동일하게 작성자의 워크스페이스 프로필을 `workspaceAuthor`에 포함한다. 서버에서 확인할 수 없는 작성자 정보는 생략된다.
+
+## 멤버와 라벨의 상세 정보
+
+작업 옵션을 상세 보기로 조회하면 정지된 멤버도 이전 배정 기록과 대조할 수 있습니다. 배정할 때는 활성 멤버를 선택하세요. 워크스페이스의 팀 목록은 가입하지 않은 공개 팀도 보여 줍니다. 라벨 목록 첫 페이지의 `labelGroups`에는 라벨이 없는 그룹도 포함됩니다. 삭제된 라벨은 `--is-removed true`로 따로 조회하세요. 워크스페이스에서 팀과 멤버를 동시에 조회하려면 `work options`에 `--kinds members,teams`를 지정하세요.
+
+```sh
+riido work options teams --workspace "$WS" --include-members --view full --json --profile staging
+riido work options labels --workspace "$WS" --team-id "$TEAM" --view full --json --profile staging
+```
