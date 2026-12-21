@@ -103,6 +103,7 @@ func (s readSelection) boundedContext(data, out map[string]any, truncated bool) 
 		delete(out, "context")
 	}
 	if size(out) > s.budget {
+		delete(out, "url")
 		delete(out, "workspace_id")
 		delete(out, "team_id")
 		delete(out, "component_id")

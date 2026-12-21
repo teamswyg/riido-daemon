@@ -88,6 +88,7 @@ func (c contextIO) submitWorkEditParts(id string, a contextcli.Args, plan workCh
 		if component != nil {
 			step.Result = map[string]any{}
 			component.AddTo(step.Result)
+			attachSavedLink(a, step.Result)
 		}
 		data["workId"] = cliui.Safe(saved)
 		target.Reference = saved

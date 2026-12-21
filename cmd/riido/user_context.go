@@ -58,7 +58,14 @@ func (c contextIO) runUserContext(raw []string) error {
 			}
 			break
 		}
-		env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "context": scope})
+		payload := map[string]any{"mode": "user", "live": true, "context": scope}
+		for _, root := range scope.Works {
+			if root.ID == scope.RootID {
+				sel.attachRoot(args, payload, scope.WorkspaceID, root.ID, root.Details)
+				break
+			}
+		}
+		env := contextcli.NewEnvelope(requestID, payload)
 		if scope.Status == "partial" {
 			env.Warnings = append(env.Warnings, contextcli.Warning{Code: "CONTEXT_INCOMPLETE", Message: "일부 자료를 완전히 읽지 못했습니다. 각 자료의 상태와 다음 페이지를 확인하세요"})
 		}
@@ -89,7 +96,14 @@ func (c contextIO) runUserContext(raw []string) error {
 		break
 	}
 
-	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "context": scope})
+	payload := map[string]any{"mode": "user", "live": true, "context": scope}
+	for _, root := range scope.Works {
+		if root.ID == scope.RootID {
+			sel.attachRoot(args, payload, args.Workspace, root.ID, root.Details)
+			break
+		}
+	}
+	env := contextcli.NewEnvelope(requestID, payload)
 	if scope.Status == "partial" {
 		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "CONTEXT_INCOMPLETE", Message: "일부 자료를 완전히 읽지 못했습니다. 각 자료의 상태와 다음 페이지를 확인하세요"})
 	}

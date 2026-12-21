@@ -399,6 +399,7 @@ func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, 
 	result := map[string]any{"workId": workID, "idempotencyKey": key}
 	receipt.AddTo(result)
 	component.AddTo(result)
+	attachSavedLink(args, result)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintln(w, workID) })
 }
 

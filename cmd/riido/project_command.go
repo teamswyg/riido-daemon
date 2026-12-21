@@ -298,6 +298,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 	result := map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}
 	receipt.AddTo(result)
 	component.AddTo(result)
+	attachSavedLink(args, result)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "저장 완료 · %s\n", saved) })
 }
 

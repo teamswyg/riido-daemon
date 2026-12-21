@@ -14,6 +14,7 @@ import (
 )
 
 type readSelection struct {
+	url              string
 	active, compact  bool
 	known            string
 	include          []string
@@ -217,6 +218,9 @@ func (s readSelection) project(kind string, raw any) (map[string]any, error) {
 	sum := sha256.Sum256(append([]byte(kind+"\n"+strconv.Itoa(s.budget)+"\n"+strconv.FormatBool(truncated)+"\n"), b...))
 	digest := hex.EncodeToString(sum[:])
 	out := map[string]any{"digest": digest, "unchanged": digest == s.known}
+	if s.url != "" && s.known != digest {
+		out["url"] = s.url
+	}
 	if kind == "context" && (s.budget == 0 || s.budget >= 256) {
 		return s.boundedContext(data, out, truncated), nil
 	}

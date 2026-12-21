@@ -1011,3 +1011,5 @@ riido meeting create --workspace "$WS" --team-id "$TEAM" --dry-run --profile sta
 riido work options teams --workspace "$WS" --include-members --view full --json --profile staging
 riido work options labels --workspace "$WS" --team-id "$TEAM" --view full --json --profile staging
 ```
+
+작업·프로젝트·목표의 상세 조회와 저장 응답에서 대상을 확인할 수 있으면 `url`로 해당 환경의 웹 페이지를 열 수 있습니다. 사용자 지정 서버, 주소를 만들 정보가 없는 응답, 글자 수가 부족한 컨텍스트에서는 링크를 생략합니다.
