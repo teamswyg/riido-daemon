@@ -24,3 +24,32 @@ func TestPlanAttributesComponentOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestMilestoneTemplateAttribute(t *testing.T) {
+	for _, tc := range []struct {
+		op   string
+		v    any
+		want bool
+	}{
+		{"milestone.create", true, true}, {"milestone.create", false, true}, {"milestone.create", nil, false},
+		{"milestone.create", "true", false}, {"project.create", true, false}, {"milestone.update", false, false},
+	} {
+		if ValidCLIAttributes(tc.op, map[string]any{"isTemplate": tc.v}) != tc.want {
+			t.Errorf("%s isTemplate=%#v", tc.op, tc.v)
+		}
+	}
+}
+
+func TestPlanTemplateFields(t *testing.T) {
+	for _, op := range []string{"project.update", "milestone.update"} {
+		if !ValidCLIAttributes(op, map[string]any{"dueOffsetDays": 0, "templateParticipantPreset": "applying_member", "templateParticipantIds": []any{}}) ||
+			!ValidCLIAttributes(op, map[string]any{"dueOffsetDays": nil, "templateParticipantPreset": nil, "templateParticipantIds": []any{}}) {
+			t.Error(op)
+		}
+		for _, bad := range []map[string]any{{"templateParticipantPreset": nil}, {"templateParticipantIds": []any{}}, {"templateParticipantIds": nil, "templateParticipantPreset": nil}, {"dueOffsetDays": 1000}, {"dueOffsetDays": 1.5}} {
+			if ValidCLIAttributes(op, bad) {
+				t.Errorf("unexpected %s attributes %v", op, bad)
+			}
+		}
+	}
+}

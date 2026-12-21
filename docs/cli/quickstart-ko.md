@@ -878,11 +878,13 @@ riido intake update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"ur
 - `intake update` — startDate endDate estimate importance urgent assigneeId
 - `intake approve` — title content endDate memberIds parentId componentType
 - `project create` — body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId
-- `project edit` — teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder
-- `milestone create` — body content endDate memberIds labelIds editorTemplateId
-- `milestone edit` — memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder
+- `project edit` — teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds
+- `milestone create` — body content endDate memberIds labelIds editorTemplateId isTemplate
+- `milestone edit` — memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds
 
 프로젝트나 목표를 옮길 때 `--attributes '{"componentOrder":1}'`을 지정하면 같은 목록의 두 번째 위치에 놓입니다. 첫 위치는 0이고 목록 길이를 넘는 값은 맨 뒤로 이동합니다. 목표 순서는 소속 프로젝트별로 계산합니다.
+
+목표 템플릿은 `milestone create`에 `--attributes '{"isTemplate":true}'`를 지정합니다. 프로젝트·목표 템플릿의 마감 기간은 `dueOffsetDays`에 0부터 999까지의 정수 또는 해제할 때 null을 입력합니다. 템플릿 참여자를 교체할 때는 `templateParticipantPreset`과 `templateParticipantIds`를 함께 보냅니다. 보관된 항목도 예상 수정 시각을 확인한 뒤 제목이나 설명을 수정할 수 있습니다.
 
 ## 항목 삭제와 복구
 
