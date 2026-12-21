@@ -113,12 +113,18 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 	if !c.validChangeGrant(grant, scope) {
 		return "", failure("UNSAFE_REQUEST")
 	}
-	body, err := json.Marshal(map[string]any{"query": operation, "variables": map[string]any{"input": input}})
+	payload := map[string]any{"query": operation, "variables": map[string]any{"input": input}}
+	receipt, limit := requestDocumentReceipt(ctx, input, payload)
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
-	raw, status, err := c.postSessionWrite(ctx, c.config.Resource+"/graphql", grant.AccessToken, body)
-	return changeResult(raw, status, err, field, expectedID)
+	raw, status, err := c.postSessionWriteLimited(ctx, c.config.Resource+"/graphql", grant.AccessToken, body, limit)
+	id, err := changeResult(raw, status, err, field, expectedID)
+	if err == nil && receipt != nil {
+		receipt.capture(raw, input, id)
+	}
+	return id, err
 }
 
 func (c *Client) validChangeGrant(grant Credential, scope string) bool {
