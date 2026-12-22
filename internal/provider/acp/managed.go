@@ -12,8 +12,10 @@ import (
 
 func (a Adapter) managed() bool { return a.Provider == "muse" || a.Provider == "gemini_google" }
 
-var activationID = regexp.MustCompile("^[a-f0-9-]{36}$")
-var artifactID = regexp.MustCompile("^[a-f0-9]{64}$")
+var (
+	activationID = regexp.MustCompile("^[a-f0-9-]{36}$")
+	artifactID   = regexp.MustCompile("^[a-f0-9]{64}$")
+)
 
 // Only Desktop can publish a verified, signed-in installation here. Never
 // resolve a similarly named command on PATH for a managed binding.

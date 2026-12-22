@@ -52,9 +52,10 @@ func (a Adapter) Detect(ctx context.Context, env agentbridge.DetectEnv) (agentbr
 	}
 	help, ok := detectutil.VersionProbe(ctx, exe, helpArgs...)
 	supportsACP := strings.Contains(help, "--acp")
-	if a.Provider == "muse" {
+	switch a.Provider {
+	case "muse":
 		supportsACP = strings.Contains(help, "muse acp") && strings.Contains(help, "ACP v1")
-	} else if a.Provider == "antigravity" || a.Provider == "gemini_google" {
+	case "antigravity", "gemini_google":
 		normalizedHelp := strings.ToLower(help)
 		supportsACP = strings.Contains(normalizedHelp, "acp") && strings.Contains(normalizedHelp, "server")
 	}
@@ -81,9 +82,10 @@ func (a Adapter) BuildStart(req agentbridge.StartRequest) (agentbridge.StartComm
 		exe = a.executableName()
 	}
 	args := []string{"--acp"}
-	if a.Provider == "muse" {
+	switch a.Provider {
+	case "muse":
 		args = []string{"acp"}
-	} else if a.Provider == "antigravity" || a.Provider == "gemini_google" {
+	case "antigravity", "gemini_google":
 		args = []string{"acp", "--process-per-session"}
 	}
 	if a.Provider == "copilot" {
@@ -101,10 +103,11 @@ func (a Adapter) BuildStart(req agentbridge.StartRequest) (agentbridge.StartComm
 	for _, k := range keys {
 		env = append(env, k+"="+req.Env[k])
 	}
-	if a.Provider == "muse" {
+	switch a.Provider {
+	case "muse":
 		// Use the account selected during interactive setup, never an inherited API key.
 		env = append(env, "MUSE_EXPERIMENTAL_ACP=on", "META_API_KEY=")
-	} else if a.Provider == "gemini_google" {
+	case "gemini_google":
 		env = append(env, "GOOGLE_API_KEY=", "GEMINI_API_KEY=")
 	}
 	return agentbridge.StartCommand{Executable: exe, Args: args, Env: env, Dir: req.Cwd, StdinMode: agentbridge.StdinPipe}, nil

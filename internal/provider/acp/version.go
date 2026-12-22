@@ -8,8 +8,10 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/detectutil"
 )
 
-var museVersionLine = regexp.MustCompile(`^Muse Code ([0-9]+\.[0-9]+\.[0-9]+) \([0-9.]+-R[0-9.]+\)$`)
-var copilotVersionLine = regexp.MustCompile(`(?m)^GitHub Copilot CLI ([0-9]+\.[0-9]+\.[0-9]+)\.?\r?$`)
+var (
+	museVersionLine    = regexp.MustCompile(`^Muse Code ([0-9]+\.[0-9]+\.[0-9]+) \([0-9.]+-R[0-9.]+\)$`)
+	copilotVersionLine = regexp.MustCompile(`(?m)^GitHub Copilot CLI ([0-9]+\.[0-9]+\.[0-9]+)\.?\r?$`)
+)
 
 func providerVersion(ctx context.Context, exe, provider string) (string, string) {
 	if provider != "copilot" && provider != "muse" {
