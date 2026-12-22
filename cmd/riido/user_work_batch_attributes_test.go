@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
 func TestBatchAttributes(t *testing.T) {
@@ -68,5 +69,20 @@ func TestBatchRepeatedSelections(t *testing.T) {
 				t.Fatal("missing selection")
 			}
 		})
+	}
+}
+
+func TestBatchSelectionErrorIsUsage(t *testing.T) {
+	for _, kind := range []string{"members", "labels"} {
+		h := newContextHarness(t, nil)
+		args, err := contextcli.ParseArgs(strings.Fields("update --workspace ws --team-id tm --json"), batchArgSpec())
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := h.io.batchFailure("test", args, standalonecli.WorkBatchResult{}, &standalonecli.WorkOptionError{Kind: kind})
+		out := h.stdout.String()
+		if e == nil || !strings.Contains(out, "USAGE") || !strings.Contains(out, "work options "+kind+" --workspace ws --team-id tm") || strings.Contains(out, "UNAVAILABLE") {
+			t.Fatal(e, out)
+		}
 	}
 }
