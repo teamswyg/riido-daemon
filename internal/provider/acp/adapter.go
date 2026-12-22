@@ -23,11 +23,21 @@ func (a Adapter) executableName() string {
 func (a Adapter) Name() string     { return a.Provider }
 func (a Adapter) override() string { return "RIIDO_" + strings.ToUpper(a.Provider) + "_PATH" }
 func (a Adapter) Detect(ctx context.Context, env agentbridge.DetectEnv) (agentbridge.DetectResult, error) {
-	exe, ok := detectutil.ResolveExecutable(a.executableName(), env.EnvOverride[a.override()])
+	var exe, activation string
+	var ok bool
+	if a.managed() {
+		exe, activation = managedExecutable(a.Provider)
+		ok = exe != ""
+	} else {
+		exe, ok = detectutil.ResolveExecutable(a.executableName(), env.EnvOverride[a.override()])
+	}
 	if !ok {
 		return agentbridge.DetectResult{HealthStatus: hostintegration.ProviderHealthUnavailable, DiagnosticCode: hostintegration.ProviderDiagnosticExecutableMissing, Reason: a.Provider + " executable not found"}, nil
 	}
 	res := agentbridge.DetectResult{Available: true, Executable: exe, SupportsStreaming: true, SupportsResume: true, SupportsMCP: true, SupportsToolHooks: true, HealthStatus: hostintegration.ProviderHealthUnknown, DiagnosticCode: hostintegration.ProviderDiagnosticAuthProbeFailed, Reason: "ACP account entitlement is verified when the session starts", Metadata: map[string]string{"protocol": "acp-v1"}}
+	if a.managed() {
+		res.Metadata["activation"] = activation
+	}
 	v, reason := providerVersion(ctx, exe, a.Provider)
 	res.Version = v
 	if reason != "" {
@@ -37,12 +47,14 @@ func (a Adapter) Detect(ctx context.Context, env agentbridge.DetectEnv) (agentbr
 		return res, nil
 	}
 	helpArgs := []string{"--help"}
-	if a.Provider == "antigravity" {
+	if a.Provider == "antigravity" || a.managed() {
 		helpArgs = []string{"acp", "--help"}
 	}
 	help, ok := detectutil.VersionProbe(ctx, exe, helpArgs...)
 	supportsACP := strings.Contains(help, "--acp")
-	if a.Provider == "antigravity" {
+	if a.Provider == "muse" {
+		supportsACP = strings.Contains(help, "muse acp") && strings.Contains(help, "ACP v1")
+	} else if a.Provider == "antigravity" || a.Provider == "gemini_google" {
 		normalizedHelp := strings.ToLower(help)
 		supportsACP = strings.Contains(normalizedHelp, "acp") && strings.Contains(normalizedHelp, "server")
 	}
@@ -55,7 +67,7 @@ func (a Adapter) Detect(ctx context.Context, env agentbridge.DetectEnv) (agentbr
 }
 
 func (a Adapter) BuildStart(req agentbridge.StartRequest) (agentbridge.StartCommand, error) {
-	if a.Provider != "gemini" && a.Provider != "copilot" && a.Provider != "antigravity" {
+	if a.Provider != "gemini" && a.Provider != "copilot" && a.Provider != "antigravity" && !a.managed() {
 		return agentbridge.StartCommand{}, fmt.Errorf("unsupported ACP provider")
 	}
 	if len(req.CustomArgs) > 0 || len(req.MCPConfig) > 0 {
@@ -63,16 +75,21 @@ func (a Adapter) BuildStart(req agentbridge.StartRequest) (agentbridge.StartComm
 	}
 	exe := req.Executable
 	if exe == "" {
+		if a.managed() {
+			return agentbridge.StartCommand{}, fmt.Errorf("managed runtime is not connected")
+		}
 		exe = a.executableName()
 	}
 	args := []string{"--acp"}
-	if a.Provider == "antigravity" {
+	if a.Provider == "muse" {
+		args = []string{"acp"}
+	} else if a.Provider == "antigravity" || a.Provider == "gemini_google" {
 		args = []string{"acp", "--process-per-session"}
 	}
 	if a.Provider == "copilot" {
 		args = append(args, "--stdio", "--no-auto-update")
 	}
-	if req.Model != "" && a.Provider != "antigravity" {
+	if req.Model != "" && a.Provider != "antigravity" && !a.managed() {
 		args = append(args, "--model", req.Model)
 	}
 	keys := make([]string, 0, len(req.Env))
@@ -83,6 +100,12 @@ func (a Adapter) BuildStart(req agentbridge.StartRequest) (agentbridge.StartComm
 	env := make([]string, 0, len(keys))
 	for _, k := range keys {
 		env = append(env, k+"="+req.Env[k])
+	}
+	if a.Provider == "muse" {
+		// Use the account selected during interactive setup, never an inherited API key.
+		env = append(env, "MUSE_EXPERIMENTAL_ACP=on", "META_API_KEY=")
+	} else if a.Provider == "gemini_google" {
+		env = append(env, "GOOGLE_API_KEY=", "GEMINI_API_KEY=")
 	}
 	return agentbridge.StartCommand{Executable: exe, Args: args, Env: env, Dir: req.Cwd, StdinMode: agentbridge.StdinPipe}, nil
 }

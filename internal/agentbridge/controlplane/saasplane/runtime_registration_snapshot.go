@@ -47,7 +47,7 @@ func runtimeAvailability(rt controlplane.RuntimeRegistration, provider string) (
 	code := runtimeProviderDiagnosticCode(rt, provider)
 	// A verified ACP executable is eligible for its first authenticated session.
 	// Keep health/diagnostics unknown in the projection; never claim login success.
-	acp := provider == "gemini" || provider == "copilot" || provider == "antigravity"
+	acp := provider == "gemini" || provider == "copilot" || provider == "antigravity" || provider == "muse" || provider == "gemini_google"
 	prefix := "provider." + provider + "."
 	if health == "unknown" && code == "auth-probe-failed" && acp && rt.Capabilities[prefix+"available"] && rt.CapabilityAttributes[prefix+"protocol_kind"] == provider+"-acp" {
 		return "online", "detected"

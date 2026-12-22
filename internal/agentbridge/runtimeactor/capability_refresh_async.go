@@ -48,7 +48,14 @@ func (r *capabilityRefresh) start(a *Actor, adapter agentbridge.Adapter, capView
 	observedAt := a.cfg.Now()
 	go func() {
 		defer cancel()
-		capability, err := a.detectCapabilityAt(ctx, adapter, observedAt)
+		var capability Capability
+		var err error
+		activation, managed := adapter.(interface{ ActivationChanged(string) bool })
+		if managed && capView.DiagnosticCode == "login-required" && capView.managedActivation != "" && !activation.ActivationChanged(capView.managedActivation) {
+			capability = capView
+		} else {
+			capability, err = a.detectCapabilityAt(ctx, adapter, observedAt)
+		}
 		result := capabilityProbeResult{provider: capView.Provider, generation: probe.generation, fingerprint: probe.fingerprint, capability: capability, err: err}
 		if err == nil && capability.Available && a.cfg.RefreshModels != nil {
 			result.models = a.cfg.RefreshModels(ctx, capability)

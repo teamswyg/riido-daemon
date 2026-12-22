@@ -16,6 +16,7 @@ func buildRuntimeCapability(runtimeID, provider string, res agentbridge.DetectRe
 		versionObservedAt = discoveredAt.UTC()
 	}
 	return Capability{
+		managedActivation:         res.Metadata["activation"],
 		VersionObservedAt:         versionObservedAt,
 		Provider:                  provider,
 		Available:                 res.Available,

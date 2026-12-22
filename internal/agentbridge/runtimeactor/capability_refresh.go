@@ -15,6 +15,13 @@ func (a *Actor) capabilityRefreshDue(capView Capability, detectedAt time.Time) b
 	if ttl < 0 {
 		return false
 	}
+	// Desktop activates a managed runtime after browser sign-in. Let the next
+	// status read find it without waiting for the regular refresh interval.
+	managed := capView.Provider == "muse" || capView.Provider == "gemini_google"
+	waitingForActivation := capView.Executable == "" || capView.DiagnosticCode == hostintegration.ProviderDiagnosticLoginRequired
+	if managed && !capView.Available && waitingForActivation && a.cfg.Now().Sub(detectedAt) >= time.Second {
+		return true
+	}
 	if !capView.Available && detectedAt.IsZero() {
 		return true
 	}

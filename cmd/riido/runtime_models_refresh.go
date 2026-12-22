@@ -17,7 +17,7 @@ import (
 func refreshDaemonRuntimeModels(ctx context.Context, capability runtimeactor.Capability) []runtimeactor.RuntimeModel {
 	var args []string
 	switch capability.Provider {
-	case "gemini", "copilot", "antigravity":
+	case "gemini", "copilot", "antigravity", "muse", "gemini_google":
 		models := acp.Models(capability.Executable)
 		out := daemonRuntimeModels(capability.Provider)
 		for _, model := range models {

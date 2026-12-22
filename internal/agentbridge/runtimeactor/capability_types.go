@@ -9,6 +9,7 @@ import (
 // Capability is the daemon-side view of a single provider's runtime
 // readiness. Built from Adapter.Detect.
 type Capability struct {
+	managedActivation         string
 	VersionObservedAt         time.Time                              `json:"version_observed_at,omitzero"`
 	Provider                  string                                 `json:"provider"`
 	Available                 bool                                   `json:"available"`

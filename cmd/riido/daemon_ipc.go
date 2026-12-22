@@ -36,6 +36,11 @@ func handleDaemonConn(conn net.Conn, flags startFlags, settings daemonSettings, 
 
 func dispatchDaemonRequest(conn net.Conn, req daemonRequest, flags startFlags, settings daemonSettings, startedAt time.Time, runtimes []*runtimeactor.Actor, resolver agentbridge.ToolApprovalResolver, authorizer agentbridge.ToolApprovalAuthorizer, shutdownCh chan<- lifecycle.ShutdownLevel, log logging.Logger) {
 	switch req.Method {
+	case "refresh-login":
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		refreshed := refreshLogin(ctx, req.RuntimeID, runtimes)
+		_ = writeDaemonJSON(conn, map[string]bool{"refreshed": refreshed})
 	case daemonMethodStatus, daemonMethodDefault:
 		writeStatus(conn, flags, settings, startedAt, runtimes)
 	case daemonMethodExecutionBindingUpdate, daemonMethodExecutionBindingRemove:

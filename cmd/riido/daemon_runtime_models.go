@@ -23,6 +23,10 @@ func daemonRuntimeModels(provider string) []runtimeactor.RuntimeModel {
 		return claudeRuntimeModels()
 	case "gemini":
 		return []runtimeactor.RuntimeModel{{ModelID: "gemini-default", Label: "Gemini CLI default", IsDefault: true}}
+	case "muse":
+		return []runtimeactor.RuntimeModel{{ModelID: "runtime-default", Label: "Muse Code", IsDefault: true}}
+	case "gemini_google":
+		return []runtimeactor.RuntimeModel{{ModelID: "runtime-default", Label: "Gemini", IsDefault: true}}
 	case "antigravity":
 		return []runtimeactor.RuntimeModel{{ModelID: "runtime-default", Label: "Antigravity default", IsDefault: true}}
 	case "copilot":
