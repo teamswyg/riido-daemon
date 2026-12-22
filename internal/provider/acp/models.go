@@ -81,8 +81,18 @@ func configModelOptions(config map[string]any) []Model {
 }
 
 func (d *driver) readySession(ctx context.Context, response map[string]any, io agentbridge.ProtocolIO) ([]agentbridge.Event, []agentbridge.Command, error) {
+	models := modelsFromResponse(response)
+	if d.provider == "gemini_google" {
+		models = geminiModels(models)
+		if d.req.Model == "" && len(models) > 0 {
+			d.req.Model = models[0].ID
+		}
+		if !containsModel(models, d.req.Model) {
+			return d.fail(ctx, io, "no matching Gemini model available for this account")
+		}
+	}
 	modelCatalog.Lock()
-	modelCatalog.values[d.req.Executable] = modelsFromResponse(response)
+	modelCatalog.values[d.req.Executable] = models
 	modelCatalog.Unlock()
 	if d.req.Model != "" {
 		configs, _ := response["configOptions"].([]any)
@@ -108,7 +118,7 @@ func (d *driver) readySession(ctx context.Context, response map[string]any, io a
 			}
 			return d.fail(ctx, io, "selected model is not advertised by the current ACP session")
 		}
-		if d.provider == "antigravity" {
+		if d.provider == "antigravity" || d.provider == "gemini_google" {
 			return d.fail(ctx, io, "Antigravity did not advertise model selection for this session")
 		}
 	}

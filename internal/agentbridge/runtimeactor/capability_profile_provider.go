@@ -16,7 +16,7 @@ func profileForProvider(provider string) capabilityProfile {
 		return openClawCapabilityProfile()
 	case providerKind == providercatalog.KindCursor:
 		return cursorCapabilityProfile()
-	case providerKind == "gemini" || providerKind == "copilot" || providerKind == "antigravity":
+	case isACPProvider(string(providerKind)):
 		return capabilityProfile{protocolKind: providercap.ProtocolKind(string(providerKind) + "-acp"), protocolMaturity: providercap.ProtocolMaturityExperimental, eventStreamFormat: providercap.EventStreamFormatJSONRPCNotifications, supportsPermissionControl: true, supportsApprovalProtocol: true, supportsWorktree: true, defaultSandboxMode: "provider-managed", defaultApprovalPolicy: "on-request"}
 	default:
 		return unknownCapabilityProfile(providerKind)

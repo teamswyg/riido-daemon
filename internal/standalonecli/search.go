@@ -2,6 +2,7 @@ package standalonecli
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
@@ -20,4 +21,8 @@ func (s *Service) WorkOptions(ctx context.Context, q userapi.WorkOptionsRequest)
 
 func (s *Service) TeamWorkList(ctx context.Context, q userapi.TeamWorkListRequest) (*userapi.TeamWorkListPage, error) {
 	return s.reader.TeamWorkList(ctx, q)
+}
+
+func (s *Service) Inspect(ctx context.Context, q userapi.InspectRequest) (json.RawMessage, error) {
+	return s.reader.Inspect(ctx, q)
 }

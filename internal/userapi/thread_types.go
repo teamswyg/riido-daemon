@@ -96,6 +96,7 @@ type ThreadAgentSnapshot struct {
 	CapturedAt          time.Time `json:"captured_at,omitzero"`
 }
 type RetainedHistory struct {
+	NextCursor         string `json:"nextCursor,omitempty"`
 	SchemaVersion      string `json:"schema_version"`
 	WorkspaceID        string `json:"workspace_id"`
 	TaskID             string `json:"task_id"`

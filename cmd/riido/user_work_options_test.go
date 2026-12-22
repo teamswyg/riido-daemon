@@ -68,8 +68,8 @@ func TestWorkOptionScopeGuidance(t *testing.T) {
 
 func TestWorkDiscoveryHelp(t *testing.T) {
 	for _, tc := range []struct{ command, hint string }{
-		{"options", "<teams|projects|milestones> --workspace"},
-		{"options", "<members|statuses|labels|priorities|estimates> --workspace <ID> --team-id"},
+		{"options", "<teams|project-teams|projects|milestones> --workspace"},
+		{"options", "<members|statuses|labels|priorities|estimates|task-templates> --workspace <ID> --team-id"},
 		{"options", "work list --archived"},
 		{"delete", "터미널 대기가 끝난 뒤에도"},
 	} {
@@ -77,5 +77,37 @@ func TestWorkDiscoveryHelp(t *testing.T) {
 		if err := runWork(h.io, []string{tc.command, "--help"}); err != nil || !strings.Contains(h.stderr.String(), tc.hint) {
 			t.Errorf("%s help missing %q (%v)", tc.command, tc.hint, err)
 		}
+	}
+}
+
+func TestFullWorkspaceTeamDoesNotRequireMembership(t *testing.T) {
+	h := newContextHarness(t, nil)
+	svc := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Variables map[string]any }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Variables["kind"] != "teams" {
+			t.Error("must use the authorized workspace directory instead of a member-only request")
+			http.Error(w, "denied", http.StatusForbidden)
+			return
+		}
+		fmt.Fprint(w, `{"data":{"getCLIWorkOptions":{"workspaceId":"w1","kind":"teams","page":1,"items":[{"id":"t2","name":"Public","details":{"isMyTeam":false,"members":[{"id":"m2","workspaceProfile":{"nickname":"Read only"}}]}}]}}}`)
+	})
+	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return svc, nil }
+	if err := runWork(h.io, []string{"options", "teams", "--workspace", "w1", "--view", "full", "--include-members", "--json"}); err != nil || !strings.Contains(h.stdout.String(), "Read only") {
+		t.Fatal("public team directory", err)
+	}
+}
+
+func TestFullLabelGroupsWithoutItems(t *testing.T) {
+	h := newContextHarness(t, nil)
+	svc := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Query string }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !strings.Contains(body.Query, "labelGroups") {
+			t.Error("group metadata must not depend on a label row")
+		}
+		fmt.Fprint(w, `{"data":{"getCLIWorkOptions":{"workspaceId":"w1","teamId":"t1","kind":"labels","page":1,"items":[],"labelGroups":[{"id":"g1","groupName":"Future","labelIds":[]}]}}}`)
+	})
+	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return svc, nil }
+	if err := runWork(h.io, []string{"options", "labels", "--workspace", "w1", "--team-id", "t1", "--view", "full", "--json"}); err != nil || !strings.Contains(h.stdout.String(), "Future") {
+		t.Fatal("empty group", err)
 	}
 }

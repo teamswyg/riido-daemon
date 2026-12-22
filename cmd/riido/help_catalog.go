@@ -64,8 +64,8 @@ var commandHelpCatalog = map[string]commandHelp{
 		flags:    []helpEntry{{"--check", "설치하지 않고 새 버전이 있는지만 확인"}, {"--channel <staging|latest>", "받을 채널 (기본: 설치한 채널)"}, jsonFlag},
 		examples: []string{"riido update", "riido update --check"},
 	},
-	"project":   {name: "project", summary: "프로젝트를 만들거나 수정하고 보관·복구합니다.", usage: "riido project <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "프로젝트 생성", projectCreateUsage("project"), nil, "riido project create --workspace <ID> --title '새 프로젝트' --dry-run"}, {"edit", "프로젝트 제목·본문·일정 수정", projectEditUsage("project"), nil, "riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "프로젝트 보관", projectArchiveUsage("project", "archive"), nil, ""}, {"restore", "프로젝트 복구", projectArchiveUsage("project", "restore"), nil, ""}}},
-	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --project-id <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·본문·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
+	"project":   {name: "project", summary: "프로젝트를 만들거나 수정하고 보관·복구합니다.", usage: "riido project <create|edit|archive|restore|trash> [옵션]", subs: []subHelp{{"create", "프로젝트 생성", projectCreateUsage("project"), nil, "riido project create --workspace <ID> --title '새 프로젝트' --dry-run"}, {"edit", "프로젝트 제목·본문·일정 수정", projectEditUsage("project"), nil, "riido project edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"trash", "프로젝트 휴지통 이동과 목표 영구 삭제", projectRemoveUsage("project"), nil, ""}, {"archive", "프로젝트 보관", projectArchiveUsage("project", "archive"), nil, ""}, {"restore", "프로젝트 복구", projectArchiveUsage("project", "restore"), nil, ""}}},
+	"milestone": {name: "milestone", summary: "목표를 만들거나 수정하고 보관·복구합니다.", usage: "riido milestone <create|edit|archive|restore|delete> [옵션]", subs: []subHelp{{"create", "목표 생성", projectCreateUsage("milestone"), nil, "riido milestone create --workspace <ID> --project-id <ID> --title '새 목표' --dry-run"}, {"edit", "목표 제목·본문·일정 수정", projectEditUsage("milestone"), nil, "riido milestone edit <ID> --workspace <ID> --expected-updated-at <TIME> --title '새 제목' --dry-run"}, {"delete", "목표 영구 삭제", projectRemoveUsage("milestone"), nil, ""}, {"archive", "목표 보관", projectArchiveUsage("milestone", "archive"), nil, ""}, {"restore", "목표 복구", projectArchiveUsage("milestone", "restore"), nil, ""}}},
 	"setup": {
 		name: "setup", summary: "AI 도구를 선택하거나 설치 및 로그인 상태를 확인합니다.", usage: setupUsage,
 		notes: []string{
@@ -87,7 +87,10 @@ var commandHelpCatalog = map[string]commandHelp{
 		subs: []subHelp{
 			{"get", "작업 상세를 봅니다.", "riido work get <RIID-1234|ID>", nil, "riido work get RIID-1234"},
 			{"move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다.", workMoveUsage, nil, "riido work move RD-22 --workspace <ID> --team-id <ID> --milestone-id <ID> --dry-run"},
-			{"batch", "여러 작업의 시작·완료·보관·복구를 미리 확인하고 적용합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
+			{"convert", workConvert.summary, workConvert.usage(), nil, ""},
+			{"priorities", "작업별 우선순위 점수", inspectUsage["priorities"], nil, ""},
+			{"changes", "팀의 일정 변경·삭제 이력", inspectUsage["changes"], nil, ""},
+			{"batch", "여러 작업의 참여자·라벨·우선순위를 변경하거나 시작·완료·보관·복구합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
 			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
 			{"templates", "팀의 문서 템플릿 목록을 봅니다.", workTemplatesUsage, nil, ""},
 			{"template get", "선택한 템플릿의 본문을 미리 봅니다.", workTemplateGetUsage, nil, ""},
@@ -95,12 +98,13 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"delete", "미리 본 휴지통 항목의 영구 삭제를 브라우저에서 승인합니다.", deletionConfirmationUsage, nil, ""},
 			{"delete-preview", "영구 삭제에 포함되는 항목과 휴지통 밖 항목 수를 봅니다.", deletionPreviewUsage, pageFlags, ""},
+			{"trash", "하위 작업을 포함하여 휴지통으로 옮깁니다.", workChangeUsage[workCommandTrash], nil, ""},
 			{"archive", "작업을 보관합니다.", workChangeUsage[workCommandArchive], nil, "riido work archive RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"restore", "보관한 작업을 복구합니다.", workChangeUsage[workCommandRestore], nil, "riido work restore RD-22 --workspace <ID> --team-id <ID> --dry-run"},
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},
 			{"done", "작업을 팀의 완료 상태로 전환합니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --workspace <ID> --team-id <ID>"},
 			{"list", "팀의 작업과 하위 작업을 봅니다.", "riido work list --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work list --team-id <ID>"},
-			{"options", "팀·프로젝트·목표는 워크스페이스에서 조회합니다. 참여자·상태·라벨·우선순위·추정 방식은 팀 ID가 필요합니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates> --workspace <ID> [--team-id <ID>]", pageFlags, "riido work options teams --workspace <ID>"},
+			{"options", "팀·프로젝트·목표는 워크스페이스에서 조회합니다. 참여자·상태·라벨·우선순위·추정 방식은 팀 ID가 필요합니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates|task-templates> [--view full|compact] --workspace <ID> [--team-id <ID>]", pageFlags, "riido work options teams [--view full|compact] --workspace <ID>"},
 			{"mine", "팀에서 내가 참여한 작업을 봅니다.", "riido work mine --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work mine --team-id <ID>"},
 			{"branch", "작업의 Git 브랜치명을 출력합니다.", "riido work branch <RIID-1234|ID|URL>", nil, "riido work branch RIID-1234"},
 			{"search", "제목·키·본문으로 작업을 찾습니다.", "riido work search --query <TEXT>", []helpEntry{{"--query <TEXT>", "검색어"}, {"--limit <N>", "결과 개수"}, {"--cursor <C>", "다음 페이지"}}, "riido work search --query \"로그인\""},
@@ -148,7 +152,7 @@ var commandHelpCatalog = map[string]commandHelp{
 	"meeting": {
 		name: "meeting", summary: "팀의 미팅을 찾고 상세·본문·보드·댓글을 조회합니다.", usage: "riido meeting <명령> [옵션]",
 		subs: append([]subHelp{
-			{"list", "팀 미팅을 검색하거나 작업에 연결된 미팅을 봅니다.", "riido meeting list --workspace <ID> --team-id <ID> [--query <검색어>] [--from YYYY-MM-DD] [--until YYYY-MM-DD] [--page <N>] [--limit <N>]", []helpEntry{workFlag, {"--from YYYY-MM-DD", "조회 시작일(UTC)."}, {"--until YYYY-MM-DD", "조회 종료일(UTC, 당일 포함)."}, {"--page <N>", "1부터 시작하는 페이지 번호."}, {"--limit <N>", "페이지당 미팅 수(1~100)."}}, "riido meeting list --workspace <ID> --team-id <ID> --query 스탠드업"},
+			{"list", "팀 미팅을 검색하거나 작업에 연결된 미팅을 봅니다.", "riido meeting list --workspace <ID> --team-id <ID> [--query <검색어>] [--from DATE|RFC3339] [--until DATE|RFC3339] [--calendar] [--view full|compact] [--page <N>] [--limit <N>]", []helpEntry{workFlag, {"--from YYYY-MM-DD", "조회 시작일(UTC)."}, {"--until YYYY-MM-DD", "조회 종료일(UTC, 당일 포함)."}, {"--page <N>", "1부터 시작하는 페이지 번호."}, {"--limit <N>", "페이지당 미팅 수(1~100)."}}, "riido meeting list --workspace <ID> --team-id <ID> --query 스탠드업"},
 			{"from-template", "템플릿으로 미팅 한 건을 만듭니다.", meetingOnceUsage, []helpEntry{teamFlag, jsonFlag}, meetingOnceUsage},
 			{"repeat", "팀 미팅 템플릿의 반복 일정을 설정합니다.", meetingRepeatUsage, []helpEntry{teamFlag, jsonFlag}, meetingRepeatUsage},
 			{"templates", "미팅 템플릿을 찾고 반복 일정과 시간대를 확인합니다.", meetingTemplatesUsage, []helpEntry{teamFlag, jsonFlag}, "riido meeting templates --workspace <ID> --team-id <ID>"},
@@ -219,7 +223,7 @@ var commandHelpCatalog = map[string]commandHelp{
 	"workspace": {
 		name: "workspace", summary: "참여 중인 워크스페이스를 보고 기본값을 정합니다.", usage: "riido workspace <명령> [옵션]",
 		subs: []subHelp{
-			{"list", "참여 중인 워크스페이스를 봅니다.", "riido workspace list", []helpEntry{{"--limit <N>", "한 번에 볼 개수 (기본 50, 최대 100)"}, {"--cursor <C>", "다음 페이지"}}, "riido workspace list"},
+			{"list", "참여 중인 워크스페이스를 봅니다.", "riido workspace list [--view full|compact]", []helpEntry{{"--limit <N>", "한 번에 볼 개수 (기본 50, 최대 100)"}, {"--cursor <C>", "다음 페이지"}}, "riido workspace list"},
 			{"dashboard", "관리자가 팀 현황과 작업 목록을 조회합니다.", dashboardUsage, []helpEntry{{"--from <날짜>", "조회 시작일 (UTC)"}, {"--through <날짜>", "마지막 날짜 포함 (UTC)"}, {"--page <번호>", "조회할 페이지"}, {"--limit <건수>", "페이지당 1~100건"}}, "riido workspace dashboard --workspace <ID> --team-id <ID> --from 2026-12-01"},
 			{"billing", "관리자가 구독과 청구 금액을 확인하고 변경 화면을 엽니다.", billingUsage, []helpEntry{{"--open <plans|billing>", "요금제 또는 청구 설정 열기"}}, "riido workspace billing --workspace <ID>"},
 			{"integration", "연결 상태를 확인하고 서비스의 연결·설정·해제 화면을 엽니다.", integrationUsage, []helpEntry{{"--open", "브라우저에서 해당 서비스 설정 열기"}}, "riido workspace integration github --workspace <ID> --open"},
@@ -229,7 +233,7 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"use", "기본 워크스페이스로 저장합니다. 지금 멤버인지 확인한 뒤 저장해요.", "riido workspace use <WORKSPACE-ID>", nil, "riido workspace use <WORKSPACE-ID>"},
 		},
 		flags:    []helpEntry{{"--profile <NAME>", "저장할 프로필"}, jsonFlag},
-		examples: []string{"riido workspace list", "riido workspace use <WORKSPACE-ID>"},
+		examples: []string{"riido workspace list [--view full|compact]", "riido workspace use <WORKSPACE-ID>"},
 	},
 	"config": {
 		name: "config", summary: "이 기기의 CLI 기본 설정을 보고 바꿉니다.", usage: "riido config <명령> [옵션]",

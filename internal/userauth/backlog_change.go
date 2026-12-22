@@ -3,6 +3,11 @@ package userauth
 import "context"
 
 type BacklogChange struct {
+	LabelIDs       *[]string      `json:"labelIds,omitempty"`
+	Attributes     map[string]any `json:"attributes,omitempty"`
+	AddLabelIDs    []string       `json:"addLabelIds,omitempty"`
+	RemoveLabelIDs []string       `json:"removeLabelIds,omitempty"`
+
 	Action         string  `json:"action"`
 	WorkspaceID    string  `json:"workspaceId"`
 	TeamID         string  `json:"teamId"`

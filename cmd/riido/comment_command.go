@@ -13,15 +13,16 @@ import (
 )
 
 const (
-	commentOrigin      = "작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다. 서버가 댓글과 답글에 CLI 출처를 자동으로 표시합니다."
-	commentTarget      = " --work <KEY|ID> [--workspace <WORKSPACE-ID>] [--team-id <TEAM-ID>]"
-	commentOptions     = " --idempotency-key <KEY> [--dry-run] [--json]"
-	commentAddUsage    = "riido comment add" + commentTarget + " --body <TEXT> [--once]" + commentOptions
-	commentReplyUsage  = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID> --body <TEXT> [--once]" + commentOptions
-	commentUpdateUsage = "riido comment update" + commentTarget + " --comment-id <ID> --body <TEXT>" + commentOptions
-	commentDeleteUsage = "riido comment delete" + commentTarget + " --comment-id <ID>" + commentOptions
-	commentReactUsage  = "riido comment react" + commentTarget + " --comment-id <ID> --emoji <EMOJI>" + commentOptions
-	commentUsage       = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage + "\n" + commentReactUsage
+	commentOrigin        = "프로젝트와 목표의 댓글·답글은 --locator-version 2 --workspace <ID>를 지정하세요. 작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다. 서버가 댓글과 답글에 CLI 출처를 자동으로 표시합니다."
+	commentTarget        = " --work <KEY|ID> [--workspace <WORKSPACE-ID>] [--team-id <TEAM-ID>]"
+	commentOptions       = " --idempotency-key <KEY> [--dry-run] [--json]"
+	commentCreateOptions = " --body <TEXT> [--input-format text|html] [--once] (--idempotency-key <KEY>|--request-id <ID>) [--dry-run] [--json]"
+	commentAddUsage      = "riido comment add" + commentTarget + commentCreateOptions
+	commentReplyUsage    = "riido comment reply" + commentTarget + " --parent-id <COMMENT-ID>" + commentCreateOptions
+	commentUpdateUsage   = "riido comment update" + commentTarget + " --comment-id <ID> --body <TEXT>" + commentOptions
+	commentDeleteUsage   = "riido comment delete" + commentTarget + " --comment-id <ID>" + commentOptions
+	commentReactUsage    = "riido comment react" + commentTarget + " --comment-id <ID> --emoji <EMOJI>" + commentOptions
+	commentUsage         = commentAddUsage + "\n" + commentReplyUsage + "\n" + commentUpdateUsage + "\n" + commentDeleteUsage + "\n" + commentReactUsage
 )
 
 func runComment(c contextIO, raw []string) error {
@@ -36,9 +37,11 @@ func runComment(c contextIO, raw []string) error {
 	var usage string
 	switch action {
 	case "add":
+		values = append(values, "--locator-version", "--input-format", "--request-id")
 		usage = commentAddUsage
 		values = append(values, "--body")
 	case "reply":
+		values = append(values, "--locator-version", "--input-format", "--request-id")
 		usage = commentReplyUsage
 		values = append(values, "--parent-id", "--body")
 	case "update":
@@ -71,6 +74,17 @@ func runComment(c contextIO, raw []string) error {
 		return fail(err)
 	}
 	body, key := args.Value("--body"), args.Value("--idempotency-key")
+	format := args.Value("--input-format")
+	if args.HasValue("--input-format") && format != "text" && format != "html" {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 본문 형식은 text 또는 html입니다", usage))
+	}
+	if args.HasValue("--request-id") {
+		alias := args.Value("--request-id")
+		if args.HasValue("--idempotency-key") && key != alias {
+			return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 요청 ID와 중복 방지 키가 다릅니다", usage))
+		}
+		key = alias
+	}
 	if (action != "delete" && action != "react" && strings.TrimSpace(body) == "") || (action == "react" && strings.TrimSpace(args.Value("--emoji")) == "") || key == "" || (action == "reply" && args.Value("--parent-id") == "") || ((action == "delete" || action == "update" || action == "react") && args.Value("--comment-id") == "") {
 		return fail(contextcli.Fail(contextcli.CodeUsage, "댓글 변경에 필요한 입력을 확인하세요", usage))
 	}
@@ -90,7 +104,7 @@ func runComment(c contextIO, raw []string) error {
 		}
 		service = service.WithOneTimeConfirmation(c.confirmDecision(ctx, fmt.Sprintf("작업 %q에 내 이름으로 댓글을 한 번 작성할까요? (y/N)", target), false))
 	}
-	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{Emoji: args.Value("--emoji"), Action: strings.ToUpper(action), Body: body, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
+	result, writeErr := service.ChangeComment(ctx, target, team, args.Workspace, userauth.CommentWrite{WorkspaceLocator: args.Value("--locator-version") == "2", Emoji: args.Value("--emoji"), Action: strings.ToUpper(action), Body: body, InputFormat: format, Key: key, ParentID: args.Value("--parent-id"), CommentID: args.Value("--comment-id")}, dryRun)
 	if writeErr != nil {
 		if isDecisionError(writeErr) {
 			return c.decisionError(writeErr)

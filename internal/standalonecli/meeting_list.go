@@ -16,8 +16,8 @@ func (s *Service) TeamMeetings(ctx context.Context, q userapi.TeamMeetingRequest
 	return s.reader.TeamMeetings(ctx, q)
 }
 
-func (s *Service) MeetingLinks(ctx context.Context, q userapi.MeetingLinksRequest) (userapi.MeetingLinksPage, error) {
-	return s.reader.MeetingLinks(ctx, q)
+func (s *Service) MeetingLinks(ctx context.Context, q userapi.MeetingLinksRequest, detail ...bool) (userapi.MeetingLinksPage, error) {
+	return s.reader.MeetingLinks(ctx, q, detail...)
 }
 
 func (s *Service) MeetingTemplates(ctx context.Context, q userapi.MeetingTemplatesRequest) (userapi.MeetingTemplatesPage, error) {

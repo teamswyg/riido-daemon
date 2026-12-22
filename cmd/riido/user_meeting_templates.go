@@ -10,11 +10,11 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const meetingTemplatesUsage = "riido meeting templates --workspace <ID> --team-id <ID> [--query TEXT] [--page N] [--limit 1..100] [--json]"
+const meetingTemplatesUsage = "riido meeting templates --workspace <ID> --team-id <ID> [--query TEXT] [--view compact|full] [--page N] [--limit 1..100] [--json]"
 
 func (c contextIO) runMeetingTemplates(raw []string) error {
 	id := contextcli.NewRequestID()
-	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 0, Values: []string{"--team-id", "--page", "--query"}, AllowLimit: true})
+	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 0, Values: []string{"--team-id", "--page", "--query", "--view"}, AllowLimit: true})
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}
@@ -25,7 +25,7 @@ func (c contextIO) runMeetingTemplates(raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUnsupported, "미팅 템플릿 조회는 개인 CLI에서 지원합니다", meetingTemplatesUsage))
 	}
-	q := userapi.MeetingTemplatesRequest{WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Page: 1, Limit: 20}
+	q := userapi.MeetingTemplatesRequest{Full: args.Value("--view") == "full", WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Page: 1, Limit: 20}
 	q.Query = args.Value("--query")
 	if args.HasValue("--page") {
 		q.Page, _ = strconv.Atoi(args.Value("--page"))
@@ -33,7 +33,7 @@ func (c contextIO) runMeetingTemplates(raw []string) error {
 	if args.HasValue("--limit") {
 		q.Limit, _ = strconv.Atoi(args.Value("--limit"))
 	}
-	if !q.Valid() {
+	if !validReadView(args) || !q.Valid() {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "팀·워크스페이스와 페이지 범위를 확인하세요", meetingTemplatesUsage))
 	}
 	s, err := c.openUserSession(args)
@@ -46,7 +46,11 @@ func (c contextIO) runMeetingTemplates(raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workspace_id": q.WorkspaceID, "team_id": q.TeamID, "page": q.Page, "templates": page.Items, "next_page": page.NextPage}), func(w io.Writer, _ any) {
+	data := map[string]any{"mode": "user", "workspace_id": q.WorkspaceID, "team_id": q.TeamID, "page": q.Page, "templates": page.Items, "next_page": page.NextPage}
+	if q.Full {
+		data["meta"] = meetingPagination(q.Page, q.Limit, *page.Total, page.NextPage)
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, data), func(w io.Writer, _ any) {
 		if len(page.Items) == 0 {
 			fmt.Fprintln(w, "이 페이지에 미팅 템플릿가 없습니다.")
 		}

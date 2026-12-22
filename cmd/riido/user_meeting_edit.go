@@ -17,18 +17,22 @@ type meetingEditCommand struct {
 }
 
 var meetingEditCommands = []meetingEditCommand{
-	{subHelp{name: "create", summary: "팀 미팅을 만듭니다.", usage: "riido meeting create --title TITLE --start RFC3339 --end RFC3339" + meetingChangeOptions}, "CREATE", "--title --start --end", "", "meeting_id"},
-	{subHelp{name: "edit", summary: "미팅 제목을 수정합니다.", usage: "riido meeting edit <MEETING-ID> --title TITLE --expected-updated-at RFC3339" + meetingChangeOptions}, "RENAME", "--title --expected-updated-at", "", "meeting_id"},
-	{subHelp{name: "card-add", summary: "미팅 보드에 안건을 추가합니다.", usage: "riido meeting card-add <MEETING-ID> --body TEXT [--group-id ID]" + meetingChangeOptions}, "ADD_CARD", "--body --group-id", "--group-id", "card_id"},
-	{subHelp{name: "card-edit", summary: "미팅 안건의 내용을 수정합니다.", usage: "riido meeting card-edit <MEETING-ID> --card-id ID --body TEXT --expected-revision <수정 버전>" + meetingChangeOptions}, "EDIT_CARD", "--body --expected-revision --card-id", "--card-id", "card_id"},
-	{subHelp{name: "work-link", summary: "같은 팀의 기존 작업을 미팅에 연결합니다.", usage: "riido meeting work-link <MEETING-ID> --work-id ID" + meetingChangeOptions}, "LINK_WORK", "--work-id", "--work-id", "work_id"},
+	{subHelp{name: "create", summary: "팀 미팅을 만듭니다.", usage: "riido meeting create [--title TITLE --start RFC3339 --end RFC3339 [--description TEXT] [--location TEXT] [--online true|false] [--all-day true|false]] [--color COLOR | --palette-id ID]" + meetingChangeOptions}, "CREATE", "--title --start --end --description --location --online --all-day --color --palette-id", "", "meeting_id"},
+	{subHelp{name: "edit", summary: "미팅 제목과 일정, 상세 정보를 수정합니다.", usage: "riido meeting edit <MEETING-ID> [--title TITLE] [--start RFC3339] [--end RFC3339] --expected-updated-at RFC3339 [--description TEXT] [--location TEXT] [--online true|false] [--all-day true|false] [--color COLOR | --palette-id ID] [--clear-description] [--clear-location] [--clear-color]" + meetingChangeOptions}, "RENAME", "--title --expected-updated-at --start --end --description --location --online --all-day --color --palette-id", "", "meeting_id"},
+	{subHelp{name: "card-add", summary: "미팅 보드에 안건을 추가합니다.", usage: "riido meeting card-add <MEETING-ID> --body TEXT [--group-id ID] [--member-id ID] [--input-format text|markdown|html]" + meetingChangeOptions}, "ADD_CARD", "--body --group-id --member-id --input-format", "--group-id", "card_id"},
+	{subHelp{name: "card-edit", summary: "미팅 안건의 내용을 수정합니다.", usage: "riido meeting card-edit <MEETING-ID> --card-id ID --body TEXT --expected-revision <수정 버전>" + meetingChangeOptions}, "EDIT_CARD", "--body --expected-revision --card-id --input-format", "--card-id", "card_id"},
+	{subHelp{name: "work-link", summary: "접근 가능한 프로젝트·목표 또는 같은 팀의 작업을 미팅에 연결합니다.", usage: "riido meeting work-link <MEETING-ID> --work-id ID" + meetingChangeOptions}, "LINK_WORK", "--work-id", "--work-id", "work_id"},
 	{subHelp{name: "work-unlink", summary: "미팅에서 기존 작업의 연결을 해제합니다.", usage: "riido meeting work-unlink <MEETING-ID> --work-id ID" + meetingChangeOptions}, "UNLINK_WORK", "--work-id", "--work-id", "work_id"},
 }
 
 func (c contextIO) runMeetingEdit(spec meetingEditCommand, raw []string) error {
 	id := contextcli.NewRequestID()
 	values := append([]string{"--team-id", "--idempotency-key"}, strings.Fields(spec.flags)...)
-	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: values, Bools: []string{"--dry-run", "--confirm"}})
+	bools := []string{"--dry-run", "--confirm"}
+	if spec.action == "RENAME" {
+		bools = append(bools, "--clear-description", "--clear-location", "--clear-color")
+	}
+	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: values, Bools: bools})
 	if e != nil {
 		return c.fail(wantsJSON(raw), id, e)
 	}
@@ -46,7 +50,24 @@ func (c contextIO) runMeetingEdit(spec meetingEditCommand, raw []string) error {
 		v := args.Value(flag)
 		return &v
 	}
-	q := userauth.MeetingEdit{Action: spec.action, WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Title: args.Value("--title"), StartTime: args.Value("--start"), EndTime: args.Value("--end"), ExpectedUpdatedAt: args.Value("--expected-updated-at"), Key: args.Value("--idempotency-key"), Body: value("--body"), ExpectedRevision: value("--expected-revision")}
+	q := userauth.MeetingEdit{MemberID: value("--member-id"), InputFormat: value("--input-format"), Action: spec.action, WorkspaceID: args.Workspace, TeamID: args.Value("--team-id"), Title: args.Value("--title"), StartTime: args.Value("--start"), EndTime: args.Value("--end"), ExpectedUpdatedAt: args.Value("--expected-updated-at"), Key: args.Value("--idempotency-key"), Body: value("--body"), ExpectedRevision: value("--expected-revision")}
+	q.Description, q.Location, q.Color, q.PaletteID = value("--description"), value("--location"), value("--color"), value("--palette-id")
+	for flag, dest := range map[string]**bool{"--online": &q.Online, "--all-day": &q.AllDay} {
+		if args.HasValue(flag) {
+			v := args.Value(flag)
+			if v != "true" && v != "false" {
+				return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "true 또는 false를 입력하세요.", spec.usage))
+			}
+			b := v == "true"
+			*dest = &b
+		}
+	}
+	for flag, dest := range map[string]**bool{"--clear-description": &q.ClearDescription, "--clear-location": &q.ClearLocation, "--clear-color": &q.ClearColor} {
+		if args.Bool(flag) {
+			b := true
+			*dest = &b
+		}
+	}
 	if spec.targetFlag != "" {
 		q.TargetID = args.Value(spec.targetFlag)
 	}
@@ -62,6 +83,11 @@ func (c contextIO) runMeetingEdit(spec meetingEditCommand, raw []string) error {
 			fmt.Fprintf(w, "미리보기 · %s\n워크스페이스 %s · 팀 %s\n", spec.summary, q.WorkspaceID, q.TeamID)
 			if q.MeetingID != "" {
 				fmt.Fprintf(w, "미팅 %s\n", q.MeetingID)
+			}
+			for _, flag := range bools[2:] {
+				if args.Bool(flag) {
+					fmt.Fprintln(w, flag)
+				}
 			}
 			for flag := range strings.FieldsSeq(spec.flags) {
 				if args.HasValue(flag) {

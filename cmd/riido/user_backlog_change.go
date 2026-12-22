@@ -20,21 +20,27 @@ type backlogCommand struct {
 	fields              []string
 }
 
+var workConvert = backlogCommand{"convert-work", "작업을 백로그 또는 대기로 옮깁니다.", "<ID> --to backlog|intake [--section-id <ID>]", []string{"--to", "--section-id"}}
+
 var backlogWrites = []backlogCommand{
-	{"convert", "백로그를 같은 ID의 작업으로 전환합니다.", "<ID>", nil},
-	{"create", "백로그 항목을 추가합니다.", "--section-id <ID> --title <제목>", []string{"--section-id", "--title"}},
-	{"update", "제목을 수정하거나 다른 섹션으로 옮깁니다.", "<ID> [--title <제목>] [--section-id <ID>] 또는 --label-ids <IDs>", []string{"--title", "--section-id", "--label-ids"}},
+	{"convert", "백로그를 같은 ID의 작업으로 전환합니다.", "<ID> [--attributes JSON]", []string{"--attributes"}},
+	{"create", "백로그 항목을 추가합니다.", "[--section-id <ID>] --title <제목> [--attributes JSON]", []string{"--section-id", "--title", "--attributes"}},
+	{"update", "제목을 수정하거나 다른 섹션으로 옮깁니다.", "<ID> [--title <제목>] [--section-id <ID>] [--attributes JSON] 또는 --label-ids <IDs> 또는 [--add-label-ids <IDs>] [--remove-label-ids <IDs>]", []string{"--title", "--section-id", "--label-ids", "--add-label-ids", "--remove-label-ids", "--attributes"}},
 	{"cancel", "백로그 항목을 취소합니다.", "<ID> [--reason <사유>]", []string{"--reason"}},
 	{"restore", "취소한 항목을 복구합니다.", "<ID>", nil},
 	{"delete", "항목을 휴지통으로 옮깁니다.", "<ID>", nil},
 	{"section-create", "섹션을 만듭니다.", "--name <이름>", []string{"--name"}},
-	{"section-rename", "섹션 이름을 바꿉니다.", "<섹션-ID> --name <이름>", []string{"--name"}},
+	{"section-rename", "섹션 이름을 바꿉니다.", "<섹션-ID> --name <이름> [--position N]", []string{"--name", "--position"}},
 	{"section-move", "섹션 순서를 바꿉니다. 첫 위치는 1입니다.", "<섹션-ID> --position <순서>", []string{"--position"}},
 	{"section-delete", "섹션을 삭제합니다. 항목을 함께 휴지통으로 옮기려면 --include-items를 지정하세요.", "<섹션-ID> [--include-items]", nil},
 }
 
 func (cmd backlogCommand) usage() string {
-	return "riido backlog " + cmd.name + " " + cmd.args + " --workspace <ID> --team-id <ID> [--dry-run] [--idempotency-key <KEY>] [--json]"
+	name := "riido backlog " + cmd.name
+	if cmd.name == "convert-work" {
+		name = "riido work convert"
+	}
+	return name + " " + cmd.args + " --workspace <ID> --team-id <ID> [--dry-run] [--idempotency-key <KEY>] [--json]"
 }
 
 func backlogHelp() []subHelp {
@@ -99,16 +105,52 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			return fail("섹션 ID를 확인하세요")
 		}
 	}
+	if args.HasValue("--attributes") {
+		v, ok := userauth.ParseCLIAttributes("backlog."+cmd.name, args.Value("--attributes"))
+		if !ok {
+			return fail("백로그 속성과 JSON 형식을 확인하세요")
+		}
+		ch.Attributes = v
+	}
 	switch cmd.name {
+	case "convert-work":
+		switch args.Value("--to") {
+		case "intake":
+			if ch.SectionID != "" {
+				return fail("대기로 전환할 때는 섹션을 지정할 수 없습니다")
+			}
+			ch.Action = "TO_INTAKE"
+		case "backlog":
+			ch.Action = "TO_BACKLOG"
+		default:
+			return fail("--to backlog 또는 --to intake를 선택하세요")
+		}
 	case "create":
-		if ch.Title == nil || ch.SectionID == "" {
-			return fail("제목과 섹션 ID가 필요합니다")
+		if ch.Title == nil {
+			return fail("제목이 필요합니다")
 		}
 	case "update":
-		if args.HasValue("--label-ids") {
-			if ch.Title != nil || ch.SectionID != "" {
-				return fail("라벨 변경은 제목이나 섹션 이동과 별도로 요청하세요")
+		if args.HasValue("--add-label-ids") || args.HasValue("--remove-label-ids") {
+			if args.HasValue("--label-ids") || ch.Title != nil || ch.SectionID != "" || ch.Attributes != nil {
+				return fail("라벨 추가와 제거는 별도로 실행하세요")
 			}
+			seen := map[string]bool{}
+			for flag, dest := range map[string]*[]string{"--add-label-ids": &ch.AddLabelIDs, "--remove-label-ids": &ch.RemoveLabelIDs} {
+				if !args.HasValue(flag) {
+					continue
+				}
+				for v := range strings.SplitSeq(args.Value(flag), ",") {
+					if !workChangeID.MatchString(v) || seen[v] || len(seen) >= 256 {
+						return fail("라벨 ID와 중복을 확인하세요")
+					}
+					seen[v] = true
+					*dest = append(*dest, v)
+				}
+			}
+			ch.Action = "LABELS"
+			break
+		}
+		if args.HasValue("--label-ids") {
 			ref, issue := workChangeReference(args, ch.BacklogID)
 			if issue != nil {
 				return c.fail(args.JSON, id, issue)
@@ -121,6 +163,10 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 					}
 					ids = append(ids, label)
 				}
+			}
+			if ch.Title != nil || ch.SectionID != "" || ch.Attributes != nil {
+				ch.LabelIDs = &ids
+				break
 			}
 			plan := workChangePreview{Action: workCommandUpdate, WorkspaceID: ch.WorkspaceID, TeamID: ch.TeamID, Reference: ch.BacklogID, targetRequest: ref, Changes: userauth.WorkFields{BacklogOnly: true, LabelIDs: &ids}, DryRun: true}
 			key := id
@@ -137,13 +183,17 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 				fmt.Fprintf(w, "백로그 %s의 라벨을 %d개로 교체합니다.\n", cliui.Safe(ch.BacklogID), len(ids))
 			})
 		}
-		if ch.Title == nil && ch.SectionID == "" {
+		if ch.Title == nil && ch.SectionID == "" && ch.Attributes == nil {
 			return fail("새 제목 또는 이동할 섹션 ID가 필요합니다")
 		}
 	case "section-create", "section-rename":
 		if ch.Title == nil {
 			return fail("--name으로 섹션 이름을 지정하세요")
 		}
+		if !args.HasValue("--position") {
+			break
+		}
+		fallthrough
 	case "section-move":
 		pos, err := strconv.ParseInt(args.Value("--position"), 10, 32)
 		if err != nil || pos < 1 {
@@ -167,6 +217,12 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	}
 	if args.Bool("--dry-run") {
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch}), func(w io.Writer, _ any) {
+			if ch.LabelIDs != nil {
+				fmt.Fprintf(w, "교체할 라벨 %q\n", *ch.LabelIDs)
+			}
+			if ch.Attributes != nil || ch.Action == "LABELS" || cmd.name == "convert-work" {
+				fmt.Fprintf(w, "%s %q +%q -%q\n", ch.Action, fmt.Sprint(ch.Attributes), ch.AddLabelIDs, ch.RemoveLabelIDs)
+			}
 			if cmd.name == "section-delete" {
 				effect := "빈 섹션만 삭제합니다. 활성 백로그 항목이 있으면 중단합니다."
 				if ch.IncludeItems {

@@ -62,3 +62,21 @@ func TestSessionAuthOverlayClearedBySuccessfulSession(t *testing.T) {
 		t.Fatalf("successful session did not clear overlay: %v", blocks)
 	}
 }
+
+func TestManagedLoginRequiresNewVerifiedActivation(t *testing.T) {
+	now := time.Now()
+	caps := []Capability{{Provider: "muse", CapabilityFingerprint: "fp", managedActivation: "first", Available: true}}
+	blocks := map[string]sessionAuthBlock{}
+	recordSessionAuthResult(blocks, caps, "muse", "fp", agentbridge.Result{Status: agentbridge.ResultFailed, Error: acpSessionAuthMarker}, now)
+	caps[0].Available = true
+	reapplySessionAuthFailures(blocks, caps, now)
+	if caps[0].Available {
+		t.Fatal("same installation cleared login failure")
+	}
+	caps[0].managedActivation = "reconnected"
+	caps[0].Available = true
+	reapplySessionAuthFailures(blocks, caps, now)
+	if !caps[0].Available || len(blocks) != 0 {
+		t.Fatal("successful reauthentication still blocked")
+	}
+}

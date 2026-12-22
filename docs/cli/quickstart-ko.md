@@ -680,7 +680,7 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 ## 개발 빌드 · 여러 작업을 확인한 뒤 한 번에 변경하기
 
-work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)합니다. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)하거나 참여자·라벨·우선순위를 변경(update)합니다. work batch update에서 --add-member, --remove-member, --add-label, --remove-label은 이름 또는 id:ID를 받습니다. --member-ids와 --label-ids는 해당 목록 전체를 교체합니다. --priority-id와 --priority-score(0~5)는 함께 씁니다. 같은 팀의 각 작업에 동일한 변경을 적용합니다. 변경 내용을 바꾸면 새 요청 키로 다시 미리보기를 실행하세요. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
 
 ```sh
 riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
@@ -839,3 +839,185 @@ work update에서 --urgent와 --importance로 긴급도와 중요도를 변경�
 일반 작업 댓글·답글의 body에는 저장된 HTML이 유지됩니다. 서버가 붙이는 CLI 표시 형식과 일치하면 inputText에 표시를 제외한 텍스트를, sourceLabel에 출처 문구를 제공합니다. 이 문구는 작성자나 사용 도구를 증명하지 않습니다.
 
 work search에서 정확한 작업 번호가 첫 페이지에 없고 다음 페이지가 남아 있으면 현재 권한으로 번호를 직접 확인합니다. 찾은 결과는 exactMatch에 별도로 표시합니다. search.items와 nextCursor는 기존 페이지 범위를 유지합니다. 일괄 저장 후에는 같은 작업 목록·동작·요청 키로 work batch --dry-run을 다시 실행해 작업별 저장 결과를 확인하세요.
+
+## 워크스페이스와 작업 조회
+
+개인 로그인의 현재 접근 권한으로 조회합니다. 워크스페이스의 담당자 후보는 workspace-members, 가입 팀은 teams, 프로젝트에 참여할 팀 후보는 project-teams를 사용합니다. 팀 작업의 우선순위 조회에는 팀 ID가 필요합니다. 프로젝트와 목표는 팀을 생략하세요. 변경 이력의 날짜만 입력하면 UTC 기준으로 해당 날짜를 포함합니다.
+
+```sh
+riido work options workspace-members --workspace "$WS" --json --profile staging
+riido work options teams --workspace "$WS" --json --profile staging
+riido work options project-teams --workspace "$WS" --json --profile staging
+riido work priorities "$ID" --workspace "$WS" --team-id "$TEAM" --json --profile staging
+riido backlog get "$ID" --workspace "$WS" --team-id "$TEAM" --json --profile staging
+riido work changes --workspace "$WS" --team-id "$TEAM" --start-date 2026-12-01 --end-date 2026-12-20 --page 1 --limit 50 --order desc --json --profile staging
+```
+
+## 미팅 일정과 상세 정보
+
+`meeting create`와 `meeting edit`은 `--description`, `--location`, `--online true|false`, `--all-day true|false`, `--color`, `--palette-id`를 받습니다. 편집 시 제목은 선택 사항입니다. `--clear-description`, `--clear-location`, `--clear-color`로 값을 비울 수 있습니다. 생략한 속성은 유지합니다. `meeting get`의 updatedAt을 확인한 후 실행하세요.
+
+```sh
+riido meeting edit "$ID" --workspace "$WS" --team-id "$TEAM" --expected-updated-at "$VERSION" --online false --location 회의실 --start "$START" --end "$END" --dry-run --profile staging
+```
+
+## 백로그와 대기
+
+`work convert <ID> --to backlog|intake`는 작업 ID를 유지합니다. 백로그로 이동할 때만 `--section-id`를 선택할 수 있습니다. `intake review-unlink <ID> --review-id <UUID>`는 지정한 현재 검토와의 연결만 해제합니다. 백로그 라벨을 추가하거나 뺄 때는 `--add-label-ids`와 `--remove-label-ids`에 쉼표로 구분한 ID를 전달하세요. `--label-ids`는 전체를 교체합니다.
+
+```sh
+riido work convert "$ID" --workspace "$WS" --team-id "$TEAM" --to backlog --section-id "$SECTION" --dry-run --profile staging
+riido backlog update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"startDate":"2026-12-21","estimate":3}' --dry-run --profile staging
+riido intake update "$ID" --workspace "$WS" --team-id "$TEAM" --attributes '{"urgent":"high","endDate":null}' --dry-run --profile staging
+```
+
+## 추가 속성
+
+`--attributes`는 다음 키를 가진 JSON 객체를 받습니다. ID 목록은 문자열 배열로 입력합니다. 날짜는 YYYY-MM-DD 또는 RFC3339를 사용합니다. 수정 시 생략한 필드는 유지하고, 해제 가능한 필드에 null을 지정하면 값을 지웁니다. 본문 변경은 해당 문서의 버전을 확인하세요.
+
+- `backlog create` — content body editorTemplateId memberIds labelIds importances urgents endDate
+- `backlog update` — description startDate expectedStartingDate endDate estimate importance urgent assigneeId backlogOrder
+- `backlog convert` — componentType parentId
+- `intake create` — body endDate assigneeId memberIds editorTemplateId
+- `intake update` — startDate endDate estimate importance urgent assigneeId
+- `intake approve` — title content endDate memberIds parentId componentType
+- `project create` — body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId
+- `project edit` — teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds
+- `milestone create` — body content endDate memberIds labelIds editorTemplateId isTemplate
+- `milestone edit` — memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds
+
+프로젝트나 목표를 옮길 때 `--attributes '{"componentOrder":1}'`을 지정하면 같은 목록의 두 번째 위치에 놓입니다. 첫 위치는 0이고 목록 길이를 넘는 값은 맨 뒤로 이동합니다. 목표 순서는 소속 프로젝트별로 계산합니다.
+
+목표 템플릿은 `milestone create`에 `--attributes '{"isTemplate":true}'`를 지정합니다. 프로젝트·목표 템플릿의 마감 기간은 `dueOffsetDays`에 0부터 999까지의 정수 또는 해제할 때 null을 입력합니다. 템플릿 참여자를 교체할 때는 `templateParticipantPreset`과 `templateParticipantIds`를 함께 보냅니다. 보관된 항목도 예상 수정 시각을 확인한 뒤 제목이나 설명을 수정할 수 있습니다.
+
+## 항목 삭제와 복구
+
+`work trash`는 하위 작업도 휴지통에 보냅니다. `project trash`는 프로젝트와 연결된 하위 항목까지 영향을 줍니다. 목표는 서버 정책상 **영구 삭제**되고 작업과의 연결도 해제됩니다. `milestone delete`와 `project trash` 실행 시 `--ack-milestone-deletion`이 필요합니다. 미리보기를 검토한 후 `--confirm --idempotency-key <KEY>`로 실행하세요. 일반 작업의 기존 `work delete`는 휴지통에서 영구 삭제할 때만 쓰세요.
+
+```sh
+riido work trash "$ID" --workspace "$WS" --team-id "$TEAM" --dry-run --profile staging
+riido project edit "$PROJECT" --workspace "$WS" --expected-updated-at "$VERSION" --attributes '{"teamIds":["TEAM-ID"],"leadMemberId":"MEMBER-ID"}' --dry-run --profile staging
+riido project trash "$PROJECT" --workspace "$WS" --expected-updated-at "$VERSION" --dry-run --profile staging
+riido milestone delete "$MILESTONE" --workspace "$WS" --expected-updated-at "$VERSION" --dry-run --profile staging
+```
+
+## 작업 검색 범위와 본문 발췌
+
+여러 팀과 프로젝트는 ID를 쉼표로 구분하세요. --search-mode find는 일치도가 높은 항목을 찾고, all은 순서대로 탐색합니다. 다음 페이지에는 같은 필터를 유지하세요. 대기 요청의 검토 연결을 해제하기 전에는 intake get에서 intakeReviewId를 확인하세요.
+
+```sh
+riido work search --workspace "$WS" --query "로그인" --team-ids "$TEAM" --component-types task,subtask --is-done false --include-snippet --search-mode all --json --profile staging
+```
+
+## 여러 조건으로 목록 조회
+
+work browse에서 task와 subtask는 팀, project와 milestone은 워크스페이스를 기준으로 조회합니다. --archived는 보관된 항목만 반환합니다. --member-ids, --label-ids, --project-ids, --status-ids에 ID를 쉼표로 구분해 넣고 --order-by로 endDate, totalPriorityScore, status, membersCount를 고릅니다. --view compact는 요약을 표시합니다. 같은 조건으로 다시 조회할 때 직전 digest를 --known-digest에 넣으면 변경이 없는 페이지는 항목을 생략합니다. 백로그는 --section-id가 필요합니다. 대기 목록에서 open과 종료 상태는 따로 조회하세요.
+
+```sh
+riido work browse --workspace "$WS" --team-id "$TEAM" --type task --member-ids "$M1,$M2" --order-by totalPriorityScore --order desc --json --profile staging
+riido work browse --workspace "$WS" --type project --archived --json --profile staging
+riido work browse --workspace "$WS" --team-id "$TEAM" --type backlog --section-id "$SECTION" --query "검색" --order-by title --order asc --json --profile staging
+riido intake list --team-id "$TEAM" --status accepted,rejected --urgent high,critical --order asc --json --profile staging
+```
+
+## 조회 결과를 줄이고 변경 여부 확인하기
+
+개인 로그인에서 work get, backlog get, context get의 JSON 출력에 --digest를 추가하면 선택한 결과의 digest를 반환합니다. 다음 조회에 --known-digest로 그 값을 넣으면 같은 결과는 unchanged로 표시됩니다. 매번 서버의 현재 접근 권한을 확인합니다. work get과 backlog get은 --view compact로 핵심 필드만 표시합니다. context get에서 detail, body, comments, relations를 선택하면 요청한 부분만 출력합니다. 댓글 개수나 글자 수를 제한해 요약된 부분은 truncated로 표시합니다. 전체 내용은 제한 없이 다시 읽으세요.
+
+```sh
+riido context get --work "$ID" --workspace "$WS" --team-id "$TEAM" --include detail,body,comments --comments-limit 3 --budget-chars 8000 --digest --json --profile staging
+riido work get "$ID" --workspace "$WS" --team-id "$TEAM" --view compact --known-digest "$DIGEST" --json --profile staging
+```
+
+## 미팅의 링크 한 건 찾기
+
+미팅에 연결된 링크의 ID를 알면 --link-id로 해당 미팅 안에서만 조회합니다. 페이지와 개수 옵션은 함께 지정하지 마세요.
+
+```sh
+riido meeting links "$MEETING_ID" --workspace "$WS" --team-id "$TEAM" --link-id "$LINK_ID" --json --profile staging
+```
+
+## 목록과 상세 조회
+
+- `work options`에서 팀과 참여자를 함께 보려면 `teams --include-members`를, 여러 종류를 보려면 `--kinds labels,statuses`를 사용합니다. `labels --is-removed true`로 제거된 라벨을 확인합니다.
+- `work browse --view full`은 상위 항목과 참여자, 라벨 정보를 제공합니다. 백로그에는 `--urgent`와 `--importance` 필터를 지정할 수 있습니다.
+- `thread list`와 `thread show`의 사용자 모드에서 `--limit`와 응답의 `nextCursor`를 `--cursor`에 지정해 보관된 내용을 이어 읽습니다. 작업과 대화가 바뀌거나 앞쪽 내용이 변경되면 첫 페이지부터 조회합니다.
+- `sprint list`는 생성 시각과 현재 여부를 포함합니다. `sprint get`은 릴리스 노트 순서와 문서 참조도 반환합니다.
+
+## 상위 구조와 본문 편집
+
+- work create는 --project-id, --milestone-id, --parent 중 하나로 상위 항목을 지정합니다. 새 상위 구조를 함께 만들려면 --at-once를 사용합니다. --is-template은 템플릿 생성, --template-id는 기존 템플릿 적용입니다.
+- work create와 work update에서 --board-order로 보드 순서를 지정합니다. work update의 --component-order는 작업 순서입니다.
+- milestone edit의 --project-id로 목표를 이동합니다. project edit과 milestone edit은 --add-member, --remove-member, --add-label, --remove-label을 지원합니다. 현재 수정 시각을 --expected-updated-at에 전달하세요.
+- 프로젝트와 목표의 댓글은 comment add와 comment reply에 --workspace, --work, --locator-version 2를 지정합니다.
+- document get은 --representation readonly_markdown으로 본문을 읽습니다. HTML을 저장할 때는 --input-format html을 지정하고 변경 전 리비전을 전달하세요. document edit의 --return-content true는 변경 후 현재 본문을 다시 읽습니다.
+
+## 미팅과 에이전트
+
+- meeting get --workspace ID --view full로 연결 항목과 구독 정보를 조회합니다. --include-body false로 본문을 생략할 수 있습니다.
+- meeting card-add에서 --member-id와 --input-format을 지정합니다. meeting card-convert의 --component-type과 --destination-team-id 등으로 전환 대상과 소속을 선택합니다.
+- agents start에서 --via-comment와 --agent-name을 사용하면 작업 댓글에 지정한 이름으로 에이전트를 멘션하고 실행을 요청합니다. 실행 승인과 비용이 발생할 수 있습니다. --dry-run으로 먼저 확인하세요.
+- thread list와 thread show에서 --limit과 응답의 nextCursor를 --cursor에 전달해 이어 읽습니다. 대상이나 목록이 바뀌면 처음부터 다시 조회하세요.
+
+## 작업 설명과 취소 사유, 저장 결과
+
+개인 CLI에서 작업의 짧은 설명 속성을 바꾸려면 `work update`, `project edit`, `milestone edit`에 `--metadata-description <TEXT>`를 지정한다. `--clear-metadata-description`은 속성을 비운다. 에디터 본문은 별도의 `--description` 또는 `--description-file`과 본문 리비전으로 관리한다. 작업 본문 입력 한도는 UTF-8 1 MiB다. 변환 후 크기와 서버 요청 한도도 적용된다.
+
+`work update`에서 취소 상태로 전환할 때 `--status-id <취소 상태 ID> --cancellation-reason <사유>`를 함께 보낸다. 팀의 취소 상태인지 서버가 확인한다. 잘못된 상태이거나 공백뿐인 사유는 거절한다. 상태 전환 시 웹과 동일한 규칙으로 취소 사유 댓글을 남긴다.
+
+`work create`, `work update`, `project create`, `project edit`, `milestone create`, `milestone edit`의 JSON에는 저장 시점의 `componentId`, `componentType`, `title`, `updated_fields`가 포함된다. 팀 작업의 `keyNumber`와 `branchName`도 함께 받을 수 있다. `--return-component-data false`는 기존 ID 중심 결과를 요청한다. `--return-component-data true`가 기본이다. 같은 요청 키와 같은 내용으로 재시도하면 처음 저장한 결과를 돌려준다. 이전 서버나 ID만 보관된 요청은 추가 정보를 돌려줄 수 없어 `componentDataWarning`으로 알린다.
+
+```sh
+riido work update "$TASK" --workspace "$WS" --team-id "$TEAM" --metadata-description "확인할 내용" --dry-run --profile staging
+riido work update "$TASK" --workspace "$WS" --team-id "$TEAM" --status-id "$CANCELLED" --cancellation-reason "중복 요청" --return-component-data true --dry-run --json --profile staging
+```
+
+`--start-date`와 `--end-date`는 달력 날짜 또는 ISO 날짜·시각을 받는다. 달력 날짜는 기존처럼 `--timezone` 또는 기기의 시간대를 사용한다. `2026-12-15T10:15:00+09:00`처럼 지정한 시각은 UTC 밀리초로 변환한다. 시간대가 없는 날짜·시각은 UTC로 해석한다.
+
+참여자나 라벨을 여러 개 붙이거나 떼려면 `--add-member`, `--remove-member`, `--add-label`, `--remove-label`을 반복한다. 작업은 기존 라벨 처리처럼 단계별 결과와 요청 키를 반환하며 앞 단계가 저장된 뒤 이후 단계가 실패할 수 있다. 프로젝트와 목표는 한 번에 저장한다. 같은 대상의 전체 목록 교체와 개별 변경을 섞을 수 없다.
+
+설명 속성 변경과 사유가 포함된 취소는 기존 상세 편집 권한 `work:manage`를 사용한다. 취소 사유를 지정하지 않는 일반 상태 변경에는 기존 `work:write`를 사용한다.
+
+## 댓글과 답글
+
+`comment add`와 `comment reply`는 `--input-format text`가 기본이다. `--input-format html`을 지정하면 서버가 허용하는 서식을 남기고 스크립트와 이벤트 속성은 제거한다. 이 경로는 멤버 또는 Agent 멘션을 거절한다. Agent 실행은 기존의 별도 승인이 필요한 `agents start --via-comment`로 요청한다. 일반 텍스트와 서식 있는 본문 모두 CLI 출처를 표시한다.
+
+`--request-id <ID>`는 `--idempotency-key <KEY>`와 같은 재시도 키다. 두 옵션의 값이 다르면 저장을 요청하지 않는다. 저장이 확인되면 JSON에 기존 `comment_id`와 API의 `id`, `status`, `parentCommentId`가 함께 표시된다. MCP에서 사용하는 `component_id`, `success`, `status_code`도 제공한다. 최상위 댓글의 `parentCommentId`는 `null`이다.
+
+## CLI 미팅 목록과 템플릿 상세 조회
+
+개인 계정이 접근할 수 있는 팀에서 명령을 실행한다. 아래 예시의 워크스페이스와 팀 ID를 해당 값으로 바꾼다.
+
+```sh
+riido meeting list --workspace "$WS" --team-id "$TEAM" --view full --from 2026-12-17T11:00:00+09:00 --until 2026-12-17T14:00:00+09:00 --json --profile staging
+riido meeting list --workspace "$WS" --team-id "$TEAM" --calendar --from 2026-12-17 --until 2026-12-18 --json --profile staging
+riido meeting templates --workspace "$WS" --team-id "$TEAM" --view full --json --profile staging
+riido meeting create --workspace "$WS" --team-id "$TEAM" --dry-run --profile staging
+```
+
+일반 목록의 날짜는 UTC 기준이며 종료일을 포함한다. RFC3339 시각은 시간대를 반영하고 종료 시각부터 시작하는 일정은 제외한다. 기본 목록은 간략하게 표시한다. `--view full`에서 참석자, 장소, 종일 여부, 색상, 반복 정보와 `meta` 페이지 정보를 제공한다. 템플릿의 상세 보기에는 `templateInformation` 및 `repetition`이 포함된다.
+
+`--calendar`는 시작과 끝을 모두 지정해 366일 이내의 반복 일정까지 확인할 때 쓴다. 날짜는 UTC 자정으로 변환하며 종료 자정은 포함하지 않는다. 상세 정보를 자동으로 제공한다. `isInstance`가 참인 가상 일정의 ID는 새로 조회할 때 바뀔 수 있다. 반복 원본 ID와 원래 시작 시각으로 일정을 식별한다.
+
+생성 시 제목·시작·종료를 모두 생략하면 서버의 기본 일정으로 미팅을 만든다. 색상이나 팔레트 ID를 추가로 지정할 수 있다. 직접 일정을 지정할 때는 제목과 두 시각을 모두 입력한다. 미리보기를 확인한 뒤 실제로 생성할 때 `--dry-run`을 `--confirm --idempotency-key <고유한-키>`로 바꾼다.
+
+`meeting links` 및 `meeting get --view full`의 웹 링크에는 생성 시각과 맞춤 로고 여부, 로고 파일 위치가 포함된다.
+
+## 목록 페이지 크기
+
+개인 로그인에서 `sprint list`, `intake list`, `backlog sections`, `backlog list`, `work comments <ID> --team-id <ID>`는 `--limit 101`처럼 한 번에 100개를 넘는 목록도 요청할 수 있다. `--page`와 `--limit`은 양의 정수이며 페이지의 끝 위치는 32비트 정수 범위에 있어야 한다. 본문·댓글의 버전 기반 이어 읽기와 에이전트 커서는 기존 계약을 따른다.
+
+예를 들어 `--page 2 --limit 101`은 102번째부터 202번째까지다. CLI는 동일한 팀과 필터로 서버에 최대 100개씩 요청하고 해당 구간만 합친다. 전체 건수나 항목이 일관되지 않으면 부분 결과를 성공으로 반환하지 않는다. JSON 응답의 페이지 번호와 다음·이전·마지막 페이지도 요청한 크기를 기준으로 표시한다. `backlog sections --flat true`는 전체 섹션 배열에서 직접 구간을 잘라 기존 `page`와 `total` 형식을 유지한다.
+
+`work replies`는 원 댓글과 동일하게 작성자의 워크스페이스 프로필을 `workspaceAuthor`에 포함한다. 서버에서 확인할 수 없는 작성자 정보는 생략된다.
+
+## 멤버와 라벨의 상세 정보
+
+작업 옵션을 상세 보기로 조회하면 정지된 멤버도 이전 배정 기록과 대조할 수 있습니다. 배정할 때는 활성 멤버를 선택하세요. 워크스페이스의 팀 목록은 가입하지 않은 공개 팀도 보여 줍니다. 라벨 목록 첫 페이지의 `labelGroups`에는 라벨이 없는 그룹도 포함됩니다. 삭제된 라벨은 `--is-removed true`로 따로 조회하세요. 워크스페이스에서 팀과 멤버를 동시에 조회하려면 `work options`에 `--kinds members,teams`를 지정하세요.
+
+```sh
+riido work options teams --workspace "$WS" --include-members --view full --json --profile staging
+riido work options labels --workspace "$WS" --team-id "$TEAM" --view full --json --profile staging
+```
+
+작업·프로젝트·목표의 상세 조회와 저장 응답에서 대상을 확인할 수 있으면 `url`로 해당 환경의 웹 페이지를 열 수 있습니다. 사용자 지정 서버, 주소를 만들 정보가 없는 응답, 글자 수가 부족한 컨텍스트에서는 링크를 생략합니다.

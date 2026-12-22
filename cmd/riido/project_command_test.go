@@ -61,7 +61,7 @@ func TestProjectEditPreview(t *testing.T) {
 		{"project", "--end-date 2026-12-14 --clear-end-date", false},
 		{"milestone", "--start-date 2026-12-13", false},
 		{"milestone", "--clear-start-date", false},
-		{"milestone", "--project-id unrelated", false},
+		{"milestone", "--project-id unrelated", true},
 		{"project", "--title a --title b", false},
 		{"project", "--description 새본문 --expected-body-revision " + strings.Repeat("a", 64), true},
 		{"milestone", "--description 새본문 --expected-body-revision " + strings.Repeat("f", 64), true},

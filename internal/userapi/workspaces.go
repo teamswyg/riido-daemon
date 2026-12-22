@@ -12,6 +12,7 @@ const workspaceListQuery = `query RiidoCLIWorkspaces($cursor:String,$limit:Int){
 var workspaceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 type WorkspaceListRequest struct {
+	Full   bool    `json:"-"`
 	Cursor *string `json:"cursor,omitempty"`
 	Limit  int     `json:"limit"`
 }
@@ -39,9 +40,10 @@ type WorkspaceList struct {
 }
 
 type WorkspaceItem struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	IsDemo bool   `json:"isDemo"`
+	Details json.RawMessage `json:"details,omitempty"`
+	ID      string          `json:"id"`
+	Name    string          `json:"name"`
+	IsDemo  bool            `json:"isDemo"`
 }
 
 func (r Reader) Workspaces(ctx context.Context, q WorkspaceListRequest) (*WorkspaceList, error) {
@@ -54,15 +56,20 @@ func (r Reader) Workspaces(ctx context.Context, q WorkspaceListRequest) (*Worksp
 			UserID        string
 			Limit         int
 			Items         []*struct {
-				ID     string
-				Name   *string
-				IsDemo *bool
+				Details json.RawMessage
+				ID      string
+				Name    *string
+				IsDemo  *bool
 			}
 			NextCursor json.RawMessage
 			Complete   *bool
 		} `json:"getCLIWorkspaces"`
 	}
-	if err := r.read(ctx, workspaceListQuery, q, &data); err != nil {
+	query := workspaceListQuery
+	if q.Full {
+		query = `query RiidoCLIWorkspaces($cursor:String,$limit:Int){getCLIWorkspaces(full:true,cursor:$cursor,limit:$limit){schemaVersion userId limit items{id name isDemo details} nextCursor complete}}`
+	}
+	if err := r.read(ctx, query, q, &data); err != nil {
 		return nil, err
 	}
 	p := data.Page
@@ -86,7 +93,7 @@ func (r Reader) Workspaces(ctx context.Context, q WorkspaceListRequest) (*Worksp
 		if item == nil || !workspaceIDPattern.MatchString(item.ID) || item.ID <= previous || item.Name == nil || item.IsDemo == nil {
 			return nil, ErrInvalidResponse
 		}
-		result.Items = append(result.Items, WorkspaceItem{ID: item.ID, Name: *item.Name, IsDemo: *item.IsDemo})
+		result.Items = append(result.Items, WorkspaceItem{Details: item.Details, ID: item.ID, Name: *item.Name, IsDemo: *item.IsDemo})
 		previous = item.ID
 	}
 	return result, nil

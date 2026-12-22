@@ -108,7 +108,7 @@ func TestThreadCLIFailsBeforeOpeningCredentials(t *testing.T) {
 		{"list", "--work", "../task", "--workspace", "workspace-one"},
 		{"list", "--work", "RIID-5972"},
 		{"list", "--work", "task-one", "--workspace", "workspace-one", "--cursor", "x"},
-		{"list", "--work", "task-one", "--workspace", "workspace-one", "--limit", "5"},
+		{"list", "--work", "task-one", "--workspace", "workspace-one", "--limit", "101"},
 		{"list", "--work", "task-one", "--workspace", "workspace-one", "--page", "1"},
 		{"list", "--work", "task-one", "--workspace", "workspace-one", "--budget", "1"},
 		{"list", "--token", "secret"},

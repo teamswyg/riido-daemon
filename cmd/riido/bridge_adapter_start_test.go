@@ -14,10 +14,18 @@ import (
 
 func TestRegisteredAdaptersBuildStartForDaemonRuntime(t *testing.T) {
 	for _, adapter := range builtinAgentAdapters() {
+		exe := ""
+		if adapter.Name() == "gemini_google" || adapter.Name() == "muse" {
+			if _, err := adapter.BuildStart(agentbridge.StartRequest{}); err == nil {
+				t.Fatal("managed binding without activation")
+			}
+			exe = "/fixture/" + adapter.Name()
+		}
 		cmd, err := adapter.BuildStart(agentbridge.StartRequest{
-			TaskID: "task-" + adapter.Name(),
-			Prompt: "do the thing",
-			Cwd:    "/tmp/work",
+			Executable: exe,
+			TaskID:     "task-" + adapter.Name(),
+			Prompt:     "do the thing",
+			Cwd:        "/tmp/work",
 		})
 		if err != nil {
 			t.Fatalf("%s BuildStart: %v", adapter.Name(), err)
@@ -48,6 +56,14 @@ func assertBridgeAdapterStart(t *testing.T, name string, cmd agentbridge.StartCo
 	t.Helper()
 	args := strings.Join(cmd.Args, " ")
 	switch name {
+	case "muse":
+		if args != "acp" || !strings.Contains(strings.Join(cmd.Env, " "), "MUSE_EXPERIMENTAL_ACP=on") {
+			t.Fatal(cmd)
+		}
+	case "gemini_google":
+		if args != "acp --process-per-session" {
+			t.Fatal(cmd)
+		}
 	case claude.Name:
 		assertClaudeBridgeStart(t, args)
 	case codex.Name:

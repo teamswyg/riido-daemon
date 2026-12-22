@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 )
 
-// The work change API accepts at most 128 KiB of Markdown.
-const maxWorkDescriptionBytes = 128 << 10
+// The work change API accepts at most 1 MiB of Markdown.
+const maxWorkDescriptionBytes = 1 << 20
 
 func readWorkDescription(path string, stdin io.Reader) (string, error) {
 	if strings.HasPrefix(path, "--") {
@@ -24,7 +24,7 @@ func readWorkDescription(path string, stdin io.Reader) (string, error) {
 			return "", errors.New("본문을 읽을 수 있는 일반 파일 경로를 지정하세요. 표준 입력은 -로 지정하세요")
 		}
 		if info.Size() > maxWorkDescriptionBytes {
-			return "", errors.New("작업 본문은 128 KiB 이하여야 합니다")
+			return "", errors.New("작업 본문은 1 MiB 이하여야 합니다")
 		}
 		file, err := os.Open(path)
 		if err != nil {
@@ -41,7 +41,7 @@ func readWorkDescription(path string, stdin io.Reader) (string, error) {
 		return "", fmt.Errorf("작업 본문을 읽을 수 없습니다: %w", err)
 	}
 	if len(data) > maxWorkDescriptionBytes {
-		return "", errors.New("작업 본문은 128 KiB 이하여야 합니다")
+		return "", errors.New("작업 본문은 1 MiB 이하여야 합니다")
 	}
 	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 		return "", errors.New("작업 본문은 널 문자 없는 UTF-8 텍스트여야 합니다")

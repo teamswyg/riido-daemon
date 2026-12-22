@@ -73,6 +73,10 @@ func (r ThreadReader) read(ctx context.Context, workspace, task string) (*thread
 		return nil, ErrUnavailable
 	}
 	raw, status, err := r.Client.ReadTaskThreads(ctx, workspace, task)
+	return decodeThreadResponse(raw, status, err, workspace, task)
+}
+
+func decodeThreadResponse(raw []byte, status int, err error, workspace, task string) (*threadCollection, error) {
 	if err != nil {
 		return nil, err
 	}
