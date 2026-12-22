@@ -680,7 +680,7 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 ## 개발 빌드 · 여러 작업을 확인한 뒤 한 번에 변경하기
 
-work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)하거나 참여자·라벨·우선순위를 변경(update)합니다. work batch update에서 --add-member, --remove-member, --add-label, --remove-label은 이름 또는 id:ID를 받습니다. --member-ids와 --label-ids는 해당 목록 전체를 교체합니다. --priority-id와 --priority-score(0~5)는 함께 씁니다. 같은 팀의 각 작업에 동일한 변경을 적용합니다. 변경 내용을 바꾸면 새 요청 키로 다시 미리보기를 실행하세요. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)하거나 참여자·라벨·우선순위를 변경(update)합니다. work batch update에서 --add-member, --remove-member, --add-label, --remove-label은 이름 또는 id:ID를 받습니다. 여러 개를 지정할 때는 같은 옵션을 반복하세요. 예를 들어 --add-label QA --add-label 디자인은 각 작업의 기존 라벨을 유지하면서 두 라벨을 추가합니다. 같은 대상의 중복 지정과 추가·제거 충돌은 저장 전에 거부합니다. --member-ids와 --label-ids는 해당 목록 전체를 교체합니다. --priority-id와 --priority-score(0~5)는 함께 씁니다. 같은 팀의 각 작업에 동일한 변경을 적용합니다. 변경 내용을 바꾸면 새 요청 키로 다시 미리보기를 실행하세요. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
 
 ```sh
 riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
@@ -976,7 +976,7 @@ riido work update "$TASK" --workspace "$WS" --team-id "$TEAM" --status-id "$CANC
 
 `--start-date`와 `--end-date`는 달력 날짜 또는 ISO 날짜·시각을 받는다. 달력 날짜는 기존처럼 `--timezone` 또는 기기의 시간대를 사용한다. `2026-12-15T10:15:00+09:00`처럼 지정한 시각은 UTC 밀리초로 변환한다. 시간대가 없는 날짜·시각은 UTC로 해석한다.
 
-참여자나 라벨을 여러 개 붙이거나 떼려면 `--add-member`, `--remove-member`, `--add-label`, `--remove-label`을 반복한다. 작업은 기존 라벨 처리처럼 단계별 결과와 요청 키를 반환하며 앞 단계가 저장된 뒤 이후 단계가 실패할 수 있다. 프로젝트와 목표는 한 번에 저장한다. 같은 대상의 전체 목록 교체와 개별 변경을 섞을 수 없다.
+참여자나 라벨을 여러 개 붙이거나 떼려면 `--add-member`, `--remove-member`, `--add-label`, `--remove-label`을 반복한다. 단일 작업(work update)에서는 참여자와 라벨을 합쳐 25개 넘게 변경할 수 있다. 25개 제한은 work batch의 대상 작업 수에만 적용된다. 작업은 단계별 결과와 요청 키를 반환하며 앞 단계가 저장된 뒤 이후 단계가 실패할 수 있다. 프로젝트와 목표는 한 번에 저장한다. 같은 대상의 전체 목록 교체와 개별 변경을 섞을 수 없다.
 
 설명 속성 변경과 사유가 포함된 취소는 기존 상세 편집 권한 `work:manage`를 사용한다. 취소 사유를 지정하지 않는 일반 상태 변경에는 기존 `work:write`를 사용한다.
 

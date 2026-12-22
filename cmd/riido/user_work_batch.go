@@ -16,7 +16,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const workBatchUsage = "riido work batch <start|done|archive|restore|update> [--add-member NAME|--remove-member NAME|--member-ids IDs] [--add-label NAME|--remove-label NAME|--label-ids IDs] [--priority-id ID --priority-score 0..5] --targets <KEY,KEY,...> --workspace <ID> --team-id <ID> --idempotency-key <KEY> (--dry-run | --confirm <HASH>) [--json]"
+const workBatchUsage = "riido work batch <start|done|archive|restore|update> [--add-member NAME]... [--remove-member NAME]... [--member-ids IDs] [--add-label NAME]... [--remove-label NAME]... [--label-ids IDs] [--priority-id ID --priority-score 0..5] --targets <KEY,KEY,...> --workspace <ID> --team-id <ID> --idempotency-key <KEY> (--dry-run | --confirm <HASH>) [--json]"
 
 func (c contextIO) runWorkBatch(raw []string) error {
 	id := contextcli.NewRequestID()
@@ -121,7 +121,25 @@ func parseWorkBatch(a contextcli.Args) (standalonecli.WorkBatchRequest, bool) {
 	if err := readWorkAttributes(a, &q.Changes); err != nil {
 		return q, false
 	}
-	if (q.Action == "UPDATE") != (q.Changes.HasAssignments() || q.Changes.PriorityID != nil) {
+	if repeatedDelta(a) {
+		q.Deltas = standalonecli.BatchDeltas{
+			AddMembers: a.Repeated["--add-member"], RemoveMembers: a.Repeated["--remove-member"],
+			AddLabels: a.Repeated["--add-label"], RemoveLabels: a.Repeated["--remove-label"],
+		}
+		for _, choices := range [][]string{q.Deltas.AddMembers, q.Deltas.RemoveMembers, q.Deltas.AddLabels, q.Deltas.RemoveLabels} {
+			for _, v := range choices {
+				if !validWorkSelector(v) {
+					return q, false
+				}
+			}
+		}
+		q.Changes.AddMember, q.Changes.RemoveMember = nil, nil
+		q.Changes.AddLabel, q.Changes.RemoveLabel = nil, nil
+		if !q.Deltas.Valid(q.Changes) {
+			return q, false
+		}
+	}
+	if (q.Action == "UPDATE") != (q.Changes.HasAssignments() || q.Changes.PriorityID != nil || !q.Deltas.Empty()) {
 		return q, false
 	}
 	if a.HasValue("--confirm") {
@@ -161,5 +179,7 @@ func printWorkBatch(w io.Writer, args contextcli.Args, result standalonecli.Work
 }
 
 func batchArgSpec() contextcli.ArgSpec {
-	return contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--targets", "--team-id", "--idempotency-key", "--confirm", "--add-member", "--remove-member", "--add-label", "--remove-label", "--member-ids", "--label-ids", "--priority-id", "--priority-score"}, Bools: []string{"--dry-run"}}
+	repeat := []string{"--add-member", "--remove-member", "--add-label", "--remove-label"}
+	unique := []string{"--targets", "--team-id", "--idempotency-key", "--confirm", "--member-ids", "--label-ids", "--priority-id", "--priority-score"}
+	return contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: append(unique, repeat...), RepeatValues: repeat, UniqueValues: unique, Bools: []string{"--dry-run"}}
 }

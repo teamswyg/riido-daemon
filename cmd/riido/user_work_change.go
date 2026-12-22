@@ -308,8 +308,8 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 				op := "--" + action + "-" + kind
 				for _, v := range args.Repeated[op] {
 					selector := strings.TrimPrefix(v, "id:")
-					if seen[selector] || len(steps) >= standalonecli.MaxWorkBatchSize || !validWorkSelector(v) {
-						return fail("중복되지 않는 이름 또는 ID를 최대 25개 지정하세요")
+					if seen[selector] || !validWorkSelector(v) {
+						return fail("중복되지 않는 이름 또는 ID를 지정하세요")
 					}
 					seen[selector] = true
 					var change userauth.WorkFields

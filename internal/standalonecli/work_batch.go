@@ -16,12 +16,16 @@ import (
 const MaxWorkBatchSize = 25
 
 type WorkBatchRequest struct {
+	Deltas BatchDeltas
+
 	Changes                          userauth.WorkFields
 	WorkspaceID, TeamID, Action, Key string
 	Targets                          []string
 }
 
 type WorkBatchItem struct {
+	Effective *userauth.WorkFields `json:"effectiveChanges,omitempty"`
+
 	Before     string `json:"before,omitempty"`
 	After      string `json:"after,omitempty"`
 	Action     string `json:"action"`
@@ -34,14 +38,14 @@ type WorkBatchItem struct {
 }
 
 type WorkBatchResult struct {
-	Changes      *userauth.WorkFields `json:"changes,omitempty"`
-	WorkspaceID  string               `json:"workspaceId"`
-	TeamID       string               `json:"teamId"`
-	Action       string               `json:"action"`
-	Count        int                  `json:"count"`
-	Items        []WorkBatchItem      `json:"items"`
-	Confirmation string               `json:"confirmation,omitempty"`
-	DryRun       bool                 `json:"dryRun"`
+	Changes      *BatchChanges   `json:"changes,omitempty"`
+	WorkspaceID  string          `json:"workspaceId"`
+	TeamID       string          `json:"teamId"`
+	Action       string          `json:"action"`
+	Count        int             `json:"count"`
+	Items        []WorkBatchItem `json:"items"`
+	Confirmation string          `json:"confirmation,omitempty"`
+	DryRun       bool            `json:"dryRun"`
 }
 
 func batchDigest(parts ...string) string {
@@ -56,12 +60,12 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 	var empty WorkBatchResult
 	switch q.Action {
 	case "START", "DONE", "ARCHIVE", "RESTORE":
-		if q.Changes != (userauth.WorkFields{}) {
+		if !q.Deltas.Empty() || q.Changes != (userauth.WorkFields{}) {
 			return empty, userapi.ErrInvalidRequest
 		}
 	case "UPDATE":
 		f := q.Changes
-		if (!f.HasAssignments() && f.PriorityID == nil) || (f.PriorityID == nil) != (f.PriorityScore == nil) || f != (userauth.WorkFields{MemberIDs: f.MemberIDs, LabelIDs: f.LabelIDs, AddMember: f.AddMember, RemoveMember: f.RemoveMember, AddLabel: f.AddLabel, RemoveLabel: f.RemoveLabel, PriorityID: f.PriorityID, PriorityScore: f.PriorityScore}) {
+		if !q.Deltas.Valid(f) || (!f.HasAssignments() && f.PriorityID == nil && q.Deltas.Empty()) || (f.PriorityID == nil) != (f.PriorityScore == nil) || f != (userauth.WorkFields{MemberIDs: f.MemberIDs, LabelIDs: f.LabelIDs, AddMember: f.AddMember, RemoveMember: f.RemoveMember, AddLabel: f.AddLabel, RemoveLabel: f.RemoveLabel, PriorityID: f.PriorityID, PriorityScore: f.PriorityScore}) {
 			return empty, userapi.ErrInvalidRequest
 		}
 
@@ -73,7 +77,7 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 	}
 	result := WorkBatchResult{WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action, Count: len(q.Targets), DryRun: confirmation == ""}
 	if q.Action == "UPDATE" {
-		result.Changes = &q.Changes
+		result.Changes = &BatchChanges{WorkFields: q.Changes, BatchDeltas: q.Deltas}
 	}
 	change := userauth.WorkChange{WorkFields: q.Changes, WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, Action: q.Action}
 	original := q
@@ -88,14 +92,19 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		if err != nil {
 			return err
 		}
+		var aliases map[string]string
 		if original.Action == "UPDATE" {
 			q = original
 			if err := resolveWorkSelections(ctx, r, q.WorkspaceID, q.TeamID, &q.Changes); err != nil {
 				return err
 			}
+			q.Deltas, aliases, err = q.Deltas.resolve(ctx, r, q.WorkspaceID, q.TeamID)
+			if err != nil {
+				return err
+			}
 			change.WorkFields = q.Changes
 			// Bind both receipts and approval to the selected IDs, even on session retry.
-			payload, err := json.Marshal(q.Changes)
+			payload, err := json.Marshal(BatchChanges{WorkFields: q.Changes, BatchDeltas: q.Deltas})
 			if err != nil {
 				return userapi.ErrInvalidRequest
 			}
@@ -104,7 +113,7 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 		seen := make(map[string]bool)
 		result.Items = nil
 		for i, ref := range q.Targets {
-			item, err := q.resolve(ctx, r, ref)
+			item, err := q.resolve(ctx, r, ref, aliases)
 			if err != nil || seen[item.ID] {
 				code := "PREFLIGHT_FAILED"
 				if item.Status == "blocked" {
@@ -173,7 +182,7 @@ func (result *WorkBatchResult) markUnattempted() {
 	}
 }
 
-func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref string) (WorkBatchItem, error) {
+func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref string, aliases map[string]string) (WorkBatchItem, error) {
 	var empty WorkBatchItem
 	t, err := r.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{Reference: ref, WorkspaceID: q.WorkspaceID, TeamID: q.TeamID, LocatorVersion: 2, IncludeVersion: true})
 	if err != nil {
@@ -209,6 +218,12 @@ func (q WorkBatchRequest) resolve(ctx context.Context, r userapi.Reader, ref str
 	if item.Status == "blocked" {
 		return item, userapi.ErrInvalidRequest
 	}
+	if !q.Deltas.Empty() {
+		item.Effective, err = q.Deltas.apply(detail.Work, q.Changes, aliases)
+		if err != nil {
+			return empty, err
+		}
+	}
 	return item, nil
 }
 
@@ -236,7 +251,11 @@ func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g 
 			return err
 		}
 		change.ComponentID, change.ExpectedUpdatedAt, change.Key = item.ID, item.UpdatedAt, item.RequestKey
-		saved, err := c.SubmitWorkChange(ctx, g, change)
+		write := change
+		if item.Effective != nil {
+			write.WorkFields = *item.Effective
+		}
+		saved, err := c.SubmitWorkChange(ctx, g, write)
 		if err == nil && saved == item.ID {
 			item.Status = "saved"
 			continue
