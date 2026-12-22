@@ -376,8 +376,7 @@ func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, 
 	if err != nil {
 		var selection *standalonecli.WorkOptionError
 		if errors.As(err, &selection) {
-			next := fmt.Sprintf("riido work options %s --workspace %s --team-id %s 로 목록을 조회하고 id:<ID>를 지정하세요", selection.Kind, workspace, team)
-			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, selection.Error(), next))
+			return c.fail(args.JSON, id, workSelectionError(selection, workspace, team))
 		}
 		var apiErr *userauth.Error
 		if errors.As(err, &apiErr) {
@@ -489,4 +488,9 @@ func repeatedDelta(args contextcli.Args) bool {
 		}
 	}
 	return false
+}
+
+func workSelectionError(selection *standalonecli.WorkOptionError, workspace, team string) *contextcli.CLIError {
+	next := fmt.Sprintf("riido work options %s --workspace %s --team-id %s 로 목록을 조회하고 id:<ID>를 지정하세요", selection.Kind, workspace, team)
+	return contextcli.Fail(contextcli.CodeUsage, selection.Error(), next)
 }

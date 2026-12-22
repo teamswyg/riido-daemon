@@ -67,6 +67,10 @@ func (c contextIO) runWorkBatch(raw []string) error {
 }
 
 func (c contextIO) batchFailure(id string, a contextcli.Args, result standalonecli.WorkBatchResult, err error) error {
+	var selection *standalonecli.WorkOptionError
+	if errors.As(err, &selection) {
+		return c.fail(a.JSON, id, workSelectionError(selection, a.Workspace, a.Value("--team-id")))
+	}
 	if len(result.Items) == 0 && errors.Is(err, userapi.ErrConflict) {
 		return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeConflict, "일괄 변경 대상이나 버전이 미리보기와 다릅니다", "같은 요청 키로 --dry-run을 다시 실행하세요"))
 	}
