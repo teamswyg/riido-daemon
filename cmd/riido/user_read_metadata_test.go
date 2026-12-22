@@ -119,3 +119,16 @@ func TestCommentsWithinBudget(t *testing.T) {
 		}
 	}
 }
+
+func TestBudgetWhenOtherSectionsOmitted(t *testing.T) {
+	id, ws, tm := strings.Repeat("a", 21), strings.Repeat("w", 21), strings.Repeat("t", 21)
+	page := map[string]any{"workspaceId": ws, "teamId": tm, "resourceId": id, "resourceKind": "component", "schemaVersion": "riido-read-comments.v2", "version": "sha256:" + strings.Repeat("v", 64), "status": "empty", "parentCommentId": nil, "items": []any{}, "limit": 1, "complete": true, "page": 1, "nextPage": nil}
+	work := map[string]any{"id": id, "summary": strings.Repeat("한", 900), "comments": page}
+	data := map[string]any{"rootId": id, "works": []any{work}, "teamId": tm, "workspaceId": ws}
+	sel := readSelection{budget: 1000, url: "https://staging.v2.app.riido.io/" + ws + "/teams/NH/tasks/" + id, include: []string{"detail", "body", "relations", "comments"}}
+	out, e := sel.project("context", data)
+	raw, _ := json.Marshal(out)
+	if e != nil || utf8.RuneCount(raw) > 1000 || out["complete"] != false || out["truncated"] != true || out["comments_complete"] != true || !strings.Contains(string(raw), `"items":[]`) || len(out["omitted"].([]map[string]any)) != 3 {
+		t.Fatal(string(raw), e)
+	}
+}

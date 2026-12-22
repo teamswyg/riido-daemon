@@ -54,9 +54,11 @@ func TestWorkBatchDuplicateWithoutLogin(t *testing.T) {
 
 func TestWorkConflictHintsAreCommandSpecific(t *testing.T) {
 	args := contextcli.Args{}
-	conflict := agentExecutionError(args, &userauth.Error{Code: "SESSION_CONFLICT"})
-	if conflict.Code != contextcli.CodeConflict || !strings.Contains(conflict.NextAction, "새 키") {
-		t.Fatal(conflict)
+	for _, code := range []string{"SESSION_CONFLICT", "WORK_CHANGE_CONFLICT"} {
+		conflict := agentExecutionError(args, &userauth.Error{Code: code})
+		if conflict.Code != contextcli.CodeConflict || !strings.Contains(conflict.NextAction, "새 키") {
+			t.Fatal(conflict)
+		}
 	}
 	if !strings.Contains(workReadError(args, userapi.ErrPermission).NextAction, "--locator-version") || strings.Contains(userAuthErrorFor(args, userapi.ErrPermission).NextAction, "--locator-version") {
 		t.Fatal("locator hint outside work reads")
