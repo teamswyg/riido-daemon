@@ -78,7 +78,7 @@ func (a *Actor) stopProgressDelivery(task *runningTask) {
 
 // An unused worker has no timers and can be interrupted by the claim context.
 func (a *Actor) queueProgressDelivery(ctx context.Context, task *runningTask, ev agentbridge.Event) bool {
-	if task.handle == nil || task.terminalResult != nil || !plainDeliveryEvent(ev) {
+	if task.handle == nil || task.terminalResult != nil || !displayDeliveryEvent(ev) {
 		return false
 	}
 	if task.delivery == nil {
