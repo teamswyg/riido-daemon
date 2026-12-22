@@ -1,11 +1,12 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/teamswyg/riido-daemon/internal/cliui"
+	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/standalonecli"
 )
 
@@ -26,20 +27,15 @@ func (c contextIO) loginNotice(jsonOut bool, message string) {
 	if !term.Interactive {
 		return
 	}
-	fmt.Fprintf(c.stderr, "%s %s\n", term.Accent("›"), message)
+	fmt.Fprintf(c.stderr, "%s %s\n", term.ApprovalSignal("next"), message)
 }
 
-// announcingBrowser reports a successfully opened approval page.
-func (c contextIO) announcingBrowser(jsonOut bool, open func(context.Context, string) error) func(context.Context, string) error {
-	if !c.loginNoticeTerminal(jsonOut).Interactive {
-		return open
-	}
-	return func(ctx context.Context, address string) error {
-		if err := open(ctx, address); err != nil {
-			return err
+// Only flows that keep the terminal waiting for authorization use this notice.
+func (c contextIO) approvalWaitNotice(jsonOut bool) func() {
+	return func() {
+		if !jsonOut {
+			c.signal("waiting", "브라우저에서 승인하면 자동으로 이어집니다. 대기를 중단하려면 Ctrl+C를 누르세요.")
 		}
-		c.loginNotice(jsonOut, "브라우저에서 승인 화면을 열었어요. 승인하면 자동으로 이어져요 (취소: Ctrl+C)")
-		return nil
 	}
 }
 
@@ -57,7 +53,13 @@ func renderLoginResult(w io.Writer, term cliui.Terminal, result standalonecli.Lo
 	if account == "" {
 		account = result.Identity.ID
 	}
-	fmt.Fprintf(w, "%s 로그인했어요: %s\n", term.Symbol("ok"), term.Bold(cliui.Safe(account)))
+	args := contextcli.Args{Options: contextcli.Options{Profile: result.Profile, AuthOrigin: result.AuthOrigin}}
+	if result.Reused {
+		fmt.Fprintf(w, "%s %s 계정으로 이미 로그인되어 있어요.\n", term.ApprovalSignal("done"), term.Bold(cliui.Safe(account)))
+		fmt.Fprintf(w, "  계정을 바꾸려면 %s --reauth 를 실행하세요.\n", browserLoginFollowUp(args))
+	} else {
+		fmt.Fprintf(w, "%s 로그인했어요: %s\n", term.ApprovalSignal("done"), term.Bold(cliui.Safe(account)))
+	}
 	server := apiHost(result.APIOrigin)
 	if result.Profile != "" {
 		server += " (" + result.Profile + ")"
@@ -65,13 +67,18 @@ func renderLoginResult(w io.Writer, term cliui.Terminal, result standalonecli.Lo
 	fmt.Fprintf(w, "  - 서버: %s\n", cliui.Safe(server))
 	fmt.Fprintf(w, "  - 로그인 방식: %s\n", authOriginLabel(result.AuthOrigin))
 	for _, warning := range result.Warnings {
-		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), loginWarningText(warning))
+		fmt.Fprintf(w, "%s %s\n", term.ApprovalSignal("warning"), loginWarningText(warning))
 	}
-	if result.NextAction != "" {
-		fmt.Fprintf(w, "%s %s\n", term.Symbol("warn"), cliui.Safe(result.NextAction))
+	if slices.Contains(result.Warnings, "auth_origin_selection_not_saved") {
+		fmt.Fprintf(w, "\n%s 로그인할 때와 같은 서버 설정으로 계정을 확인하세요.\n  %s\n", term.Accent("→"), userFollowUp(args, "whoami"))
 		return
 	}
-	fmt.Fprintf(w, "\n%s 다음: riido workspace list 로 워크스페이스를 확인하세요\n", term.Accent("→"))
+	if result.NextAction != "" {
+		fmt.Fprintf(w, "%s %s\n", term.ApprovalSignal("warning"), cliui.Safe(result.NextAction))
+		return
+	}
+	next := userFollowUp(args, "workspace list")
+	fmt.Fprintf(w, "\n%s 워크스페이스 확인\n  %s\n", term.Accent("→"), next)
 }
 
 // loginWarningText explains the warnings Service.Login can return; unknown

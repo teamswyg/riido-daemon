@@ -7,6 +7,9 @@ import (
 )
 
 func (c contextIO) runUserRelations(raw []string) error {
+	if len(raw) > 0 && (raw[0] == "add" || raw[0] == "remove") {
+		return c.runWorkRelationChange(raw[0], raw[1:])
+	}
 	requestID := contextcli.NewRequestID()
 	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--locator-version", "--page"}}, true)
 	if cliErr != nil {
@@ -22,13 +25,13 @@ func (c contextIO) runUserRelations(raw []string) error {
 	if args.HasValue("--cursor") || args.HasValue("--page") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "사용자 관계 조회는 페이지 옵션을 지원하지 않습니다", "작업 ID와 팀 ID 또는 표시 키와 워크스페이스/팀 범위를 지정하세요"))
 	}
-	work, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	work, team, cliErr := workDetailTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -36,13 +39,13 @@ func (c contextIO) runUserRelations(raw []string) error {
 	if version, _ := userLocatorVersion(args); version == 2 {
 		rows, err := session.RelationsV2(ctx, userV2Reference(args, work, team))
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "relations": rows}), relationsView(c.stdout, rows))
 	}
 	relations, err := session.Relations(ctx, work, team, args.Workspace)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "relations": relations}), relationsView(c.stdout, relations))
 }

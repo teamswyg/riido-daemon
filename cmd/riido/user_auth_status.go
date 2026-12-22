@@ -38,21 +38,21 @@ func (c contextIO) runUserAuthLocal(raw []string, logout bool) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	if logout {
 		if err := session.Logout(ctx); err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "user_credential": "absent", "logged_out": true, "auth_origin": args.AuthOrigin}),
 			terminalOrJSON(func(w io.Writer, term cliui.Terminal) { renderLogout(w, term, args.AuthOrigin) }))
 	}
 	status, err := session.Status(ctx)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, status),
-		terminalOrJSON(func(w io.Writer, term cliui.Terminal) { renderUserAuthStatus(w, term, status) }))
+		terminalOrJSON(func(w io.Writer, term cliui.Terminal) { renderUserAuthStatus(w, term, status, args) }))
 }

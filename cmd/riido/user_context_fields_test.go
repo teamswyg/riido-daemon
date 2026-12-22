@@ -33,7 +33,7 @@ func TestUserContextPreservesCurrentInspectorFields(t *testing.T) {
 	})
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	if err := runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--json"}); err != nil {
+	if err := runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"}); err != nil {
 		t.Fatal(err)
 	}
 	got := decodeEnvelope(t, h.stdout.Bytes()).Data.(map[string]any)["context"].(map[string]any)["works"].([]any)[0].(map[string]any)

@@ -19,6 +19,10 @@ func (c *Client) formRequest(ctx context.Context, endpoint string, form url.Valu
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Accept", "application/json")
+	kind := form.Get("grant_type")
+	if c.config.Rolling && endpoint == c.config.Endpoints.TokenURL && (kind == refreshRecoveryGrant || kind == sessionRenewalGrant || kind == "authorization_code" && form.Get("installation_signature") != "") {
+		request.Header.Set("Riido-Cli-Session", "rolling-v1")
+	}
 	response, err := c.http.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -32,6 +36,14 @@ func (c *Client) formRequest(ctx context.Context, endpoint string, form url.Valu
 		return failure("INVALID_RESPONSE")
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if kind == sessionRenewalGrant && response.StatusCode == http.StatusBadRequest {
+			var reply struct {
+				Code string `json:"error"`
+			}
+			if json.Unmarshal(body, &reply) == nil && reply.Code == "unsupported_grant_type" {
+				return errUnsupportedSession
+			}
+		}
 		return oauthError(response.StatusCode, body)
 	}
 	if result == nil {
@@ -48,11 +60,20 @@ func oauthError(status int, body []byte) error {
 		Code string `json:"error"`
 	}
 	_ = json.Unmarshal(body, &payload)
+	// Keep provider text private. An unavailable policy is not an expired login.
+	if status == http.StatusServiceUnavailable && payload.Code == "installation_policy_unknown" {
+		return &Error{Code: "INSTALLATION_POLICY_UNKNOWN", StatusCode: status, Retryable: true}
+	}
+	if status == http.StatusForbidden && payload.Code == "installation_blocked" {
+		return &Error{Code: "INSTALLATION_BLOCKED", StatusCode: status}
+	}
+	// A transient response cannot establish revocation, even if a proxy
+	// or upstream returned a conflicting OAuth error in its body.
+	if status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError {
+		return &Error{Code: "HTTP_ERROR", StatusCode: status, Retryable: true}
+	}
 	if payload.Code == "invalid_grant" || payload.Code == "invalid_token" {
 		return &Error{Code: "REAUTH_REQUIRED", StatusCode: status}
-	}
-	if status >= 500 || status == 429 {
-		return &Error{Code: "HTTP_ERROR", StatusCode: status, Retryable: true}
 	}
 	return &Error{Code: "REQUEST_REJECTED", StatusCode: status}
 }

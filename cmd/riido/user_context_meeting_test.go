@@ -35,7 +35,7 @@ func TestUserContextIncludesAuthorizedMeetingSnapshotWithoutFollowingItsRelation
 	})
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	if err := runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--json"}); err != nil {
+	if err := runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"}); err != nil {
 		t.Fatal(err)
 	}
 	data := decodeEnvelope(t, h.stdout.Bytes()).Data.(map[string]any)
@@ -61,7 +61,7 @@ func TestUserContextRejectsMeetingWhosePermissionChangedAfterSelection(t *testin
 	})
 	h := newContextHarness(t, nil)
 	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-	if got := exitCodeOf(t, runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--json"})); got != 4 {
+	if got := exitCodeOf(t, runContext(h.io, []string{"get", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"})); got != 4 {
 		t.Fatalf("exit=%d", got)
 	}
 	if calls != 2 || strings.Contains(h.stdout.String(), "private meeting title") || strings.Contains(h.stdout.String(), `"context"`) {

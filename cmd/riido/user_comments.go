@@ -12,9 +12,12 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		return c.runUserScopeComments(sub, raw)
 	}
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--comment-id", "--page", "--locator-version"}, AllowLimit: sub == workCommandComments}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--comment-id", "--view", "--page", "--locator-version"}, AllowLimit: sub == workCommandComments}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
+	}
+	if !validReadView(args) {
+		return c.fail(args.JSON, contextcli.NewRequestID(), contextcli.Fail(contextcli.CodeUsage, "--view compact 또는 full을 선택하세요", "riido work comments --help"))
 	}
 	if args.Help {
 		printWorkUsage(c.stderr)
@@ -36,7 +39,7 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
@@ -45,17 +48,24 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 	if sub == workCommandComments {
 		page, err := session.Comments(ctx, work, team, pagination, args.Workspace)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		data["comments"], data["meta"] = page.Comments, page.Meta
 		render = commentsView(c.stdout, page)
 	} else {
 		replies, err := session.Replies(ctx, work, team, parent, args.Workspace)
 		if err != nil {
-			return c.fail(args.JSON, requestID, userAuthError(err))
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		data["replies"] = replies
 		render = repliesView(c.stdout, replies)
+	}
+	if args.Value("--view") == "compact" {
+		for _, k := range []string{"comments", "replies"} {
+			if data[k] != nil {
+				data[k] = compactComments(data[k])
+			}
+		}
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, data), render)
 }
@@ -85,7 +95,7 @@ func userCommentArguments(sub workCommand, args contextcli.Args) (work, team, pa
 		pagination.Limit = args.Value("--limit")
 	}
 	if !pagination.Valid() {
-		cliErr = contextcli.Fail(contextcli.CodeUsage, "페이지는 양의 int32 정수, limit은 1~100이며 offset은 int32 범위여야 합니다", "riido work comments <ID> --team-id <TEAM-ID> --page 1 --limit 20")
+		cliErr = contextcli.Fail(contextcli.CodeUsage, "페이지와 조회 개수를 양의 정수로 지정하고 32비트 정수 범위를 확인하세요", "riido work comments <ID> --team-id <TEAM-ID> --page 1 --limit 20")
 	}
 	return work, team, parent, pagination, cliErr
 }

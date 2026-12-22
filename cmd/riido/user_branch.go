@@ -27,20 +27,23 @@ func (c contextIO) runUserBranch(raw []string) error {
 	if len(args.Positionals) != 1 || args.HasValue("--cursor") {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "작업 키, ID 또는 URL 한 개가 필요합니다", "riido work branch --help"))
 	}
-	id, team, cliErr := userWorkTarget(args, args.Positionals[0])
+	id, team, cliErr := relatedWorkTarget(args, args.Positionals[0])
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	version, _ := userLocatorVersion(args)
+	version, err := relatedReadVersion(ctx, session, &args, id, team)
+	if err != nil {
+		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
 	name, err := session.Branch(ctx, userapi.WorkReferenceRequest{Reference: id, TeamID: team, WorkspaceID: args.Workspace, LocatorVersion: version})
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
 	if !validGitBranchName(name) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeDataIntegrity, "작업에 저장된 Git 브랜치명을 사용할 수 없습니다", "Riido에서 이 작업의 브랜치명을 확인하세요"))

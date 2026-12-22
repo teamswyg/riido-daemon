@@ -20,10 +20,24 @@ func runResource(c contextIO, raw []string) error {
 		}
 		return nil
 	}
+	switch raw[0] {
+	case "add-link":
+		return c.runResourceChange("ADD_LINK", raw[1:])
+	case "remove-link":
+		return c.runResourceChange("REMOVE_LINK", raw[1:])
+	case "upload":
+		return c.runResourceChange("UPLOAD", raw[1:])
+	}
+	if raw[0] == "delete" {
+		return c.runResourceDelete(raw[1:])
+	}
+	if raw[0] == "download" {
+		return c.runResourceDownload(raw[1:])
+	}
 	if raw[0] != "list" {
 		return c.fail(wantsJSON(raw), requestID, contextcli.Fail(contextcli.CodeUsage, "지원하지 않는 resource 하위 명령입니다", "riido resource list --help"))
 	}
-	args, cliErr := c.parseUserWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--page", "--budget"}}, true)
+	args, cliErr := c.parseUserWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--team-id", "--locator-version", "--page", "--budget"}}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -40,23 +54,30 @@ func runResource(c contextIO, raw []string) error {
 	if slices.ContainsFunc([]string{"--cursor", "--page", "--budget"}, args.HasValue) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported, "자료 목록은 범위·페이지 옵션을 지원하지 않습니다", "작업 ID와 팀 ID 또는 표시 키와 워크스페이스/팀 범위를 지정하세요. 큰 메타데이터는 같은 버전으로 자동 이어 읽습니다"))
 	}
-	work, team, cliErr := userWorkTarget(args, args.Value("--work"))
+	if args.WorkURL != nil && args.WorkURL.Kind != "task" && args.WorkURL.Kind != "subtask" {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "작업 URL이 필요합니다", "프로젝트와 목표는 work get으로 조회하세요"))
+	}
+	work, team, cliErr := relatedWorkTarget(args, args.Value("--work"))
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
-	resources, err := session.Resources(ctx, work, team, args.Workspace)
+	version, err := relatedReadVersion(ctx, session, &args, work, team)
+	if err != nil {
+		return c.fail(args.JSON, requestID, workReadError(args, err))
+	}
+	resources, err := session.ResourcesForWork(ctx, work, team, args.Workspace, version)
 	var limitErr *userapi.ResourceMetadataLimitError
 	if errors.As(err, &limitErr) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeIncomplete, "메타데이터가 자동 목록 조립 한도(16 MiB)를 넘었습니다", userWorkBodyHint(work, team, args.Workspace, limitErr.Version)))
 	}
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "resources": resources})
 	if !resources.Complete {
@@ -66,6 +87,11 @@ func runResource(c contextIO, raw []string) error {
 }
 
 func printResourceUsage(w io.Writer) {
+	fmt.Fprintln(w, "  "+resourceAddLinkUsage)
+	fmt.Fprintln(w, "  "+resourceRemoveLinkUsage)
+	fmt.Fprintln(w, "  "+resourceUploadUsage)
+	fmt.Fprintln(w, "  "+resourceDownloadUsage)
+	fmt.Fprintln(w, "  "+resourceDeleteUsage)
 	fmt.Fprintln(w, "  riido resource list --work <ID> --team-id <TEAM-ID> [--json]   (user stored links, attachments and Figma; no external content fetch)")
 	fmt.Fprintln(w, "  riido resource list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (configured scope defaults supported; both scopes intersect)")
 	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported, exit 8.")

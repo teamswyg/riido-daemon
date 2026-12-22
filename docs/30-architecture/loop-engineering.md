@@ -4,7 +4,7 @@
 
 - loop count: `88`
 - registered loop files: `88`
-- evidence items: `188`
+- evidence items: `190`
 - open gaps: `0`
 - phase coverage: `observe=88/88`, `hypothesis=88/88`, `execute=88/88`, `evaluate=88/88`, `retrospective=88/88`
 
@@ -443,14 +443,15 @@
   - Artifacts: `internal/agentbridge/assignment_interaction_contract.go`, `internal/agentbridge/telemetry_apply.go`, `internal/agentbridge/controlplane/saasplane/terminal_result_metadata.go`, `internal/agentbridge/controlplane/saasplane/terminal_provider_limit.go`
 - Execute: Inject the interaction contract into provider runtime instructions, detect canonical clarification result text on completed provider output, and detect provider exhaustion markers on failed or blocked provider output.
   - Artifacts: `internal/agentbridge/telemetry_runtime_instruction_apply_test.go`, `internal/agentbridge/controlplane/saasplane/saasplane_system_prompt_test.go`, `internal/agentbridge/controlplane/saasplane/needs_input_markers.go`, `internal/agentbridge/controlplane/saasplane/needs_input_completion_test.go`, `internal/agentbridge/controlplane/saasplane/terminal_provider_limit_test.go`
-- Evaluate: Regression tests prove the interaction contract is placed on provider instruction surfaces while both needs_input and provider_limit stay on the existing AgentEventRequest metadata surface.
-  - Artifacts: `internal/agentbridge/telemetry_runtime_instruction_apply_test.go`, `internal/agentbridge/controlplane/saasplane/needs_input_completion_test.go`, `internal/agentbridge/controlplane/saasplane/terminal_provider_limit_test.go`
-- Retrospective: Clarification and provider exhaustion become runtime semantics instead of raw provider text, without adding or changing client-facing endpoints.
+- Evaluate: Regression tests cover the interaction contract on provider instruction surfaces and needs_input, provider_limit, and provider_authentication on the existing AgentEventRequest metadata surface. Authentication failures retain execution diagnostics and the original terminal payload until acknowledgement; they never become clarification waits.
+  - Artifacts: `internal/agentbridge/telemetry_runtime_instruction_apply_test.go`, `internal/agentbridge/controlplane/saasplane/needs_input_completion_test.go`, `internal/agentbridge/controlplane/saasplane/terminal_provider_limit_test.go`, `internal/agentbridge/controlplane/saasplane/terminal_provider_authentication_test.go`
+- Retrospective: Clarification and provider exhaustion become runtime semantics instead of raw provider text, without adding or changing client-facing endpoints. Terminal authentication failures remain failed with assignment_failure_category=provider_authentication; login guidance cannot become needs_input or authorize an automatic retry. Separate terminal authentication regressions preserve execution diagnostics and cover the existing event surface using an in-memory transport.
   - Artifacts: `docs/30-architecture/loop-engineering.md`
 - Evidence:
   - `command`: go test ./internal/agentbridge -run TestApplyRuntimeInstructionContractPlacesByProvider -count=1; proves provider runtime instructions include the assignment interaction contract without client-facing endpoint changes
   - `command`: go test ./internal/agentbridge/controlplane/saasplane -run TestCompleteTaskReportsNeedsInputWithoutCompletingAssignment -count=1; proves completed clarification output is reported as assignment_result_status=needs_input without endpoint shape changes
   - `command`: go test ./internal/agentbridge/controlplane/saasplane -run TestPlaneCompleteTaskClassifiesProviderLimitFailure -count=1; proves provider token, quota, rate-limit, and cloud-credit exhaustion is reported as assignment_failure_category=provider_limit without endpoint shape changes
+  - `command`: go test ./internal/agentbridge/controlplane/saasplane -run 'TestCompleteTaskReportsAuthenticationWithoutChangingExecutionEvidence|TestAuthenticationClassificationPreservesOtherTerminalOutcomes' -count=1; proves authentication failures remain failed instead of needs_input, preserve execution evidence and lease-scoped terminal retries, and use the existing assignment event metadata
 
 ### knowledge-coverage-breakdown
 
@@ -989,7 +990,7 @@
 - Hypothesis: A small README page manifest can make repository handoff knowledge executable without changing daemon runtime behavior.
   - Artifacts: `docs/readme/readme-pages.riido.json`
 - Execute: Generate README handoff markdown from page fragments and source checks that anchor CLI, provider, installer, and task-source facts.
-  - Artifacts: `tools/readmedocs`, `.github/workflows/readme-docs.yml`
+  - Artifacts: `tools/readmedocs`, `.github/workflows/readme-docs.yml`, `scripts/riido-cli-qa/release_guide.py`, `.github/workflows/cli-release-guide.yml`
 - Evaluate: The verifier rejects generated doc drift, missing source anchors, missing page fragments, and missing public CI evidence upload.
   - Artifacts: `scripts/architecture-docs/tool-checks.sh`, `scripts/architecture-docs/required-files.sh`, `tools/knowledgecoverage`
 - Retrospective: README support pages become generated evidence surfaces, leaving migration history and roadmap as explicit manual debt.
@@ -997,6 +998,7 @@
 - Evidence:
   - `command`: go run ./tools/readmedocs -check-doc -evidence-out /tmp/readme-docs.json; proves README handoff docs are generated and source anchors remain present
   - `workflow`: .github/workflows/readme-docs.yml; proves public CI uploads README handoff evidence
+  - `workflow`: .github/workflows/cli-release-guide.yml; proves The release check records the verified production and staging CLI versions, supported features and example count. A mismatch or incomplete check fails the job.
 
 ### release-artifact-docs
 

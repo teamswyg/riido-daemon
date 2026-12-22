@@ -11,7 +11,7 @@ import (
 
 func (c contextIO) runUserMeeting(raw []string) error {
 	requestID := contextcli.NewRequestID()
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id"}, AllowLimit: true})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, UseWorkspace: true, Values: []string{"--team-id", "--include-body", "--view"}, AllowLimit: true})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), requestID, cliErr)
 	}
@@ -25,13 +25,55 @@ func (c contextIO) runUserMeeting(raw []string) error {
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	meeting, err := session.Meeting(ctx, q)
 	if err != nil {
-		return c.fail(args.JSON, requestID, userAuthError(err))
+		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
+	}
+	if args.Value("--view") == "full" {
+		links := []userapi.MeetingLink{}
+		for p := 1; ; p++ {
+			part, e := session.MeetingLinks(ctx, userapi.MeetingLinksRequest{WorkspaceID: args.Workspace, TeamID: q.TeamID, MeetingID: q.MeetingID, Page: p, Limit: 100}, p == 1)
+			if e != nil {
+				return c.fail(args.JSON, requestID, userAuthErrorFor(args, e))
+			}
+			if p == 1 {
+				meeting.LinkedComponents = part.Linked
+				meeting.IsOnline = part.Online
+				if part.DocumentID != nil {
+					meeting.Document = &userapi.MeetingDocument{ID: *part.DocumentID, TiptapDocumentID: part.TiptapDocumentID}
+				}
+				meeting.Description = part.Description
+				if !q.OmitBody {
+					// Preserve cursor-based reads for partial bodies. Never expose a
+					// truncated document as a complete provider snapshot.
+					if b := meeting.Body; meeting.Document != nil && b != nil && b.Complete != nil && *b.Complete && (b.Status == "available" || b.Status == "empty") {
+						meeting.Document.Content = &b.Content
+					}
+				}
+			}
+			links = append(links, part.Items...)
+			if part.NextPage == nil {
+				break
+			}
+		}
+		meeting.WebLinks = &links
+		sub, e := session.Subscription(ctx, userapi.SubscriptionTarget{Workspace: args.Workspace, Team: q.TeamID, ID: q.MeetingID, Kind: "meeting"}, nil)
+		if e != nil {
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, e))
+		}
+		meeting.NotificationSubscribed = &sub
+	}
+	if q.OmitBody {
+		meeting.OmitBody()
+	} else if args.Value("--view") == "compact" && !args.HasValue("--include-body") {
+		meeting.Body = nil
+		meeting.ContentPage = nil
+		meeting.AlternateBody = nil
+		meeting.DescriptionBody = nil
 	}
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "meeting": meeting})
 	if meeting.Status == "partial" {
@@ -44,14 +86,14 @@ func (c contextIO) runUserMeeting(raw []string) error {
 }
 
 func userMeetingArguments(args contextcli.Args) (userapi.MeetingReadRequest, *contextcli.CLIError) {
-	q := userapi.MeetingReadRequest{BoardCursor: args.Cursor, BoardLimit: 100}
+	q := userapi.MeetingReadRequest{OmitBody: args.Value("--include-body") == "false", BoardCursor: args.Cursor, BoardLimit: 100}
 	bad := func() (userapi.MeetingReadRequest, *contextcli.CLIError) {
-		return userapi.MeetingReadRequest{}, contextcli.Fail(contextcli.CodeUsage, "미팅·팀 ID와 올바른 보드 페이지가 필요합니다", "riido meeting get <ID> --team-id <TEAM-ID> [--cursor CURSOR] [--limit 1..200]")
+		return userapi.MeetingReadRequest{}, contextcli.Fail(contextcli.CodeUsage, "미팅 ID, 팀 ID, 보기 옵션과 페이지를 확인하세요. full에는 워크스페이스가 필요합니다", "riido meeting get <ID> --team-id <TEAM-ID> [--cursor CURSOR] [--limit 1..200]")
 	}
-	if len(args.Positionals) != 1 {
+	if len(args.Positionals) != 1 || !validBodyView(args) || args.Value("--view") == "full" && args.Workspace == "" {
 		return bad()
 	}
-	if args.HasValue("--workspace") {
+	if args.HasValue("--workspace") && args.Value("--view") != "full" {
 		return userapi.MeetingReadRequest{}, contextcli.Fail(contextcli.CodeUnsupported, "미팅 조회에는 실제 팀 ID를 지정하세요", "--workspace 대신 --team-id를 사용하세요")
 	}
 	var err *contextcli.CLIError
@@ -77,4 +119,8 @@ func userMeetingArguments(args contextcli.Args) (userapi.MeetingReadRequest, *co
 		return bad()
 	}
 	return q, nil
+}
+
+func validBodyView(a contextcli.Args) bool {
+	return validReadView(a) && (!a.HasValue("--include-body") || a.Value("--include-body") == "true" || a.Value("--include-body") == "false")
 }

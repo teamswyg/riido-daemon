@@ -6,6 +6,7 @@
 
 **이 문서가 Provider 어댑터 포트 / process · session · run lifecycle / adapter ACL 출력 타입(`ProviderEventDraft`) / cancel · resume · needs-input 처리의 SSOT다.**
 
+- Desktop activates muse and gemini_google only after a verified download and authenticated ACP session. Managed executables are isolated from PATH, Gemini CLI and Antigravity. Gemini selection requires an account-advertised Gemini model before prompting. Prefer the current advertised Gemini variant for runtime-default. Match family options with session/set_config_option and full availableModels IDs with session/set_model, even when the session exposes both lists.
 - 책임: provider 를 “어떻게 실행하는가” 의 도메인 모델. Provider port interface, process / session / run 의 lifecycle, adapter ACL 변환 규칙, draft 생성 책임.
 - 비책임: provider 가 “무엇을 할 수 있는가” 의 정적 모델은 public `riido-contracts` 의 `docs/20-domain/provider-capability.md` (C3)가 소유한다.
 - 어느 task 를 어느 runtime 이 claim 하는가는 [`runtime-scheduling.md`](../runtime-scheduling.md) (C5)가 소유한다.

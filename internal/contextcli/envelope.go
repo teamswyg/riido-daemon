@@ -44,6 +44,9 @@ func NewEnvelope(requestID string, data any) Envelope {
 // FailureEnvelope returns an envelope that carries only err.
 func FailureEnvelope(requestID string, err *CLIError) Envelope {
 	env := NewEnvelope(requestID, nil)
+	if err.Reason != "" {
+		env.Warnings = append(env.Warnings, Warning{Code: err.Reason, Message: err.Message})
+	}
 	env.Error = &Error{
 		Code:       err.Code,
 		Message:    err.Message,

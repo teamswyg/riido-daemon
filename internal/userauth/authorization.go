@@ -20,12 +20,15 @@ type callbackResult struct {
 }
 
 type Authorization struct {
+	offered               []string
+	additional            []Credential
 	URL                   string
 	RedirectURI           string
 	client                *Client
 	verifier, state, host string
 	result                chan callbackResult
 	server                *http.Server
+	listener              net.Listener
 	ctx                   context.Context
 	cancel                context.CancelFunc
 	closeOnce             sync.Once
@@ -56,7 +59,7 @@ func (c *Client) beginAuthorization(ctx context.Context, desktop *desktopAuthori
 		return nil, failure("AUTH_CALLBACK")
 	}
 	authCtx, cancel := context.WithTimeout(ctx, c.config.AuthTimeout)
-	a := &Authorization{client: c, state: state, verifier: verifier, host: listener.Addr().String(), result: make(chan callbackResult, 1), ctx: authCtx, cancel: cancel, desktop: desktop}
+	a := &Authorization{client: c, state: state, verifier: verifier, host: listener.Addr().String(), listener: listener, result: make(chan callbackResult, 1), ctx: authCtx, cancel: cancel, desktop: desktop}
 	a.RedirectURI = "http://" + a.host + "/callback"
 	u, _ := url.Parse(c.config.Endpoints.AuthorizeURL)
 	q := u.Query()

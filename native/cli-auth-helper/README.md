@@ -93,9 +93,9 @@ context (`kSecUseAuthenticationContext`), so a command asks for Touch ID or the
 password once instead of once per keychain access. `confirm` in a session is
 that same single confirmation. A noninteractive request is refused with
 `INTERACTION_REQUIRED` inside a session. The session ends on stdin EOF (also on
-CLI exit), after 64 requests or after 10 minutes; the context is invalidated on
+CLI exit), after 128 requests or after 10 minutes; the context is invalidated on
 exit. A failed or cancelled round trip kills the helper, and the next request
-starts a new session with a new confirmation. `--no-input` commands and other
+normally starts a new session with a new confirmation. Optional workspace renewals only use the original verified session and stop if it closes. `--no-input` commands and other
 callers keep the one-request-per-process mode with interaction forbidden.
 
 ### Release bundle metadata

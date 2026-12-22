@@ -12,11 +12,6 @@ func (r *sessionRunner) finalResult() agentbridge.Result {
 	if finalResult.SessionID == "" {
 		finalResult.SessionID = strings.TrimSpace(r.cfg.Request.ResumeSessionID)
 	}
-	// A fresh session that stopped at provider login has no task history; do not
-	// report it as the provider session a later follow-up should resume.
-	if finalResult.ProviderAuthRequired && strings.TrimSpace(r.cfg.Request.ResumeSessionID) == "" {
-		finalResult.SessionID = ""
-	}
 	finalResult.Usage = r.state.Usage
 	if finalResult.Workdir == "" {
 		finalResult.Workdir = r.cfg.Spawn.Dir

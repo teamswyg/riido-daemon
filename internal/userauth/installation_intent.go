@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -18,7 +19,7 @@ type installationIntent struct {
 	KeyFingerprint string `json:"key_fingerprint"`
 }
 
-func (c *Client) createBoundInstallationIntent(ctx context.Context, key InstallationKey, query url.Values, workspace, parent string) (installationIntent, error) {
+func (c *Client) createBoundInstallationIntent(ctx context.Context, key InstallationKey, query url.Values, workspace, parent string, optional []string) (installationIntent, error) {
 	var result installationIntent
 	payload := map[string]string{"key_algorithm": key.Algorithm, "public_key": key.PublicKey}
 	if workspace != "" {
@@ -35,6 +36,10 @@ func (c *Client) createBoundInstallationIntent(ctx context.Context, key Installa
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.config.Resource+"/oauth/cli/installation-intents", bytes.NewReader(body))
 	if err != nil {
 		return result, failure("INVALID_CONFIG")
+	}
+	if len(optional) > 0 {
+		// A v1 server ignores this header and keeps the required scope alone.
+		request.Header.Set("X-Riido-Workspace-Scopes", strings.Join(optional, " "))
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")

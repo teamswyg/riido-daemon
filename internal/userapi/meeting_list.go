@@ -4,6 +4,7 @@ import "context"
 
 const (
 	meetingListQuery    = `query RiidoCLIMeetingList($componentId:String!,$teamId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId){schemaVersion rootId teamId status selection{relatedMeetingLimit} meetings{id teamId reasons{kind relation source}}}}`
+	meetingListQueryV2  = `query RiidoCLIMeetingList($componentId:String!,$teamId:String!,$workspaceId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId,workspaceId:$workspaceId,locatorVersion:2){schemaVersion workspaceId rootId teamId status selection{relatedMeetingLimit} meetings{id teamId reasons{kind relation source}}}}`
 	meetingSummaryQuery = `query RiidoCLIMeetingSummary($meetingId:String!,$teamId:String!){getMeetingReadScope(meetingId:$meetingId,teamId:$teamId,boardLimit:1){id teamId status summary{id kind title}}}`
 )
 
@@ -27,6 +28,7 @@ type MeetingListRow struct {
 }
 
 type meetingListScope struct {
+	WorkspaceID   string                  `json:"workspaceId"`
 	SchemaVersion string                  `json:"schemaVersion"`
 	RootID        string                  `json:"rootId"`
 	TeamID        string                  `json:"teamId"`
@@ -36,16 +38,33 @@ type meetingListScope struct {
 }
 
 func (r Reader) Meetings(ctx context.Context, workID, teamID string) (*MeetingList, error) {
+	return r.meetingsFor(ctx, workID, teamID, "")
+}
+
+func (r Reader) MeetingsInWorkspace(ctx context.Context, l WorkLocator) (*MeetingList, error) {
+	if !l.valid() || l.TeamID == nil {
+		return nil, ErrInvalidRequest
+	}
+	return r.meetingsFor(ctx, l.ID, *l.TeamID, l.WorkspaceID)
+}
+
+func (r Reader) meetingsFor(ctx context.Context, workID, teamID, workspace string) (*MeetingList, error) {
 	if workID == "" || teamID == "" {
 		return nil, ErrInvalidResponse
 	}
 	var data struct {
 		Scope *meetingListScope `json:"getComponentReadScope"`
 	}
-	if err := r.read(ctx, meetingListQuery, map[string]string{"componentId": workID, "teamId": teamID}, &data); err != nil {
+	query := meetingListQuery
+	vars := map[string]string{"componentId": workID, "teamId": teamID}
+	if workspace != "" {
+		vars["workspaceId"] = workspace
+		query = meetingListQueryV2
+	}
+	if err := r.read(ctx, query, vars, &data); err != nil {
 		return nil, err
 	}
-	if !validMeetingListScope(data.Scope, workID, teamID) {
+	if !validMeetingListScopeFor(data.Scope, workID, teamID, workspace) {
 		return nil, ErrInvalidResponse
 	}
 	result := &MeetingList{WorkID: workID, TeamID: teamID, ContextStatus: data.Scope.Status, SelectionLimit: data.Scope.Selection.RelatedMeetingLimit, MaxDepth: 1, Meetings: []MeetingListRow{}}
@@ -59,8 +78,12 @@ func (r Reader) Meetings(ctx context.Context, workID, teamID string) (*MeetingLi
 	return result, nil
 }
 
-func validMeetingListScope(scope *meetingListScope, workID, teamID string) bool {
-	if scope == nil || scope.SchemaVersion != ReadScopeSchemaVersion || scope.RootID != workID || scope.TeamID != teamID || scope.Selection == nil || scope.Selection.RelatedMeetingLimit != 5 || scope.Meetings == nil || len(scope.Meetings) > 5 || (scope.Status != "available" && scope.Status != "partial") {
+func validMeetingListScopeFor(scope *meetingListScope, workID, teamID, workspace string) bool {
+	schema := ReadScopeSchemaVersion
+	if workspace != "" {
+		schema = "riido-read-scope.v2"
+	}
+	if scope == nil || scope.WorkspaceID != workspace || scope.SchemaVersion != schema || scope.RootID != workID || scope.TeamID != teamID || scope.Selection == nil || scope.Selection.RelatedMeetingLimit != 5 || scope.Meetings == nil || len(scope.Meetings) > 5 || (scope.Status != "available" && scope.Status != "partial") {
 		return false
 	}
 	seen := map[string]bool{}

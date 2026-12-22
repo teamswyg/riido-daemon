@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"strings"
 	"testing"
 
@@ -29,16 +28,15 @@ func TestLoginResultTerminalView(t *testing.T) {
 	}
 }
 
-// Off a terminal (and with --json) login prints no progress lines and the
-// browser opener is passed through untouched.
+// Login progress stays off pipes and JSON output.
 func TestLoginNoticesStayOffPipes(t *testing.T) {
 	var stderr bytes.Buffer
 	c := contextIO{stderr: &stderr}
 	c.loginNotice(false, "x")
-	opened := false
-	open := c.announcingBrowser(false, func(context.Context, string) error { opened = true; return nil })
-	if err := open(context.Background(), "https://example.com"); err != nil || !opened || stderr.Len() != 0 {
-		t.Fatalf("pipe notices: opened=%v stderr=%q", opened, stderr.String())
+	c.approvalWaitNotice(false)()
+	c.approvalWaitNotice(true)()
+	if stderr.Len() != 0 {
+		t.Fatalf("unexpected progress on pipe: %q", stderr.String())
 	}
 	if c.loginNoticeTerminal(true).Interactive {
 		t.Fatal("--json must stay plain")

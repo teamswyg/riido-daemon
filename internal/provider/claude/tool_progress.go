@@ -34,6 +34,7 @@ func (d *protocolDriver) observeToolActivity(raw agentbridge.RawEvent, events []
 	for _, e := range events {
 		switch e.Kind {
 		case agentbridge.EventToolCallStarted:
+			d.observeSilentToolStart(raw, e.Tool)
 			if e.Tool.ID == "" {
 				continue
 			}
@@ -45,8 +46,10 @@ func (d *protocolDriver) observeToolActivity(raw agentbridge.RawEvent, events []
 			}
 		case agentbridge.EventToolCallCompleted, agentbridge.EventToolCallFailed:
 			delete(d.activeTools, e.Tool.ID)
+			d.finishSilentTool(e.Tool.ID)
 		case agentbridge.EventResult:
 			d.activeTools = nil
+			d.silentTools = nil
 		case agentbridge.EventLifecycle, agentbridge.EventSessionIdentified,
 			agentbridge.EventTextDelta, agentbridge.EventThinkingDelta,
 			agentbridge.EventToolCallDelta, agentbridge.EventToolApprovalNeeded,

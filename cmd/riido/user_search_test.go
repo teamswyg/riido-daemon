@@ -142,3 +142,39 @@ func TestAgentSearchGivesModeSpecificNextAction(t *testing.T) {
 		t.Fatalf("expected agent guidance before IPC: %s", h.stdout.String())
 	}
 }
+
+func TestWorkSearchFiltersHTTP(t *testing.T) {
+	calls := 0
+	service := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Query     string
+			Variables struct {
+				Options struct {
+					Mode                                string
+					TeamIDs, ProjectIDs, ComponentTypes []string
+					IsDone                              *bool
+					IncludeSnippet                      bool
+				}
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		o := body.Variables.Options
+		if !strings.Contains(body.Query, "options:$options") || !strings.Contains(body.Query, "snippet") || o.Mode != "all" || !o.IncludeSnippet || len(o.TeamIDs) != 2 || len(o.ProjectIDs) != 1 || len(o.ComponentTypes) != 2 || o.IsDone == nil || *o.IsDone {
+			t.Fatal("missing search filters")
+		}
+		calls++
+		fmt.Fprint(w, `{"data":{"searchWorkspaceWork":{"schemaVersion":"riido-work-search.v1","workspaceId":"workspace-one","query":"hello","limit":1,"complete":true,"nextCursor":null,"items":[]}}}`)
+	})
+	h := newContextHarness(t, nil)
+	h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
+	args := []string{"search", "--workspace", "workspace-one", "--query", "hello", "--limit", "1", "--json", "--team-ids", "one,two", "--project-ids", "p1", "--component-types", "task,subtask", "--include-snippet", "--search-mode", "all", "--is-done", "false"}
+	if err := runWork(h.io, args); err != nil || calls != 1 {
+		t.Fatalf("filtered search: %v %s", err, h.stdout.Bytes())
+	}
+	args[len(args)-1] = "invalid"
+	if err := runWork(h.io, args); err == nil || calls != 1 {
+		t.Fatal("invalid search contacted server")
+	}
+}

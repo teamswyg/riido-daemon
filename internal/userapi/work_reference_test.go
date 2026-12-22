@@ -78,3 +78,36 @@ func TestWorkReferenceErrorsAndInvalidInput(t *testing.T) {
 		}
 	}
 }
+
+func TestRetiredWorkspaceKeysInLegacyReferences(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, reference, keys string
+		valid                       bool
+	}{
+		{"project-alias", "project", "SC-1", `"key":null,"keyNumber":null`, true},
+		{"milestone-alias", "milestone", "SC-1", `"key":null,"keyNumber":null`, true},
+		{"empty-key-strings", "project", "SC-1", `"key":"","keyNumber":""`, false},
+		{"missing-both", "project", "SC-1", `"title":"legacy"`, false},
+		{"missing-key", "project", "SC-1", `"keyNumber":null`, false},
+		{"missing-number", "milestone", "SC-1", `"key":null`, false},
+		{"mixed-pair", "milestone", "SC-1", `"key":"","keyNumber":null`, false},
+		{"task", "task", "SC-1", `"key":null,"keyNumber":null`, false},
+		{"subtask", "subtask", "SC-1", `"key":null,"keyNumber":null`, false},
+		{"wrong-key", "project", "SC-1", `"key":"SC-2","keyNumber":"2"`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, calls := referenceReader(t, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v1","workspaceId":"workspace-one","teamId":"team-one","id":"work-one","componentType":"`+tc.kind+`",`+tc.keys+`}}}`)
+			got, err := r.ResolveWorkReference(t.Context(), WorkReferenceRequest{Reference: tc.reference, WorkspaceID: "workspace-one", TeamID: "team-one"})
+			if *calls != 1 {
+				t.Fatalf("lookups = %d", *calls)
+			}
+			if tc.valid {
+				if err != nil || got.ID != "work-one" || got.Key != "" || got.KeyNumber != "" {
+					t.Fatalf("reference = %+v, error = %v", got, err)
+				}
+			} else if !errors.Is(err, ErrInvalidResponse) {
+				t.Fatalf("expected invalid response, got %v", err)
+			}
+		})
+	}
+}

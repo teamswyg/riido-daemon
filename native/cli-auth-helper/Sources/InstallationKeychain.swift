@@ -69,6 +69,18 @@ struct ProtectedInstallationKeyStore: InstallationKeyStore {
                         validate: { try proof.validate() })
     }
 
+    func signTerminalDecision(_ proof: TerminalDecisionProof) throws -> Data {
+        try proof.validate()
+        return try sign(scope: proof.scope, reason: proof.reason, message: { try proof.message(publicKey: $0) },
+                        validate: { try proof.validate() })
+    }
+
+    func signSameDeviceRecovery(_ proof: SameDeviceRecoveryProof) throws -> Data {
+        try proof.validate()
+        return try sign(scope: proof.scope, message: { try proof.message(publicKey: $0) },
+                        validate: { try proof.validate() })
+    }
+
     func signTransferRepairProof(_ proof: InstallationTransferRepairProof) throws -> Data {
         try proof.validate()
         return try sign(scope: proof.scope, message: { try proof.message(publicKey: $0) },
@@ -93,9 +105,9 @@ struct ProtectedInstallationKeyStore: InstallationKeyStore {
                         validate: { try proof.validate(now: Date()) })
     }
 
-    private func sign(scope: InstallationScope, message makeMessage: (Data) throws -> Data,
+    private func sign(scope: InstallationScope, reason: String? = nil, message makeMessage: (Data) throws -> Data,
                       validate: () throws -> Void) throws -> Data {
-        let (context, owned) = installationContext()
+        let (context, owned) = installationContext(reason: reason)
         defer { if owned { context.invalidate() } }
         let matches = try find(scope: scope, context: context)
         if matches.isEmpty { throw HelperFailure.notFound }
@@ -120,10 +132,10 @@ struct ProtectedInstallationKeyStore: InstallationKeyStore {
         // never matched, reused or deleted.
         Data(("io.riido.cli.installation.v2." + scope.storageKey).utf8)
     }
-    private func installationContext() -> (LAContext, Bool) {
-        if let session = currentAuthenticationSession { return (session.context, false) }
+    private func installationContext(reason: String? = nil) -> (LAContext, Bool) {
+        if reason == nil, let session = currentAuthenticationSession { return (session.context, false) }
         let context = LAContext()
-        context.localizedReason = "Verify the Riido CLI installation for your sign-in."
+        context.localizedReason = reason ?? "Verify the Riido CLI installation for your sign-in."
         context.touchIDAuthenticationAllowableReuseDuration = 0
         return (context, true)
     }

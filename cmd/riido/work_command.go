@@ -10,10 +10,14 @@ import (
 type workCommand string
 
 const (
+	workCommandTrash     workCommand = "trash"
+	workCommandReceipt   workCommand = "receipt"
 	workCommandCreate    workCommand = "create"
 	workCommandUpdate    workCommand = "update"
 	workCommandStart     workCommand = "start"
 	workCommandDone      workCommand = "done"
+	workCommandPreview   workCommand = "delete-preview"
+	workCommandDelete    workCommand = "delete"
 	workCommandArchive   workCommand = "archive"
 	workCommandRestore   workCommand = "restore"
 	workCommandGet       workCommand = "get"
@@ -43,8 +47,24 @@ func runWork(c contextIO, args []string) error {
 		return c.runContextRead(agentExplicitWorkCall(sub), args[1:])
 	}
 	switch sub {
-	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandArchive, workCommandRestore:
+	case "convert":
+		return workConvert.run(c, args[1:])
+	case "priorities", "changes", "browse":
+		return c.runInspect(string(sub), args[1:])
+	case "templates", "template":
+		return c.runWorkTemplates(sub, args[1:])
+	case workCommandCreate, workCommandUpdate, workCommandStart, workCommandDone, workCommandTrash, workCommandArchive, workCommandRestore:
 		return c.runUserWorkChange(sub, args[1:])
+	case "move":
+		return c.runWorkMove(args[1:])
+	case "batch":
+		return c.runWorkBatch(args[1:])
+	case workCommandReceipt:
+		return c.runWorkReceipt(args[1:])
+	case workCommandDelete:
+		return c.runDeletionConfirmation(args[1:])
+	case workCommandPreview:
+		return c.runDeletionPreview(args[1:])
 	case workCommandOptions:
 		return c.runUserWorkOptions(args[1:])
 	case workCommandList, workCommandMine:

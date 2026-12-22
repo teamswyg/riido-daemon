@@ -51,6 +51,9 @@ func TestUserWorkspaceLocatorV2Commands(t *testing.T) {
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
 			args := append(append([]string{}, tc.args...), "--workspace", "workspace-one", "--locator-version", "2", "--json")
+			if tc.name == "tree" || tc.name == "activity" || tc.name == "relations" || tc.name == "work" {
+				args = append(append([]string{}, tc.args...), "--workspace", "workspace-one", "--json")
+			}
 			if err := runWork(h.io, args); err != nil {
 				t.Fatal(err, h.stdout.String())
 			}
@@ -200,6 +203,77 @@ func TestUserContextProjectKeysStayVisibleInV1(t *testing.T) {
 						t.Fatal(out.String())
 					}
 				})
+			}
+		}
+	}
+}
+
+func TestUserProjectDetailEditTime(t *testing.T) {
+	const stamp = "2026-12-10T08:30:00.123456Z"
+	for _, kind := range []string{"project", "milestone"} {
+		t.Run(kind, func(t *testing.T) {
+			calls := 0
+			service := commentService(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				var q struct{ Query string }
+				if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+					t.Fatal(err)
+				}
+				switch {
+				case strings.Contains(q.Query, "resolveCLIWorkReference"):
+					fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":null,"id":"work-one","key":"","keyNumber":"","componentType":%q}}}`, kind)
+				case strings.Contains(q.Query, "getComponent(") && strings.Contains(q.Query, "updatedAt"):
+					fmt.Fprintf(w, `{"data":{"getComponent":{"schemaVersion":"riido-work-detail.v2","workspaceId":"workspace-one","ownerTeamId":null,"canEdit":true,"id":"work-one","componentType":%q,"title":"target","updatedAt":%q,"componentMembers":[],"componentLabels":[]}}}`, kind, stamp)
+				default:
+					t.Error("unexpected detail refresh", q.Query)
+				}
+			})
+			h := newContextHarness(t, nil)
+			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
+			if err := runWork(h.io, []string{"get", "work-one", "--workspace", "workspace-one", "--locator-version", "2", "--json"}); err != nil || calls != 2 {
+				t.Fatal(err, calls, h.stderr.String(), h.stdout.String())
+			}
+			var got struct{ Data struct{ Work userapi.WorkV2 } }
+			if err := json.Unmarshal(h.stdout.Bytes(), &got); err != nil || got.Data.Work.UpdatedAt != stamp {
+				t.Fatal(err, h.stdout.String())
+			}
+			work := got.Data.Work
+			var out bytes.Buffer
+			renderWorkDetailView(&out, cliui.Terminal{Interactive: true, Width: 40}, work.Work, &work)
+			if !strings.Contains(out.String(), "--expected-updated-at "+stamp) || strings.Contains(out.String(), "work options") {
+				t.Fatal(out.String())
+			}
+			for _, action := range []string{"edit", "archive", "restore"} {
+				preview := newContextHarness(t, nil)
+				args := []string{action, work.ID, "--workspace", work.WorkspaceID, "--expected-updated-at", work.UpdatedAt, "--dry-run", "--json"}
+				if action == "edit" {
+					args = append(args, "--title", "new")
+				}
+				if err := runProjectManagement(preview.io, kind, args); err != nil {
+					t.Fatal(action, err, preview.stderr.String())
+				}
+				var payload struct {
+					Data struct {
+						Change struct{ ExpectedUpdatedAt string }
+					}
+				}
+				if err := json.Unmarshal(preview.stdout.Bytes(), &payload); err != nil || payload.Data.Change.ExpectedUpdatedAt != stamp {
+					t.Fatal(action, err, preview.stdout.String())
+				}
+			}
+		})
+	}
+}
+
+func TestUserProjectDetailLegacyTime(t *testing.T) {
+	for _, kind := range []string{"project", "milestone", "task", "subtask"} {
+		for _, stamp := range []string{"2026-12-10T08:30:00.123Z", "", "invalid", "2026-12-10T08:30:00.000000Z"} {
+			var out bytes.Buffer
+			renderWorkView(&out, cliui.Terminal{Width: 80}, userapi.Work{ComponentType: kind, UpdatedAt: stamp})
+			project := kind == "project" || kind == "milestone"
+			exact := strings.HasSuffix(stamp, ".000000Z")
+			if strings.Contains(out.String(), "--expected-updated-at ") != (project && exact) || strings.Contains(out.String(), "riido work options "+kind+"s --workspace <WORKSPACE-ID> --with-updated-at") != (project && !exact) {
+				t.Fatal(kind, stamp, out.String())
 			}
 		}
 	}

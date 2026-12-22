@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 )
 
-const resourcesQuery = `query RiidoCLIResources($componentId:String!,$teamId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId){schemaVersion rootId teamId status works{id kind teamId reasons{kind relation source} links{id title url} attachments{id fileName fileLocation} figma{id url fileKey nodeId} partsStatus{name status complete} contentPage{` + readBodyFields + `}}}}`
+const (
+	resourcesQuery   = `query RiidoCLIResources($componentId:String!,$teamId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId){schemaVersion rootId teamId status works{id kind teamId reasons{kind relation source} links{id title url} attachments{id fileName fileLocation} figma{id url fileKey nodeId} partsStatus{name status complete} contentPage{` + readBodyFields + `}}}}`
+	resourcesQueryV2 = `query RiidoCLIResources($componentId:String!,$teamId:String!,$workspaceId:String!){getComponentReadScope(componentId:$componentId,teamId:$teamId,workspaceId:$workspaceId,locatorVersion:2){schemaVersion workspaceId rootId teamId status works{id kind workspaceId teamId reasons{kind relation source} links{id title url} attachments{id fileName fileLocation} figma{id url fileKey nodeId} partsStatus{name status complete} contentPage{` + readBodyFields + `}}}}`
+)
 
 type ResourceLink struct {
 	ID    string  `json:"id"`
@@ -38,7 +41,18 @@ type Resources struct {
 }
 
 func (r Reader) Resources(ctx context.Context, id, teamID string) (*Resources, error) {
-	m, err := r.readWorkMetadata(ctx, id, teamID, resourcesQuery, []string{"links", "attachments", "figma"})
+	return r.resourcesFor(ctx, id, teamID, nil)
+}
+
+func (r Reader) ResourcesInWorkspace(ctx context.Context, l WorkLocator) (*Resources, error) {
+	if !l.valid() || l.TeamID == nil {
+		return nil, ErrInvalidRequest
+	}
+	return r.resourcesFor(ctx, l.ID, *l.TeamID, &l)
+}
+
+func (r Reader) resourcesFor(ctx context.Context, id, teamID string, l *WorkLocator) (*Resources, error) {
+	m, err := r.readWorkMetadata(ctx, id, teamID, l, resourcesQuery, []string{"links", "attachments", "figma"})
 	if err != nil {
 		return nil, err
 	}

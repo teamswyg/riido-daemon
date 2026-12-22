@@ -41,6 +41,18 @@ func (a *Authorization) exchange(ctx context.Context, code string) (Credential, 
 	if a.desktop != nil {
 		return a.client.desktopToken(ctx, form)
 	}
+	if len(a.offered) > 0 {
+		var response selectionResponse
+		if err := a.client.formRequest(ctx, a.client.config.Endpoints.TokenURL, form, &response); err != nil {
+			return Credential{}, err
+		}
+		primary, others, err := response.credentials(proof.Scope, a.offered)
+		if err != nil {
+			return Credential{}, err
+		}
+		a.additional = others
+		return primary, nil
+	}
 	return a.client.token(ctx, form)
 }
 

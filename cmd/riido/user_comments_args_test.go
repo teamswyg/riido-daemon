@@ -22,7 +22,7 @@ func TestUserCommentArgumentsFailBeforeProtectedStorage(t *testing.T) {
 		{"offset-overflow", []string{"comments", "work-one", "--team-id", "team-one", "--page", "214748365", "--limit", "20"}, 2},
 		{"limit-zero", []string{"comments", "work-one", "--team-id", "team-one", "--limit", "0"}, 2},
 		{"limit-empty", []string{"comments", "work-one", "--team-id", "team-one", "--limit="}, 2},
-		{"limit-too-large", []string{"comments", "work-one", "--team-id", "team-one", "--limit", "101"}, 2},
+		{"limit-too-large", []string{"comments", "work-one", "--team-id", "team-one", "--limit", "2147483648"}, 2},
 		{"cursor", []string{"comments", "work-one", "--team-id", "team-one", "--cursor", "opaque"}, 8},
 		{"empty-cursor", []string{"comments", "work-one", "--team-id", "team-one", "--cursor="}, 8},
 		{"reply-missing-parent", []string{"replies", "work-one", "--team-id", "team-one"}, 2},

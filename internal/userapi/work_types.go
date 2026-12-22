@@ -1,9 +1,14 @@
 package userapi
 
+import "encoding/json"
+
 type WorkStatus struct {
-	ID         string `json:"id"`
-	StatusName string `json:"statusName"`
-	StatusType string `json:"statusType"`
+	StatusOrder  *int            `json:"statusOrder,omitempty"`
+	StatusColor  *string         `json:"statusColor,omitempty"`
+	ColorPalette json.RawMessage `json:"colorPalette,omitempty"`
+	ID           string          `json:"id"`
+	StatusName   string          `json:"statusName"`
+	StatusType   string          `json:"statusType"`
 }
 
 type WorkMember struct {
@@ -27,8 +32,9 @@ type WorkTeamMember struct {
 }
 
 type WorkWorkspaceProfile struct {
-	Nickname string `json:"nickname"`
-	Status   string `json:"status"`
+	Avatar   json.RawMessage `json:"avatar,omitempty"`
+	Nickname string          `json:"nickname"`
+	Status   string          `json:"status"`
 }
 
 type WorkLabel struct {
@@ -38,6 +44,9 @@ type WorkLabel struct {
 }
 
 type WorkLabelInfo struct {
-	ID        string `json:"id"`
-	LabelName string `json:"labelName"`
+	LabelOrder   *int            `json:"labelOrder,omitempty"`
+	LabelColor   *string         `json:"labelColor,omitempty"`
+	ColorPalette json.RawMessage `json:"colorPalette,omitempty"`
+	ID           string          `json:"id"`
+	LabelName    string          `json:"labelName"`
 }

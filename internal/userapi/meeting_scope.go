@@ -13,7 +13,11 @@ func (r Reader) Meeting(ctx context.Context, q MeetingReadRequest) (ReadMeeting,
 	var data struct {
 		Meeting *ReadMeeting `json:"getMeetingReadScope"`
 	}
-	if err := r.read(ctx, meetingScopeQuery, q, &data); err != nil {
+	query := meetingScopeQuery
+	if q.OmitBody {
+		query = strings.Replace(query, "id teamId status summary", "documentMetadata{id tiptapDocumentId contentChars} id teamId status summary", 1)
+	}
+	if err := r.read(ctx, query, q, &data); err != nil {
 		return ReadMeeting{}, err
 	}
 	if !validReadMeeting(data.Meeting, q) {

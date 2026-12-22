@@ -3,6 +3,7 @@ package contextcli
 const (
 	CLIInstallationLinkIPCSchema        = "riido-cli-device-link-ipc.v1"
 	IPCMethodCLITransferConfirm         = "cli_installation_transfer_confirm"
+	IPCMethodCLIInstallationLinkReady   = "cli_installation_link_ready"
 	IPCMethodCLIInstallationLinkInfo    = "cli_installation_link_info"
 	IPCMethodCLIInstallationLinkConfirm = "cli_installation_link_confirm"
 )

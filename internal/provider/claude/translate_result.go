@@ -13,11 +13,11 @@ func translateResult(raw agentbridge.RawEvent) []agentbridge.Event {
 	if stringField(mapField(raw.Payload, "origin"), "kind") == "task-notification" {
 		return nil
 	}
-	result := claudeResult(raw)
 	var out []agentbridge.Event
-	// A login failure ran no model turn: its session holds no task history and
-	// must not be pinned as resumable for a later follow-up.
-	if id := stringField(raw.Payload, "session_id"); id != "" && !result.ProviderAuthRequired {
+	result := claudeResult(raw)
+	// A login rejection can allocate a fresh ID even for --resume. It does
+	// not confirm native history and must not replace the requested session.
+	if id := stringField(raw.Payload, "session_id"); id != "" && !claudeResultRequiresLogin(raw) {
 		out = append(out, agentbridge.Event{Kind: agentbridge.EventSessionIdentified, SessionID: id})
 	}
 	if usage, ok := raw.Payload["usage"].(map[string]any); ok {
@@ -29,10 +29,12 @@ func translateResult(raw agentbridge.RawEvent) []agentbridge.Event {
 
 func claudeResult(raw agentbridge.RawEvent) agentbridge.Result {
 	isError := boolField(raw.Payload, "is_error")
-	rawOutput := stringField(raw.Payload, "result")
-	output := normalizeClaudeErrorMessage(rawOutput)
+	output := normalizeClaudeErrorMessage(stringField(raw.Payload, "result"))
 	errText := stringField(raw.Payload, "error")
 	status := claudeResultStatus(wireResultSubtype(stringField(raw.Payload, "subtype")), isError)
+	if claudeResultRequiresLogin(raw) {
+		return agentbridge.Result{Status: status, Output: claudeAuthRecoveryMessage, Error: claudeAuthRecoveryMessage}
+	}
 	if status != agentbridge.ResultCompleted && errText == "" {
 		if messages, ok := raw.Payload["errors"].([]any); ok {
 			var parts []string
@@ -50,15 +52,11 @@ func claudeResult(raw agentbridge.RawEvent) agentbridge.Result {
 	if status != agentbridge.ResultCompleted && errText == "" {
 		errText = "claude result: " + stringField(raw.Payload, "subtype")
 	}
-	// A login failure stops before any model turn, so its session is unusable.
-	authRequired := status != agentbridge.ResultCompleted &&
-		(isClaudeAuthError(rawOutput) || isClaudeAuthError(errText))
 	// Preserve the native result detail; runtime summaries are separately bounded.
 	return agentbridge.Result{
-		Status:               status,
-		Output:               output,
-		Error:                errText,
-		ProviderAuthRequired: authRequired,
+		Status: status,
+		Output: output,
+		Error:  errText,
 	}
 }
 

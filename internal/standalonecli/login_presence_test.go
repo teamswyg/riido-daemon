@@ -62,13 +62,14 @@ func TestNewAndReplacementLoginConfirmBeforeBrowserAndAPI(t *testing.T) {
 					w.WriteHeader(http.StatusNotFound)
 				}
 			})
+			service.onApprovalWait = func() { store.order = append(store.order, "wait-notice") }
 			open := service.openBrowser
 			service.openBrowser = func(ctx context.Context, address string) error {
 				store.order = append(store.order, "browser")
 				return open(ctx, address)
 			}
 			result, err := service.Login(context.Background())
-			want := []string{"status", "installation-key", "/oauth/cli/installation-intents", "browser", "installation-proof", "/oauth/token", "/graphql", "save"}
+			want := []string{"status", "installation-key", "/oauth/cli/installation-intents", "browser", "wait-notice", "installation-proof", "/oauth/token", "/graphql", "save"}
 			if present {
 				want = append(want, "/oauth/revoke")
 			}

@@ -29,7 +29,11 @@ func resultProblems(results []CheckResult, prefix string) []problem {
 	var problems []problem
 	for _, result := range results {
 		if !result.Pass {
-			problems = append(problems, problem{Message: prefix + ": " + result.Name})
+			message := prefix + ": " + result.Name
+			if result.Detail != "" {
+				message += ": " + result.Detail
+			}
+			problems = append(problems, problem{Message: message})
 		}
 	}
 	return problems

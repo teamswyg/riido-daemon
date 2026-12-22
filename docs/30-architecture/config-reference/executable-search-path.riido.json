@@ -10,7 +10,7 @@
   "search_order": [
     {"order": 1, "name": "process PATH", "summary": "standalone executables preserve process PATH order before augmented directories; app-managed helpers remain fallbacks unless explicitly pinned", "source_checks": ["process-path-first", "lookpath-first"], "behavior": "path_order"},
     {"order": 2, "name": "login-shell PATH", "summary": "user login-shell PATH is read once per process and skipped safely when unavailable", "source_checks": ["login-shell-read", "login-shell-cache", "login-shell-timeout"]},
-    {"order": 3, "name": "well-known install dirs", "summary": "Windows native .local/bin, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS app-managed Codex/Claude executable directories are appended", "source_checks": ["windows-native-user", "well-known-homebrew", "well-known-user", "well-known-provider", "node-version-manager", "macos-app-resources", "chatgpt-bundled-codex-test", "desktop-app-only-test", "claude-ready-runtime-test"]}
+    {"order": 3, "name": "well-known install dirs", "summary": "Windows native .local/bin and WinGet command links, Homebrew, local user bins, language toolchain bins, provider bins, Node version manager bins, and macOS app-managed Codex/Claude executable directories are appended", "source_checks": ["windows-native-user", "windows-winget-links", "well-known-homebrew", "well-known-user", "well-known-provider", "node-version-manager", "macos-app-resources", "chatgpt-bundled-codex-test", "desktop-app-only-test", "claude-ready-runtime-test"]}
   ],
   "rules": [
     {"name": "override pins executable", "summary": "RIIDO_<PROVIDER>_PATH resolves only that file", "source_checks": ["override-only"], "behavior": "override_only"},
@@ -27,6 +27,7 @@
     {"name": "login-shell-read", "file": "internal/agentbridge/detectutil/search_dirs.go", "contains": "collector.addDirs(loginShellPATHDirs())"},
     {"name": "login-shell-cache", "file": "internal/agentbridge/detectutil/login_shell_path_test.go", "contains": "TestLoginShellPATHDirsCached"},
     {"name": "login-shell-timeout", "file": "internal/agentbridge/detectutil/constants.go", "contains": "loginShellPATHTimeout = 3 * time.Second"},
+    {"name": "windows-winget-links", "file": "internal/agentbridge/detectutil/windows_dirs.go", "contains": "WinGet"},
     {"name": "well-known-homebrew", "file": "internal/agentbridge/detectutil/well_known_dirs.go", "contains": "\"/opt/homebrew/bin\", \"/opt/homebrew/sbin\""},
     {"name": "well-known-user", "file": "internal/agentbridge/detectutil/well_known_dirs.go", "contains": "filepath.Join(home, \".local\", \"bin\")"},
     {"name": "well-known-provider", "file": "internal/agentbridge/detectutil/well_known_dirs.go", "contains": "filepath.Join(home, \".claude\", \"bin\")"},
@@ -48,6 +49,7 @@
   "assertions": [
     "explicit provider executable overrides are pins and fail closed",
     "minimal daemon PATH is widened for unset overrides",
+    "Windows Claude Code installed by WinGet is found in the same terminal through command links or the registered portable install location",
     "Windows native Claude Code is found in .local/bin even when process PATH predates installation",
     "macOS daemon discovery accepts app-managed Codex and ready native Claude helpers after standalone CLI candidates",
     "app discovery preserves the native provider auth/config homes and does not install providers",

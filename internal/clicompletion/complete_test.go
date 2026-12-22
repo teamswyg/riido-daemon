@@ -43,6 +43,10 @@ func TestShellCursorPrefixAndQuotes(t *testing.T) {
 		{"riido work search --query $(touch sentinel) --f", nil},
 		{"riido work search --query `touch sentinel` --f", nil},
 		{"riido work get > file --f", nil},
+		{"riido-staging work ge", []string{"work", "ge"}},
+		{"/usr/bin/riido-staging.exe work ", []string{"work", ""}},
+		{"riido-staging work search --query $(touch sentinel) --f", nil},
+		{"riido-staging-custom work ge", nil},
 	} {
 		if got := ShellWords(tc.line); !reflect.DeepEqual(got, tc.want) {
 			t.Fatalf("%q: got %q want %q", tc.line, got, tc.want)

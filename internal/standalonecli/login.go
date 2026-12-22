@@ -10,6 +10,7 @@ import (
 )
 
 type LoginResult struct {
+	Reused        bool             `json:"reused,omitempty"`
 	Mode          string           `json:"mode"`
 	Authenticated bool             `json:"authenticated"`
 	APIOrigin     string           `json:"api_origin"`
@@ -18,6 +19,39 @@ type LoginResult struct {
 	Identity      userapi.Identity `json:"identity"`
 	Warnings      []string         `json:"warnings,omitempty"`
 	NextAction    string           `json:"next_action,omitempty"`
+}
+
+// ResumeBrowserLogin never starts an approval or replaces a grant. Only a
+// missing or expired login should cause the caller to request a new one.
+func (s *Service) ResumeBrowserLogin(ctx context.Context) (LoginResult, error) {
+	if s.authOrigin != userauth.AuthOriginBrowser {
+		return LoginResult{}, userapi.ErrInvalidRequest
+	}
+	present, err := s.store.Status(ctx)
+	if err != nil || !present {
+		return LoginResult{}, err
+	}
+	var identity userapi.Identity
+	err = s.manager.WithLoginSession(ctx, s.authOrigin, func(client userauth.SessionReadClient, accountID string) error {
+		reader := s.reader
+		reader.Client = client
+		current, err := reader.Whoami(ctx)
+		if err != nil {
+			return err
+		}
+		if current.ID != accountID {
+			return userapi.ErrInvalidResponse
+		}
+		identity = current
+		return nil
+	})
+	if errors.Is(err, userauth.ErrNotAuthenticated) || errors.Is(err, userauth.ErrReauthRequired) || errors.Is(err, userapi.ErrAuthentication) {
+		return LoginResult{}, nil
+	}
+	if err != nil {
+		return LoginResult{}, err
+	}
+	return LoginResult{Reused: true, Mode: "user", Authenticated: true, APIOrigin: s.origin, AuthOrigin: s.authOrigin, Identity: identity}, nil
 }
 
 func (s *Service) Login(ctx context.Context) (LoginResult, error) {

@@ -12,7 +12,13 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-const sessionUsage = "riido session <link|heartbeat|release|push> --work <KEY|ID> [--workspace <ID>] [--thread-id <ID>] [--lease-id <ID>] [--summary <TEXT>] [--wait] [--idempotency-key <KEY>] [--dry-run] [--json]"
+const sessionUsage = "riido session <link|heartbeat|release|push> --work <KEY|ID> [--workspace <ID>] [--thread-id <ID>] [--lease-id <ID>] [--summary <TEXT>] [--wait] [--once] [--idempotency-key <KEY>] [--dry-run] [--json]"
+
+// Background renewals must stay silent. An explicit one-time extension is
+// interactive only when the caller can confirm at a foreground terminal.
+func sessionRequiresNoInput(args contextcli.Args, action string) bool {
+	return args.NoInput || args.JSON || action == "heartbeat" && (!args.Bool("--once") || args.Bool("--dry-run"))
+}
 
 func runExternalSession(c contextIO, raw []string) error {
 	id := contextcli.NewRequestID()
@@ -25,7 +31,7 @@ func runExternalSession(c contextIO, raw []string) error {
 	if action != "link" && action != "heartbeat" && action != "release" && action != "push" {
 		return fail(contextcli.Fail(contextcli.CodeUsage, "외부 세션 명령을 확인하세요", sessionUsage))
 	}
-	args, usageErr := c.parseCPWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--thread-id", "--lease-id", "--idempotency-key", "--summary"}, Bools: []string{"--dry-run", "--wait"}, UseWorkspace: true})
+	args, usageErr := c.parseCPWorkArgs(raw[1:], contextcli.ArgSpec{Values: []string{"--work", "--thread-id", "--lease-id", "--idempotency-key", "--summary"}, Bools: []string{"--dry-run", "--wait", "--once"}, UseWorkspace: true})
 	if usageErr != nil {
 		return fail(usageErr)
 	}
@@ -53,12 +59,14 @@ func runExternalSession(c contextIO, raw []string) error {
 	if c.environment().Mode == contextcli.ModeAgent {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "외부 세션 변경은 사용자 터미널의 브라우저 승인이 필요합니다", "사용자 터미널에서 --no-input 없이 실행하세요"))
 	}
-	if action == "heartbeat" {
-		args.NoInput = true
+	args.NoInput = sessionRequiresNoInput(args, action)
+	once := args.Bool("--once") && !dry
+	if once && !c.canDecide(args) {
+		return fail(contextcli.Fail(contextcli.CodeUsage, "개인 터미널에서 외부 세션 작업을 확인하세요.", sessionUsage))
 	}
 	s, err := c.openUserSession(args)
 	if err != nil {
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	timeout := args.Timeout
 	if !dry && !args.HasValue("--timeout") {
@@ -66,10 +74,20 @@ func runExternalSession(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	if once {
+		label := map[string]string{"link": "세션 연결", "heartbeat": "연결 연장", "release": "연결 해제", "push": "실행 정보 전송"}[raw[0]]
+		if label == "" {
+			return fail(contextcli.Fail(contextcli.CodeUsage, "세션 작업을 확인하세요.", sessionUsage))
+		}
+		s = s.WithOneTimeConfirmation(c.confirmDecision(ctx, fmt.Sprintf("작업 %q에 %s 작업을 한 번 허용할까요? (y/N)", work, label), false))
+	}
 	out, err := s.ChangeExternalSession(ctx, args.Workspace, work, team, args.Value("--thread-id"), action, key, lease, summary, dry, wait)
+	if isDecisionError(err) {
+		return c.decisionError(err)
+	}
 	if err != nil {
 		if out.Job != nil {
-			pollErr := jobCommandError(err)
+			pollErr := jobCommandError(args, err)
 			pollErr.NextAction = "이미 접수된 작업을 다시 확인하세요: riido job status " + out.Job.ID
 			return fail(pollErr)
 		}
@@ -89,7 +107,7 @@ func runExternalSession(c contextIO, raw []string) error {
 				return fail(contextcli.Fail(contextcli.CodeUnavailable, "세션 변경 결과를 확인할 수 없습니다", "같은 요청으로 --idempotency-key "+key+"를 지정해 재시도하세요"))
 			}
 		}
-		return fail(userAuthError(err))
+		return fail(userAuthErrorFor(args, err))
 	}
 	var data any = out
 	if out.Job != nil {

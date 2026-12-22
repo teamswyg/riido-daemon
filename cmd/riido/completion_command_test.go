@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/teamswyg/riido-daemon/internal/clicompletion"
+	"github.com/teamswyg/riido-daemon/internal/cliinstallation"
 )
 
 func TestCompletionRootHelp(t *testing.T) {
@@ -94,8 +95,8 @@ func TestCompletionDoesNotRecommendUnsupportedUserOptions(t *testing.T) {
 	}{
 		{[]string{"auth", "login", "--"}, []string{"--desktop", "--with-token", "--workspace", "--team", "--token"}},
 		{[]string{"work", "tree", "--"}, []string{"--page", "--limit", "--cursor", "--budget"}},
-		{[]string{"meeting", "list", "--"}, []string{"--page", "--limit", "--cursor", "--budget"}},
-		{[]string{"thread", "list", "--"}, []string{"--cursor", "--page", "--budget"}},
+		{[]string{"meeting", "list", "--"}, []string{"--cursor", "--budget"}},
+		{[]string{"thread", "list", "--"}, []string{"--page", "--budget"}},
 		{[]string{"work", "comments", "--"}, []string{"--comment-id"}},
 		{[]string{"work", "body", "--"}, []string{"--board-cursor", "--board-limit"}},
 		{[]string{"serve", "--"}, []string{"--profile", "--json", "--workspace"}},
@@ -118,6 +119,58 @@ func TestCompletionOffersCPWorkKeyScope(t *testing.T) {
 					t.Fatal("key scope missing", root, sub, flag)
 				}
 			}
+		}
+	}
+}
+
+func TestCompletionUsesInstalledChannel(t *testing.T) {
+	original := currentInstallChannel
+	t.Cleanup(func() { currentInstallChannel = original })
+	for _, channel := range []string{"", cliinstallation.ChannelStaging} {
+		currentInstallChannel = func() string { return channel }
+		command := cliinstallation.CommandName(channel)
+		for _, tc := range []struct{ shell, registration string }{
+			{"bash", "complete -F _riido_completion riido"},
+			{"zsh", "compdef _riido riido"},
+			{"fish", "complete --command riido --no-files --arguments '(__riido_complete)'"},
+			{"powershell", "Register-ArgumentCompleter -Native -CommandName riido "},
+		} {
+			t.Run(command+"/"+tc.shell, func(t *testing.T) {
+				h := newContextHarness(t, nil)
+				h.io.getenv = func(string) string { t.Fatal("read environment"); return "" }
+				h.io.configDir = func() (string, error) { t.Fatal("opened settings"); return "", nil }
+				if err := runCompletion(h.io, []string{tc.shell}); err != nil {
+					t.Fatal(err)
+				}
+				script := h.stdout.String()
+				registration := tc.registration
+				if channel == cliinstallation.ChannelStaging {
+					registration = strings.ReplaceAll(registration, " riido", " riido-staging")
+					registration = strings.ReplaceAll(registration, "_riido", "_riido_staging")
+					if strings.Contains(script, " riido ") || strings.Contains(script, " riido\n") {
+						t.Fatal("staging still invokes or registers production")
+					}
+				}
+				if !strings.Contains(script, registration) || !strings.Contains(script, command+" completion __complete") {
+					t.Fatalf("registration or callback does not target %s:\n%s", command, script)
+				}
+				h.stdout.Reset()
+				if err := runCompletion(h.io, []string{tc.shell, "--json"}); err != nil {
+					t.Fatal(err)
+				}
+				if decodeEnvelope(t, h.stdout.Bytes()).Data.(map[string]any)["script"] != script || len(h.daemon.requests) != 0 {
+					t.Fatal("JSON script differs or contacted daemon")
+				}
+			})
+		}
+	}
+}
+
+func TestThreadReadPaginationCompletion(t *testing.T) {
+	for _, sub := range []string{"list", "show"} {
+		choices := clicompletion.Candidates(completionCatalog(), []string{"thread", sub, "--"})
+		if !slices.Contains(choices, "--limit") || !slices.Contains(choices, "--cursor") {
+			t.Fatal(choices)
 		}
 	}
 }

@@ -17,6 +17,7 @@ struct HelperMain {
                                      confirm: { try UserPresenceVerifier().confirm() },
                                      installationKeys: ProtectedInstallationKeyStore())
         handler.accessCache = ProtectedAccessCacheStore()
+        handler.renewalStore = ProtectedAccessCacheStore(service: .renewal)
         let input: Data
         do { input = try readBoundedInput() }
         catch { write(HelperResponse(ok: false, error: .invalid)); return }
@@ -25,7 +26,9 @@ struct HelperMain {
     // One CLI command, one helper process, one OS confirmation. Requests are
     // newline-delimited flat JSON; the session ends on stdin EOF, after
     // sessionRequestLimit requests or after sessionLifetime, whichever first.
-    static let sessionRequestLimit = 64
+    // Refresh recovery needs up to five protected requests for each of
+    // 19 workspace scopes plus the login. Never extend the session lifetime.
+    static let sessionRequestLimit = 128
     static let sessionLifetime: TimeInterval = 600
 
     private static func serveSession() {
@@ -36,6 +39,7 @@ struct HelperMain {
                                      confirm: { try session.ensureVerified() },
                                      installationKeys: ProtectedInstallationKeyStore())
         handler.accessCache = ProtectedAccessCacheStore()
+        handler.renewalStore = ProtectedAccessCacheStore(service: .renewal)
         handler.beforeProtected = { request in
             guard request.interactive else { throw HelperFailure.interactionRequired }
             try session.ensureVerified()

@@ -28,10 +28,20 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 	if m.generation.Load() != generation {
 		return Credential{}, ErrLoggedOut
 	}
+	var rejectedSession string
 	if rejected == "" {
-		if credential, ok := m.cachedAccess(ctx, expectedSession, generation); ok {
-			return credential, nil
+		if grant, ok := m.cachedAccess(ctx, expectedSession, generation); ok {
+			if !grant.Rejected {
+				if usage := activeUsage.Load(); usage != nil {
+					usage.AccessReused.Store(true)
+				}
+				return grant.credential(), nil
+			}
+			rejected, rejectedSession = grant.AccessToken, grant.SessionID
 		}
+	}
+	if fresh, handled, err := m.renewCached(ctx, expectedSession, rejected, generation); handled {
+		return fresh, err
 	}
 	credential, err := m.store.Load(ctx)
 	if err != nil {
@@ -53,13 +63,21 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		return Credential{}, ErrNotAuthenticated
 	}
 	mustRefresh := credential.RefreshRecoverySecret != "" || !credential.ExpiresAt.After(time.Now().Add(15*time.Second))
-	if rejected != "" && rejected == credential.AccessToken {
+	if rejected != "" && rejected == credential.AccessToken && (rejectedSession == "" || rejectedSession == credential.SessionID) {
 		mustRefresh = true
 	}
 	if !mustRefresh {
+		if usage := activeUsage.Load(); usage != nil {
+			usage.AccessReused.Store(true)
+		}
 		m.rememberAccess(ctx, credential)
 		return credential, nil
 	}
+	return m.rotateLocked(ctx, credential, generation)
+}
+
+// Called only with this grant's lock held, after checking its identity.
+func (m *Manager) rotateLocked(ctx context.Context, credential Credential, generation uint64) (Credential, error) {
 	if credential.RefreshToken == "" {
 		if err := m.store.Delete(ctx); err != nil {
 			return Credential{}, storageError(err)
@@ -96,6 +114,9 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		binding := *credential.Binding
 		fresh.Binding = &binding
 	}
+	if fresh.Scope != "" && credential.Scope != "" && fresh.Scope != credential.Scope {
+		return Credential{}, failure("INVALID_RESPONSE")
+	}
 	if fresh.Scope == "" {
 		fresh.Scope = credential.Scope
 	}
@@ -103,6 +124,9 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		// The atomic store contains either the old pending pair or the fresh
 		// credential. Both can recover; revoking here would destroy both.
 		return Credential{}, storageError(err)
+	}
+	if usage := activeUsage.Load(); usage != nil {
+		usage.Refreshed.Store(true)
 	}
 	return fresh, nil
 }

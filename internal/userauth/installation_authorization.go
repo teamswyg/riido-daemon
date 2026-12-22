@@ -20,14 +20,17 @@ func (c *Client) BeginInstallationAuthorization(ctx context.Context, key Install
 	return c.beginInstallation(ctx, key, sign, "", "")
 }
 
-func (c *Client) BeginWorkspaceWriteAuthorization(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string) (*Authorization, error) {
+func (c *Client) BeginWorkspaceWriteAuthorization(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string, optional ...string) (*Authorization, error) {
 	if len(c.config.Scopes) != 1 || !IsWriteScope(c.config.Scopes[0]) || !threadReadID(workspace) || !threadReadID(parent) {
 		return nil, failure("INVALID_CONFIG")
 	}
-	return c.beginInstallation(ctx, key, sign, workspace, parent)
+	if !validOffer(c.config.Scopes[0], optional) {
+		return nil, failure("INVALID_CONFIG")
+	}
+	return c.beginInstallation(ctx, key, sign, workspace, parent, optional...)
 }
 
-func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string) (*Authorization, error) {
+func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sign InstallationSigner, workspace, parent string, optional ...string) (*Authorization, error) {
 	if err := c.validateInstallationConfiguration(key, sign); err != nil {
 		return nil, err
 	}
@@ -37,7 +40,7 @@ func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sig
 	}
 	address, _ := url.Parse(a.URL)
 	query := address.Query()
-	intent, err := c.createBoundInstallationIntent(a.ctx, key, query, workspace, parent)
+	intent, err := c.createBoundInstallationIntent(a.ctx, key, query, workspace, parent, optional)
 	if err != nil {
 		a.Close()
 		return nil, err
@@ -48,6 +51,7 @@ func (c *Client) beginInstallation(ctx context.Context, key InstallationKey, sig
 	}
 	challenge, _ := base64.RawURLEncoding.DecodeString(intent.Challenge)
 	digest := sha256.Sum256(challenge)
+	a.offered = append([]string(nil), optional...)
 	a.installation = &installationAuthorization{sign: sign, proof: InstallationProof{
 		Resource: c.config.Resource, ClientID: c.config.ClientID, Intent: intent.ID,
 		ChallengeHash: hex.EncodeToString(digest[:]), KeyFingerprint: key.KeyFingerprint,
@@ -103,4 +107,22 @@ func (a *Authorization) waitContext() (context.Context, context.CancelFunc) {
 		return context.WithDeadline(a.ctx, time.Unix(a.installation.proof.ExpiresAt, 0))
 	}
 	return context.WithCancel(a.ctx)
+}
+
+// CompleteOneTimeApproval accepts only the state for this pending request.
+// Use the ordinary installation proof and PKCE exchange, including its expiry.
+func (a *Authorization) CompleteOneTimeApproval(ctx context.Context, code, state string) (Credential, error) {
+	a.mu.Lock()
+	if a.used || a.installation == nil || a.desktop != nil || len(a.offered) != 0 || state == "" || state != a.state ||
+		(a.installation.proof.Scope != CommentWriteScope && a.installation.proof.Scope != SessionWriteScope) {
+		a.mu.Unlock()
+		return Credential{}, failure("AUTH_CALLBACK")
+	}
+	a.used = true
+	a.mu.Unlock()
+	defer a.Close()
+	if err := a.ctx.Err(); err != nil {
+		return Credential{}, err
+	}
+	return a.exchange(ctx, code)
 }

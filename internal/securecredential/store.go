@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"sync/atomic"
 )
 
 const (
@@ -25,10 +26,14 @@ var (
 )
 
 type Store struct {
-	HelperPath  string
-	Key         string
-	Interactive bool
-	LockDir     string
+	renewal *renewalSession
+	// ProtectedRequest is an optional per-command flag shared by bound copies.
+	// It records an interactive dispatch, never whether the OS showed a prompt.
+	ProtectedRequest *atomic.Bool
+	HelperPath       string
+	Key              string
+	Interactive      bool
+	LockDir          string
 	// SharedSession lets an interactive command reuse one verified helper
 	// process, so the OS asks for user confirmation once per command.
 	SharedSession   bool
@@ -137,6 +142,19 @@ func (s *Store) call(ctx context.Context, op string, value []byte) (response, er
 	return r, ErrUnavailable
 }
 
+func (s *Store) observeProtectedRequest(op string) {
+	if s.ProtectedRequest == nil || !s.Interactive {
+		return
+	}
+	// Status and cached access operations never require user presence.
+	switch op {
+	case "load", "save", "delete", "confirm", "installation-key", "installation-existing-key", "installation-proof",
+		"installation-device-link-proof", "installation-device-transfer-proof", "installation-device-bootstrap-proof",
+		"installation-repair-proof", "installation-transfer-repair-proof", "installation-same-device-recovery-proof", "installation-terminal-decision-proof":
+		s.ProtectedRequest.Store(true)
+	}
+}
+
 // invoke preserves the same verified, unreaped helper-process boundary for
 // credential operations and typed installation proofs.
 func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, error) {
@@ -148,7 +166,11 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 		return nil, ErrUnavailable
 	}
 	if s.systemTransport != nil {
+		s.observeProtectedRequest(op)
 		return s.systemTransport(ctx, body)
+	}
+	if s.renewal != nil {
+		return s.renewal.invoke(ctx, s, op, body)
 	}
 	verify := s.verify
 	if verify == nil {
@@ -159,20 +181,17 @@ func (s *Store) invoke(ctx context.Context, op string, value []byte) ([]byte, er
 	}
 	run := s.run
 	if run == nil && s.SharedSession && s.Interactive && sessionSupported {
-		conn, err := sharedSession(ctx, s.HelperPath)
+		key := sessionKey(s.HelperPath, op)
+		conn, err := sharedSession(ctx, s.HelperPath, key)
 		if err != nil {
 			return nil, ErrUnavailable
 		}
-		output, err := conn.roundTrip(ctx, body)
-		if err != nil || len(output) > maxMessageBytes {
-			dropSession(s.HelperPath, conn)
-			return nil, helperInvocationError(err)
-		}
-		return output, nil
+		return s.sessionRoundTrip(ctx, key, op, conn, body)
 	}
 	if run == nil {
 		run = runHelper
 	}
+	s.observeProtectedRequest(op)
 	output, err := run(ctx, s.HelperPath, body)
 	if err != nil || len(output) > maxMessageBytes {
 		return nil, helperInvocationError(err)
@@ -210,11 +229,11 @@ func validResponse(op string, r response) bool {
 	switch op {
 	case "load":
 		return present && r.Data.Value != nil && *r.Data.Value != "" || !present && r.Data.Value == nil
-	case "access-load":
+	case "access-load", "session-load":
 		return present && r.Data.Value != nil && *r.Data.Value != ""
-	case "save", "access-save":
+	case "save", "access-save", "session-save":
 		return present && r.Data.Value == nil
-	case "delete", "access-delete":
+	case "delete", "access-delete", "session-delete":
 		return !present && r.Data.Value == nil
 	case "status":
 		return r.Data.Value == nil

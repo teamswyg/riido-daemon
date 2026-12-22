@@ -19,13 +19,14 @@ const acpSessionAuthMarker = "ACP authentication required"
 const sessionAuthBlockTTL = 10 * time.Minute
 
 type sessionAuthBlock struct {
+	activation  string
 	fingerprint string
 	reason      string
 	until       time.Time
 }
 
 func isACPProvider(provider string) bool {
-	return provider == "gemini" || provider == "copilot" || provider == "antigravity"
+	return provider == "gemini" || provider == "copilot" || provider == "antigravity" || provider == "muse" || provider == "gemini_google"
 }
 
 // recordSessionAuthFailure runs in the actor loop when a task's session is done.
@@ -43,7 +44,11 @@ func recordSessionAuthResult(blocks map[string]sessionAuthBlock, caps []Capabili
 		}
 		return
 	}
-	blocks[provider] = sessionAuthBlock{fingerprint: fingerprint, reason: result.Error, until: now.Add(sessionAuthBlockTTL)}
+	activation := ""
+	if idx := capabilityIndexForProvider(caps, provider); idx >= 0 {
+		activation = caps[idx].managedActivation
+	}
+	blocks[provider] = sessionAuthBlock{activation: activation, fingerprint: fingerprint, reason: result.Error, until: now.Add(sessionAuthBlockTTL)}
 	reapplySessionAuthFailures(blocks, caps, now)
 }
 
@@ -51,7 +56,7 @@ func recordSessionAuthResult(blocks map[string]sessionAuthBlock, caps []Capabili
 func reapplySessionAuthFailures(blocks map[string]sessionAuthBlock, caps []Capability, now time.Time) {
 	for provider, block := range blocks {
 		idx := capabilityIndexForProvider(caps, provider)
-		if idx < 0 || !now.Before(block.until) || caps[idx].CapabilityFingerprint != block.fingerprint {
+		if idx < 0 || !now.Before(block.until) || caps[idx].CapabilityFingerprint != block.fingerprint || (caps[idx].Available && caps[idx].managedActivation != "" && caps[idx].managedActivation != block.activation) {
 			delete(blocks, provider)
 			continue
 		}

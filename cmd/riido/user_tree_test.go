@@ -37,7 +37,7 @@ func TestUserTreeAuthenticatedHTTPReceiptAndSafeText(t *testing.T) {
 			})
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			args := []string{"tree", "work-one", "--team-id", "team-one"}
+			args := []string{"tree", "work-one", "--team-id", "team-one", "--locator-version", "1"}
 			if jsonOutput {
 				args = append(args, "--json")
 			}
@@ -87,7 +87,7 @@ func TestUserTreePartialWarningAndHTTPFailures(t *testing.T) {
 			service := commentService(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(tc.status); fmt.Fprint(w, tc.body) })
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			err := runWork(h.io, []string{"tree", "work-one", "--team-id", "team-one", "--json"})
+			err := runWork(h.io, []string{"tree", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"})
 			if tc.exit == 0 {
 				if err != nil {
 					t.Fatal(err)
@@ -116,7 +116,7 @@ func TestUserTreeRejectsUnsupportedScopeBeforeCredentials(t *testing.T) {
 			h := newContextHarness(t, nil)
 			opened := 0
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { opened++; return nil, userapi.ErrAuthentication }
-			err := runWork(h.io, append([]string{"tree", "work-one", "--team-id", "team-one", "--json"}, flags...))
+			err := runWork(h.io, append([]string{"tree", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"}, flags...))
 			want := 8
 			if flags[0] == "--profile" {
 				want = 2

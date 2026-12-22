@@ -69,7 +69,7 @@ func doctorLabel(name string) string {
 	return cliui.Safe(name)
 }
 
-func renderWorkspacesTerminal(w io.Writer, term cliui.Terminal, page *userapi.WorkspaceList) {
+func renderWorkspacesTerminal(w io.Writer, term cliui.Terminal, page *userapi.WorkspaceList, next, use string) {
 	rows := make([][]string, 0, len(page.Items))
 	for _, item := range page.Items {
 		name := cliui.Safe(item.Name)
@@ -83,10 +83,10 @@ func renderWorkspacesTerminal(w io.Writer, term cliui.Terminal, page *userapi.Wo
 		return
 	}
 	_ = term.Table(w, []string{"ID", "이름"}, rows)
-	if page.NextCursor != nil {
-		fmt.Fprintln(w, term.Dim(fmt.Sprintf("다음 페이지: riido workspace list --limit %d --cursor %s", page.Limit, cliui.Safe(*page.NextCursor))))
+	if next != "" {
+		fmt.Fprintln(w, term.Dim("다음 페이지: "+cliui.Safe(next)))
 	}
-	fmt.Fprintln(w, term.Dim("기본으로 쓰려면: riido workspace use <ID>"))
+	fmt.Fprintln(w, term.Dim("기본으로 쓰려면: "+use))
 }
 
 func renderUserAgentsTerminal(w io.Writer, term cliui.Terminal, result any) {

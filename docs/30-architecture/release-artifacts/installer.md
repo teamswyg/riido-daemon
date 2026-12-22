@@ -23,8 +23,7 @@ The installer script:
 Use a specific version with:
 
 ```bash
-RIIDO_DAEMON_VERSION=v0.0.1 \
-curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | sh
+curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_VERSION=v0.1.48 sh
 ```
 
 Install the package the desktop app uses for a channel (`staging`, `latest`) from the CDN with:
@@ -33,7 +32,9 @@ Install the package the desktop app uses for a channel (`staging`, `latest`) fro
 curl -fsSL https://raw.githubusercontent.com/teamswyg/riido-daemon/main/scripts/install-riido-daemon.sh | RIIDO_DAEMON_CHANNEL=staging sh
 ```
 
+- Before public rollout, exercise the macOS desktop installer with a checksum-verified prior release in both flat and managed layouts. Interrupt activation, retry the upgrade, and restore the prior signed package. For account continuity, separately verify the same staging account, existing device link and selected workspace before and after updating through the supported entry point.
 - Channels read the active CDN feeds the desktop app uses: `latest` reads `releases/safe/ai-agent` and `staging` reads `releases/staging-safe/ai-agent`. The legacy `releases/latest` and `releases/staging` prefixes stay frozen.
 - A Linux package with native custody installs the verified CLI, systemd socket and worker, polkit policy and portal launcher together. The user command links to the root-owned image for its release channel. Install the documented system packages first; machines without a user desktop can explicitly select daemon-only installation.
+- The user installer and macOS self-update share an exclusive installation lock. A failed replacement restores the previous package. If recovery itself fails, preserve the recovery directory for manual repair. Use a published GitHub release tag with the installer to return to a previous production version. Reinstall the staging channel to restore the current staging package.
 - Production stays `riido` in `$HOME/.riido/bin` (no channel, or `latest`); such an install removes a staging `INSTALL_CHANNEL` marker left in that directory.
 - `staging` is the test channel (RIID-6036): the same package installs to `$HOME/.riido-staging/libexec` with an `INSTALL_CHANNEL` marker, and only the `riido-staging` link in `$HOME/.riido-staging/bin` (`RIIDO_DAEMON_LINK_DIR`) goes on PATH, so it never replaces production `riido`. The marker makes the binary default to the staging profile, keep its settings in `riido-cli-staging`, and update from the staging feed.

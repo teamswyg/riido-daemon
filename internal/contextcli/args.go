@@ -24,9 +24,12 @@ var (
 
 // ArgSpec declares the command-specific flags and positional arity.
 type ArgSpec struct {
+	RepeatValues    []string // Collect all occurrences, preserving order.
+	UniqueValues    []string // Reject repeated occurrences of these value flags.
 	Values          []string
 	Bools           []string
 	MaxPositionals  int
+	AllowHyphenID   bool // A single-hyphen Riido ID can precede options in a personal command.
 	AllowLimit      bool // The command validates its own typed page limit.
 	AllowAuthOrigin bool // User-only credential selection, never authority.
 	AllowProfile    bool // Enabled only by the user-mode settings resolver.
@@ -53,6 +56,7 @@ type Options struct {
 
 // Args is the parsed command line.
 type Args struct {
+	Repeated map[string][]string
 	Options
 
 	WorkURL     *WorkURL
@@ -87,7 +91,7 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 			break
 		}
 		name, inline, hasInline := strings.Cut(args[i], "=")
-		if !strings.HasPrefix(name, "-") {
+		if !strings.HasPrefix(name, "-") || (spec.AllowHyphenID && isHyphenID(args[i])) {
 			parsed.Positionals = append(parsed.Positionals, args[i])
 			continue
 		}
@@ -98,6 +102,9 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 			}
 			parsed.setBool(name)
 		case slices.Contains(commonValueFlags, name) || slices.Contains(spec.Values, name):
+			if parsed.HasValue(name) && slices.Contains(spec.UniqueValues, name) {
+				return Args{}, Failf(CodeUsage, "%s 옵션은 한 번만 지정하세요", name)
+			}
 			value := inline
 			if !hasInline {
 				i++
@@ -105,6 +112,12 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 					return Args{}, Failf(CodeUsage, "%s 옵션에 값이 필요합니다", name)
 				}
 				value = args[i]
+			}
+			if slices.Contains(spec.RepeatValues, name) {
+				if parsed.Repeated == nil {
+					parsed.Repeated = make(map[string][]string)
+				}
+				parsed.Repeated[name] = append(parsed.Repeated[name], value)
 			}
 			parsed.values[name] = value
 			if name == "--auth-origin" && spec.AllowAuthOrigin || name == "--profile" && spec.AllowProfile || name == "--team" && spec.AllowTeam {
@@ -124,6 +137,12 @@ func ParseArgs(args []string, spec ArgSpec) (Args, *CLIError) {
 		return Args{}, Failf(CodeUsage, "인자가 너무 많습니다: %s", strings.Join(parsed.Positionals, " "))
 	}
 	return parsed, nil
+}
+
+// Only the canonical 21-byte ID shape is unambiguous. Keep double-hyphen
+// tokens in the option namespace unless the caller supplies an explicit --.
+func isHyphenID(arg string) bool {
+	return len(arg) == 21 && arg[0] == '-' && arg[1] != '-' && workIDPattern.MatchString(arg)
 }
 
 // IsSecretArg identifies forbidden flags, including inline values, without

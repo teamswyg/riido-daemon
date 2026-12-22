@@ -10,11 +10,48 @@ import (
 	"unicode/utf8"
 )
 
-const workSearchQuery = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber updatedAt matchedFields}}}`
+const workSearchQuery = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber isDone updatedAt matchedFields}}}`
 
-const workSearchV2Query = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit,locatorVersion:2){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber updatedAt matchedFields}}}`
+const workSearchV2Query = `query RiidoCLIWorkSearch($workspaceId:String!,$query:String!,$cursor:String,$limit:Int){searchWorkspaceWork(workspaceId:$workspaceId,query:$query,cursor:$cursor,limit:$limit,locatorVersion:2){schemaVersion workspaceId query limit complete nextCursor items{kind id teamId title componentType key keyNumber isDone updatedAt matchedFields}}}`
+
+type SearchOptions struct {
+	TeamIDs        []string `json:"teamIds,omitempty"`
+	ProjectIDs     []string `json:"projectIds,omitempty"`
+	ComponentTypes []string `json:"componentTypes,omitempty"`
+	IsDone         *bool    `json:"isDone,omitempty"`
+	Mode           string   `json:"mode,omitempty"`
+	IncludeSnippet bool     `json:"includeSnippet,omitempty"`
+}
+
+func (o *SearchOptions) Valid() bool {
+	if o == nil {
+		return true
+	}
+	if o.Mode != "" && o.Mode != "find" && o.Mode != "all" {
+		return false
+	}
+	for _, list := range [][]string{o.TeamIDs, o.ProjectIDs, o.ComponentTypes} {
+		if list != nil && (len(list) == 0 || len(list) > 100) {
+			return false
+		}
+		seen := map[string]bool{}
+		for _, v := range list {
+			if !teamWorkID.MatchString(v) || seen[v] {
+				return false
+			}
+			seen[v] = true
+		}
+	}
+	for _, k := range o.ComponentTypes {
+		if !slices.Contains([]string{"task", "subtask", "project", "milestone"}, k) {
+			return false
+		}
+	}
+	return true
+}
 
 type WorkSearchRequest struct {
+	Options                    *SearchOptions
 	WorkspaceID, Query, Cursor string
 	Limit                      int
 	LocatorVersion             int
@@ -25,13 +62,16 @@ func (q WorkSearchRequest) NormalizedQuery() string {
 }
 
 func (q WorkSearchRequest) Valid() bool {
-	if !validLocatorVersion(q.LocatorVersion) {
+	if !q.Options.Valid() || !validLocatorVersion(q.LocatorVersion) {
 		return false
 	}
 	return q.WorkspaceID != "" && len(q.WorkspaceID) <= 200 && strings.TrimSpace(q.WorkspaceID) == q.WorkspaceID && utf8.ValidString(q.WorkspaceID) && !strings.ContainsAny(q.WorkspaceID, "\x00\r\n") && utf8.ValidString(q.Query) && len(q.Query) <= 4096 && !strings.ContainsRune(q.Query, 0) && q.NormalizedQuery() != "" && utf8.RuneCountInString(q.NormalizedQuery()) <= 200 && len(q.Cursor) <= 2048 && utf8.ValidString(q.Cursor) && !strings.ContainsRune(q.Cursor, 0) && q.Limit >= 0 && q.Limit <= 100
 }
 
 type WorkSearchItem struct {
+	Snippet       *string  `json:"snippet,omitempty"`
+	SnippetField  *string  `json:"snippetField,omitempty"`
+	IsDone        *bool    `json:"isDone"`
 	Kind          string   `json:"kind"`
 	ID            string   `json:"id"`
 	TeamID        *string  `json:"teamId"`
@@ -43,13 +83,16 @@ type WorkSearchItem struct {
 	MatchedFields []string `json:"matchedFields"`
 }
 type WorkSearchPage struct {
-	SchemaVersion string            `json:"schemaVersion"`
-	WorkspaceID   string            `json:"workspaceId"`
-	Query         string            `json:"query"`
-	Limit         int               `json:"limit"`
-	Items         []*WorkSearchItem `json:"items"`
-	NextCursor    *string           `json:"nextCursor"`
-	Complete      bool              `json:"complete"`
+	ResultMode      *string           `json:"resultMode,omitempty"`
+	HasMoreMatches  *bool             `json:"hasMoreMatches,omitempty"`
+	RankingComplete *bool             `json:"rankingComplete,omitempty"`
+	SchemaVersion   string            `json:"schemaVersion"`
+	WorkspaceID     string            `json:"workspaceId"`
+	Query           string            `json:"query"`
+	Limit           int               `json:"limit"`
+	Items           []*WorkSearchItem `json:"items"`
+	NextCursor      *string           `json:"nextCursor"`
+	Complete        bool              `json:"complete"`
 }
 
 func (r Reader) Search(ctx context.Context, q WorkSearchRequest) (*WorkSearchPage, error) {
@@ -70,7 +113,12 @@ func (r Reader) Search(ctx context.Context, q WorkSearchRequest) (*WorkSearchPag
 	if q.LocatorVersion == 2 {
 		query = workSearchV2Query
 	}
-	if err := r.read(ctx, query, map[string]any{"workspaceId": q.WorkspaceID, "query": q.NormalizedQuery(), "cursor": cursor, "limit": q.Limit}, &data); err != nil {
+	vars := map[string]any{"workspaceId": q.WorkspaceID, "query": q.NormalizedQuery(), "cursor": cursor, "limit": q.Limit}
+	if q.Options != nil {
+		vars["options"] = q.Options
+		query = strings.NewReplacer("$limit:Int)", "$limit:Int,$options:ComponentP01CLIWorkSearchOptions)", "searchWorkspaceWork(", "searchWorkspaceWork(options:$options,", "nextCursor items{", "nextCursor resultMode hasMoreMatches rankingComplete items{snippet snippetField ").Replace(query)
+	}
+	if err := r.read(ctx, query, vars, &data); err != nil {
 		return nil, err
 	}
 	var page struct {
@@ -131,7 +179,7 @@ func (r Reader) Search(ctx context.Context, q WorkSearchRequest) (*WorkSearchPag
 		if err != nil {
 			return nil, ErrInvalidResponse
 		}
-		if !priorTime.IsZero() && (stamp.After(priorTime) || stamp.Equal(priorTime) && (item.Kind < priorKind || item.Kind == priorKind && item.ID <= priorID)) {
+		if (q.Options == nil || q.Options.Mode != "find") && !priorTime.IsZero() && (stamp.After(priorTime) || stamp.Equal(priorTime) && (item.Kind < priorKind || item.Kind == priorKind && item.ID <= priorID)) {
 			return nil, ErrInvalidResponse
 		}
 		fields := map[string]bool{}

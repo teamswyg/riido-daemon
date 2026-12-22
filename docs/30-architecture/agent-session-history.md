@@ -62,15 +62,29 @@ OpenClaw resume, UI navigation, provider login-account identity isolation, or
 provider automatic recovery. Capability fingerprints describe the executable
 and execution policy, not the provider login account.
 
-A fresh Claude run that fails provider authentication reports no resumable
-session in its terminal result, including when initialization already announced
-a session. Authentication-error results do not publish session pins. A resumed
-run preserves its earlier requested session. The server selects any later user
-follow-up; the daemon does not automatically retry a login failure.
+Claude may attach a newly allocated session ID to a result rejected at login.
+That failed result is not a native history confirmation: do not publish or
+persist its ID. Keep the failure and actionable login guidance, including when
+the diagnostic arrives in `error` or `errors` rather than `result`. A resumed
+run retains the server-requested ID; authentication never authorizes replacing
+it. Successful result-only IDs still require the ordinary immutable identity
+guard. The control plane owns any authorized same-conversation retry after an
+initial login failure; the daemon does not replay work or select a new session.
+Separate authentication-result, session-retry and terminal-report regressions
+cover this boundary without weakening the existing ownership assertions.
 
 A Codex wait correlated to the owned turn can receive idle-watchdog activity
 from its named delegated threads. The session consumes the activity before
 publication. The owned turn remains the source of assistant output and completion.
+
+A current-session foreground Claude Bash call with an explicit finite timeout may
+wait silently within that bounded tool deadline. It does not prove external
+deployment progress or permit a retry. Tool termination revokes the allowance;
+foreign sessions, background calls, duplicate starts and missing timeouts cannot
+extend it. The [session lifecycle contract](../20-domain/provider-runtime/adapter-draft-fields/session-lifecycle.md)
+owns the bounds. `silent_tool_session_test.go` covers cancellation, hard timeout,
+expiry and completion; `native_silent_wait_test.go` compares the prior timeout
+with successful same-process waiting using the real CLI and a harmless fixture.
 
 Claude can complete an internal background notification before processing the
 queued user request on resume. Such notification results cannot pin or finish

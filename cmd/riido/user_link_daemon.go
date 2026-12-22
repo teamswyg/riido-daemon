@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
@@ -16,6 +18,26 @@ type cliLinkDaemon struct{ io contextIO }
 func (d cliLinkDaemon) Info(ctx context.Context) (standalonecli.LinkDevice, error) {
 	data, err := d.call(ctx, contextcli.CLIInstallationLinkRequest{Method: contextcli.IPCMethodCLIInstallationLinkInfo, SchemaVersion: contextcli.CLIInstallationLinkIPCSchema})
 	return standalonecli.LinkDevice{Resource: data.Resource, DeviceID: data.DeviceID}, err
+}
+
+// Older daemons already require a coverage generation for a dcov_ enrollment.
+func (d cliLinkDaemon) NewLinkDevice(ctx context.Context) (standalonecli.LinkDevice, error) {
+	device, err := d.Info(ctx)
+	if err != nil || strings.HasPrefix(device.DeviceID, "dcov_") {
+		return device, err
+	}
+	data, err := d.call(ctx, contextcli.CLIInstallationLinkRequest{Method: contextcli.IPCMethodCLIInstallationLinkReady, SchemaVersion: contextcli.CLIInstallationLinkIPCSchema})
+	if err != nil {
+		var local *contextcli.CLIInstallationLinkError
+		if errors.As(err, &local) && (local.Code == "LINK_DAEMON_REJECTED" || local.Code == "LINK_INVALID_RESPONSE") {
+			return standalonecli.LinkDevice{}, &contextcli.CLIInstallationLinkError{Code: "LINK_READINESS_UNSUPPORTED"}
+		}
+		return standalonecli.LinkDevice{}, err
+	}
+	if data.Resource != device.Resource || data.DeviceID != device.DeviceID {
+		return standalonecli.LinkDevice{}, &contextcli.CLIInstallationLinkError{Code: "LINK_BINDING_MISMATCH"}
+	}
+	return device, nil
 }
 
 func (d cliLinkDaemon) Confirm(ctx context.Context, proof userauth.DeviceLinkProof, signature string) error {

@@ -156,6 +156,18 @@ func TestStandaloneCLILoginWhoamiWorkAndLogout(t *testing.T) {
 	if !strings.Contains(h.stdout.String(), "<p>body</p>") {
 		t.Fatal("work API body missing")
 	}
+	h.stdout.Reset()
+	if err := runWork(h.io, []string{"get", "work-one", "--team-id", "team-one", "--include-body", "false", "--fields", "document", "--json"}); err != nil {
+		t.Fatal(err, h.stdout.String())
+	}
+	var omitted struct {
+		Data struct {
+			Work struct{ Document map[string]any }
+		}
+	}
+	if err := json.Unmarshal(h.stdout.Bytes(), &omitted); err != nil || omitted.Data.Work.Document["HTMLContent_chars"] != float64(11) || strings.Contains(h.stdout.String(), "body</p>") {
+		t.Fatal(err, h.stdout.String())
+	}
 	if len(h.daemon.requests) != 0 {
 		t.Fatal("standalone mode contacted daemon")
 	}
@@ -224,7 +236,7 @@ func TestStandaloneAuthHelpAccuratelyDescribesSupportedMethods(t *testing.T) {
 }
 
 func TestProtectedStorageUnavailableHasUnsupportedExit(t *testing.T) {
-	if got := userAuthError(&userauth.Error{Code: "STORAGE_ERROR"}); got.Code != contextcli.CodeUnsupported {
+	if got := userAuthErrorFor(contextcli.Args{}, &userauth.Error{Code: "STORAGE_ERROR"}); got.Code != contextcli.CodeUnsupported {
 		t.Fatal("protected storage failure must fail closed with unsupported error")
 	}
 }

@@ -45,3 +45,28 @@ func TestAntigravityBuildUsesSubcommandWithoutUnsafeFlags(t *testing.T) {
 		t.Fatalf("%+v %v", s, err)
 	}
 }
+
+func TestManagedGeminiNeverPromptsAnotherModel(t *testing.T) {
+	for _, available := range []bool{false, true} {
+		d := newDriver(agentbridge.StartRequest{Executable: "test-managed"})
+		d.provider = "gemini_google"
+		d.sessionID = "s"
+		w := &wireIO{}
+		options := []any{map[string]any{"value": "other", "name": "Other"}}
+		if available {
+			options = append(options, map[string]any{"value": "account-g", "name": "Gemini Flash"})
+		}
+		events, _, err := d.readySession(context.Background(), map[string]any{"configOptions": []any{map[string]any{"id": "model", "options": options}}}, w)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if available {
+			if len(w.frames) != 1 || w.frames[0]["method"] != "session/set_config_option" || object(w.frames[0]["params"])["value"] != "account-g" || len(Models("test-managed")) != 1 {
+				t.Fatalf("wrong selection: %+v", w.frames)
+			}
+		} else if len(w.frames) > 0 || events[0].Result.Status != agentbridge.ResultFailed {
+			t.Fatal("must fail before prompt")
+		}
+		clearModels("test-managed")
+	}
+}

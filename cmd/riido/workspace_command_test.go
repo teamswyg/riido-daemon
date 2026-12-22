@@ -122,7 +122,11 @@ func TestWorkspaceCLIFailureNoPartialResult(t *testing.T) {
 				t.Fatal("wrong exit")
 			}
 			env := decodeEnvelope(t, h.stdout.Bytes())
-			if env.Data != nil || env.Error == nil || calls.Load() != 1 || strings.Contains(h.stdout.String(), "private-server-error") {
+			wantCalls := int32(1)
+			if tc.status == 503 {
+				wantCalls = 2
+			}
+			if env.Data != nil || env.Error == nil || calls.Load() != wantCalls || strings.Contains(h.stdout.String(), "private-server-error") {
 				t.Fatal("failed result leaked")
 			}
 		})

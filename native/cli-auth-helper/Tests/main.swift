@@ -56,6 +56,10 @@ do {
     check(sessionHandler.handle(request("load", interactive: true)).ok, "session load")
     check(sessionHandler.handle(request("save", value: Data("rotated".utf8).base64EncodedString(), interactive: true)).ok, "session save")
     check(sessionHandler.handle(request("load", interactive: true)).ok, "session second load")
+    for _ in 0..<97 {
+        check(sessionHandler.handle(request("load", interactive: true)).ok, "workspace renewal load")
+    }
+    check(presence.evaluations == 1, "login and 19 renewals share one OS confirmation")
     check(sessionHandler.handle(request("confirm", interactive: true)).data?.confirmed == true, "session confirm")
     check(presence.evaluations == 1, "one OS confirmation per session")
     check(sessionHandler.handle(request("load")).error?.code == "INTERACTION_REQUIRED", "session refuses noninteractive protected requests")
@@ -244,7 +248,42 @@ runDeviceTransferTests()
 runBootSessionTests()
 runInstallationRepairTests()
 runInstallationTransferRepairTests()
+runSameDeviceRecoveryTests()
 runInstallationRegistrationTests()
 runInstallationLockTests()
+// Shared with the CLI and API. Uses the public P-256 generator.
+do {
+    let key = try installationDecodeURL("BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU", count: 65)
+    let proof = TerminalDecisionProof(
+        resource: "https://monolith.api.riido.io", clientID: "riido-cli",
+        keyFingerprint: "698bea63dc44a344663ff1429aea10842df27b6b991ef25866b2c6c02cdcc5be", action: "trash-delete",
+        targetHash: "42f5025f75a044db6058a16aafb1e7d462dbae73259abb936d5a3c294a8c2f10",
+        challenge: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")
+    let message = try proof.message(publicKey: key)
+    check(installationHex(installationDigest(message)) == "348dd66db56895b6995cecca07229f07bd48b774c9d49f2e6457faddf7cd2a74",
+          "terminal proof wire format changed")
+} catch {
+    check(false, "terminal proof fixture rejected")
+}
 if failures > 0 { exit(1) }
 print("PASS: helper protocol fixtures (no real keychain access)")
+
+do {
+    var h = RequestHandler(preflight: {}, store: store, confirm: { fatalError("unexpected prompt") })
+    let ordinary = FakeAccessCache()
+    let renewal = FakeAccessCache()
+    h.accessCache = ordinary
+    h.renewalStore = renewal
+    h.beforeProtected = { _ in fatalError("renewal must not trigger user presence") }
+    let data = Data("fixture".utf8).base64EncodedString()
+    check(!h.handle(request("session-save", value: data)).ok, "unsigned caller rejected")
+    var checks = 0
+    h.checkRenewalCaller = { checks += 1 }
+    check(h.handle(request("session-load")).error?.code == "NOT_FOUND", "no untrusted save")
+    check(h.handle(request("session-save", value: data)).ok, "trusted save")
+    check(h.handle(request("session-load")).data?.value == data, "trusted load")
+    check(!h.handle(request("access-load")).ok, "session cannot leak to access")
+    check(!h.handle(request("session-save", value: "")).ok, "invalid data rejected")
+    check(h.handle(request("session-delete")).ok && checks == 4, "every operation checked")
+    check(!h.handle(request("session-load")).ok, "renewal deleted")
+}

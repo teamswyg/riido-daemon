@@ -110,6 +110,15 @@ func (s *ProtectedStore) Save(ctx context.Context, credential userauth.Credentia
 	if err := s.saveRecord(ctx, record); err != nil {
 		return err
 	}
+	if userauth.RollingClient() {
+		if enrollment, ok := credential.Enrollment(s.Resource); ok {
+			// The primary is authoritative and has already committed. If the
+			// optional enrollment fails, do not revoke this working login.
+			if e := s.SaveRenewal(ctx, enrollment); e != nil {
+				_ = s.DeleteRenewal(ctx)
+			}
+		}
+	}
 	s.syncAccess(ctx, credential)
 	return nil
 }
@@ -160,6 +169,11 @@ func (s *ProtectedStore) Delete(ctx context.Context) error {
 	if err := s.clearAccess(ctx); err != nil {
 		return err
 	}
+	if userauth.RollingClient() {
+		if err := s.DeleteRenewal(ctx); err != nil {
+			return err
+		}
+	}
 	return mapStorageError(s.Native.Delete(ctx))
 }
 
@@ -169,7 +183,9 @@ func mapStorageError(err error) error {
 		return nil
 	case errors.Is(err, securecredential.ErrNotFound):
 		return userauth.ErrNotAuthenticated
-	case errors.Is(err, securecredential.ErrInteractionRequired), errors.Is(err, securecredential.ErrCancelled):
+	case errors.Is(err, securecredential.ErrCancelled):
+		return userauth.ErrConfirmationCancelled
+	case errors.Is(err, securecredential.ErrInteractionRequired):
 		return userauth.ErrStoreLocked
 	case errors.Is(err, context.Canceled):
 		return context.Canceled

@@ -100,11 +100,20 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 		}
 	}
 	ref, _ := q.parsed()
-	if q.LocatorVersion == 2 && (w.ComponentType == "project" || w.ComponentType == "milestone") {
+	central := w.ComponentType == "project" || w.ComponentType == "milestone"
+	// A legacy alias still resolves an ID after workspace keys are retired.
+	// Only an explicitly null pair represents that response on the v1 wire.
+	if central && q.LocatorVersion != 2 && ref.Kind == contextcli.WorkRefKey && w.Key == "" && w.KeyNumber == "" {
+		if !validReferenceKeyFields(data.Work, true) {
+			return ResolvedWorkReference{}, ErrInvalidResponse
+		}
+		return w, nil
+	}
+	if central && q.LocatorVersion == 2 {
 		// Keyless workspace resources are still required to carry both selected
 		// fields. Current GraphQL returns null pairs; older readers may return
 		// empty string pairs. Missing or mixed fields are invalid.
-		if !referenceKeyFieldsPresent(data.Work) || (w.Key == "") != (w.KeyNumber == "") || ref.Kind == contextcli.WorkRefID && w.ID != q.Reference {
+		if !validReferenceKeyFields(data.Work, false) || (w.Key == "") != (w.KeyNumber == "") || ref.Kind == contextcli.WorkRefID && w.ID != q.Reference {
 			return ResolvedWorkReference{}, ErrInvalidResponse
 		}
 		if w.Key == "" {
@@ -144,7 +153,7 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 	return w, nil
 }
 
-func referenceKeyFieldsPresent(raw json.RawMessage) bool {
+func validReferenceKeyFields(raw json.RawMessage, requireNull bool) bool {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		return false
@@ -155,7 +164,7 @@ func referenceKeyFieldsPresent(raw json.RawMessage) bool {
 		return false
 	}
 	keyNull, numberNull := strings.TrimSpace(string(key)) == "null", strings.TrimSpace(string(number)) == "null"
-	if keyNull || numberNull {
+	if requireNull || keyNull || numberNull {
 		return keyNull && numberNull
 	}
 	var k, n string

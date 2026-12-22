@@ -10,34 +10,60 @@ import (
 )
 
 const (
-	CommentWriteScope  = "comment:write"
-	SessionWriteScope  = "session:write"
-	WorkWriteScope     = "work:write"
-	WorkManageScope    = "work:manage"
-	CommentManageScope = "comment:manage"
+	CommentWriteScope       = "comment:write"
+	AgentExecuteScope       = "agent:execute"
+	SessionWriteScope       = "session:write"
+	WorkWriteScope          = "work:write"
+	WorkManageScope         = "work:manage"
+	WorkMaterialsScope      = "work:materials"
+	WorkRelationsScope      = "work:relations"
+	WorkHierarchyScope      = "work:hierarchy"
+	WorkDatesScope          = "work:dates"
+	PlanningManageScope     = "planning:manage"
+	MeetingTrashScope       = "meeting:trash"
+	ProjectManageScope      = "project:manage"
+	MeetingEditScope        = "meeting:edit"
+	MeetingOrganizeScope    = "meeting:organize"
+	MeetingScheduleScope    = "meeting:schedule"
+	NotificationManageScope = "notification:manage"
+	DocumentManageScope     = "document:manage"
+	ReactionWriteScope      = "reaction:write"
+	CommentManageScope      = "comment:manage"
 )
 
 func IsWriteScope(value string) bool {
-	return value == CommentWriteScope || value == SessionWriteScope || value == WorkWriteScope || value == WorkManageScope || value == CommentManageScope
+	return value == CommentWriteScope || value == SessionWriteScope || value == AgentExecuteScope || value == WorkWriteScope || value == WorkManageScope || value == WorkMaterialsScope || value == WorkRelationsScope || value == WorkHierarchyScope || value == WorkDatesScope || value == ReactionWriteScope || value == MeetingOrganizeScope || value == ProjectManageScope || value == MeetingEditScope || value == MeetingScheduleScope || value == NotificationManageScope || value == DocumentManageScope || value == MeetingTrashScope || value == PlanningManageScope || value == CommentManageScope
+}
+
+type CommentReceipt struct {
+	ID              string  `json:"id"`
+	Status          int     `json:"status"`
+	ParentCommentID *string `json:"parentCommentId"`
 }
 
 type CommentWrite struct {
-	ComponentID    string `json:"componentId"`
-	TeamID         string `json:"teamId"`
-	ExpectedUserID string `json:"expectedUserId"`
-	Body           string `json:"body,omitempty"`
-	Key            string `json:"idempotencyKey"`
-	ParentID       string `json:"parentId,omitempty"`
-	Action         string `json:"action,omitempty"`
-	WorkspaceID    string `json:"workspaceId,omitempty"`
-	ParentGrantID  string `json:"parentGrantId,omitempty"`
-	CommentID      string `json:"commentId,omitempty"`
+	InputFormat      string          `json:"inputFormat,omitempty"`
+	Receipt          *CommentReceipt `json:"-"`
+	WorkspaceLocator bool            `json:"-"`
+	Emoji            string          `json:"emoji,omitempty"`
+	ComponentID      string          `json:"componentId"`
+	TeamID           string          `json:"teamId"`
+	ExpectedUserID   string          `json:"expectedUserId"`
+	Body             string          `json:"body,omitempty"`
+	Key              string          `json:"idempotencyKey"`
+	ParentID         string          `json:"parentId,omitempty"`
+	Action           string          `json:"action,omitempty"`
+	WorkspaceID      string          `json:"workspaceId,omitempty"`
+	ParentGrantID    string          `json:"parentGrantId,omitempty"`
+	CommentID        string          `json:"commentId,omitempty"`
 }
 
 func (q CommentWrite) Scope() string {
 	switch q.Action {
 	case "", "ADD", "REPLY":
 		return CommentWriteScope
+	case "REACT":
+		return ReactionWriteScope
 	case "UPDATE", "DELETE":
 		return CommentManageScope
 	default:
@@ -54,9 +80,21 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 	mutation := `mutation CLIAddCommentOnce($componentId:String!,$teamId:String!,$body:String!,$parentId:String,$expectedUserId:String!,$idempotencyKey:String!) {
         addComponentCommentOnce(componentId:$componentId,teamId:$teamId,body:$body,parentId:$parentId,expectedUserId:$expectedUserId,idempotencyKey:$idempotencyKey)
     }`
+	if input.InputFormat != "" && (input.Scope() != CommentWriteScope || input.InputFormat != "text" && input.InputFormat != "html") {
+		return "", failure("COMMENT_INVALID")
+	}
+	if input.InputFormat == "html" {
+		// Use an explicit optional argument so an older server cannot silently
+		// create a plain-text comment containing literal HTML.
+		mutation = `mutation CLIAddFormattedCommentOnce($componentId:String!,$teamId:String!,$body:String!,$parentId:String,$expectedUserId:String!,$idempotencyKey:String!,$inputFormat:String) {
+   addComponentCommentOnce(componentId:$componentId,teamId:$teamId,body:$body,parentId:$parentId,expectedUserId:$expectedUserId,idempotencyKey:$idempotencyKey,inputFormat:$inputFormat)
+  }`
+	} else {
+		input.InputFormat = ""
+	}
 	field := "addComponentCommentOnce"
 	var variables any
-	if input.Scope() == CommentManageScope {
+	if input.Scope() == CommentManageScope || input.Scope() == ReactionWriteScope {
 		field = "applyCLICommentChange"
 		mutation = "mutation CLIChangeComment($input:CLICommentChangeInput!){applyCLICommentChange(input:$input)}"
 		variables = map[string]CommentWrite{"input": input}
@@ -67,7 +105,12 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 		input.CommentID = ""
 		variables = input
 	}
-	payload, err := json.Marshal(map[string]any{"query": mutation, "variables": variables})
+	request := map[string]any{"query": mutation, "variables": variables}
+	if input.Receipt != nil && input.Scope() == CommentWriteScope {
+		*input.Receipt = CommentReceipt{}
+		request["extensions"] = map[string]string{"riidoComment": "full"}
+	}
+	payload, err := json.Marshal(request)
 	if err != nil {
 		return "", err
 	}
@@ -110,11 +153,25 @@ func (c *Client) SubmitComment(ctx context.Context, grant Credential, input Comm
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	id := out.Data[field]
-	if input.Scope() == CommentManageScope && id != input.CommentID {
+	if (input.Scope() == CommentManageScope || input.Scope() == ReactionWriteScope) && id != input.CommentID {
 		return "", failure("COMMENT_NOT_CONFIRMED")
 	}
 	if len(id) < 8 || len(id) > 64 || strings.Trim(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
 		return "", failure("COMMENT_NOT_CONFIRMED")
+	}
+	if input.Receipt != nil && input.Scope() == CommentWriteScope {
+		// Keep the confirmed scalar even when an older server omits the opt-in
+		// result. Never associate a receipt for another ID or parent.
+		var response struct {
+			Extensions struct{ RiidoComment CommentReceipt }
+		}
+		if json.Unmarshal(raw, &response) == nil {
+			r := response.Extensions.RiidoComment
+			matchesParent := r.ParentCommentID == nil && input.ParentID == "" || r.ParentCommentID != nil && *r.ParentCommentID == input.ParentID
+			if r.ID == id && r.Status == http.StatusCreated && matchesParent {
+				*input.Receipt = r
+			}
+		}
 	}
 	return id, nil
 }

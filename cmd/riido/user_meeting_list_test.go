@@ -50,7 +50,7 @@ func TestUserMeetingListAuthenticatedHTTPAndEscapedText(t *testing.T) {
 			})
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			args := []string{"list", "--work", "work-one", "--team-id", "team-one"}
+			args := []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1"}
 			if asJSON {
 				args = append(args, "--json")
 			}
@@ -96,7 +96,7 @@ func TestUserMeetingListPartialAndSummaryFailure(t *testing.T) {
 			})
 			h := newContextHarness(t, nil)
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { return service, nil }
-			err := runMeeting(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--json"})
+			err := runMeeting(h.io, []string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"})
 			if tc.exit == 0 && err != nil || tc.exit != 0 && exitCodeOf(t, err) != tc.exit {
 				t.Fatal("wrong command result", err)
 			}
@@ -121,7 +121,7 @@ func TestUserMeetingListRejectsScopeOverridesBeforeCredentials(t *testing.T) {
 			h := newContextHarness(t, nil)
 			opened := 0
 			h.io.userSession = func(contextcli.Args) (*standalonecli.Service, error) { opened++; return nil, userapi.ErrAuthentication }
-			args := append([]string{"list", "--work", "work-one", "--team-id", "team-one", "--json"}, flags...)
+			args := append([]string{"list", "--work", "work-one", "--team-id", "team-one", "--locator-version", "1", "--json"}, flags...)
 			want := 8
 			if flags[0] == "--profile" || flags[0] == "--team" {
 				want = 2

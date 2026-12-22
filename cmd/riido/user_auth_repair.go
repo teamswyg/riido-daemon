@@ -26,22 +26,26 @@ func (c contextIO) runAuthRepair(raw []string) error {
 		return c.fail(args.JSON, id, cliErr)
 	}
 	if args.NoInput && args.Bool("--restart") {
-		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "새 복구 요청은 사용자 확인이 필요합니다", "--no-input 없이 다시 실행하세요"))
+		action := "--no-input 없이 다시 실행하세요"
+		if !args.JSON {
+			action = "사람의 터미널에서 " + deviceApproval(args, "auth repair --restart") + " 를 실행하세요"
+		}
+		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "새 복구 요청은 사용자 확인이 필요합니다", action))
 	}
 	if !args.HasValue("--timeout") {
 		args.Timeout = 5 * time.Minute
 	}
 	session, err := c.openUserSession(args)
 	if err != nil {
-		return c.fail(args.JSON, id, userRepairError(err))
+		return c.fail(args.JSON, id, userRepairError(args, err))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), args.Timeout)
 	defer cancel()
 	result, err := session.Repair(ctx, cliLinkDaemon{io: c}, !args.NoInput, args.Bool("--restart"))
 	if err != nil {
-		return c.fail(args.JSON, id, userRepairError(err))
+		return c.fail(args.JSON, id, userRepairError(args, err))
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
-		fmt.Fprintln(w, "Riido CLI 기기 연결 복구를 서버에서 확인했습니다. 읽기 권한이 필요하면 riido auth login 을 실행하세요.")
+		fmt.Fprintln(w, "Riido CLI 기기 연결 복구를 서버에서 확인했습니다. 읽기 권한이 필요하면 "+loginFollowUp(args)+" 을 실행하세요.")
 	})
 }

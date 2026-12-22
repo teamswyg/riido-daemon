@@ -36,6 +36,11 @@ func handleDaemonConn(conn net.Conn, flags startFlags, settings daemonSettings, 
 
 func dispatchDaemonRequest(conn net.Conn, req daemonRequest, flags startFlags, settings daemonSettings, startedAt time.Time, runtimes []*runtimeactor.Actor, resolver agentbridge.ToolApprovalResolver, authorizer agentbridge.ToolApprovalAuthorizer, shutdownCh chan<- lifecycle.ShutdownLevel, log logging.Logger) {
 	switch req.Method {
+	case "refresh-login":
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		refreshed := refreshLogin(ctx, req.RuntimeID, runtimes)
+		_ = writeDaemonJSON(conn, map[string]bool{"refreshed": refreshed})
 	case daemonMethodStatus, daemonMethodDefault:
 		writeStatus(conn, flags, settings, startedAt, runtimes)
 	case daemonMethodExecutionBindingUpdate, daemonMethodExecutionBindingRemove:
@@ -72,7 +77,7 @@ func dispatchDaemonRequest(conn net.Conn, req daemonRequest, flags startFlags, s
 		// 5s connection deadline would drop a slower successful answer.
 		_ = conn.SetDeadline(time.Now().Add(contextReadConnDeadline))
 		writeContextRead(conn, req, settings, runtimes, log)
-	case daemonMethodCLIInstallationLinkInfo, daemonMethodCLIInstallationLinkConfirm, daemonMethodCLITransferConfirm:
+	case daemonMethodCLIInstallationLinkReady, daemonMethodCLIInstallationLinkInfo, daemonMethodCLIInstallationLinkConfirm, daemonMethodCLITransferConfirm:
 		_ = conn.SetDeadline(time.Now().Add(12 * time.Second))
 		ctx, cancel := daemonConnClosedContext(conn)
 		defer cancel()
