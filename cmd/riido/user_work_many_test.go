@@ -10,11 +10,11 @@ func TestWorkUpdateManySelections(t *testing.T) {
 	for _, flag := range []string{"--add-label", "--remove-member", "--add-member", "--remove-label"} {
 		t.Run(flag, func(t *testing.T) {
 			args := []string{"update", "RD-22", "--workspace", "ws", "--team-id", "tm", "--dry-run", "--json", "--idempotency-key", "long-plan"}
-			for i := 0; i < 26; i++ {
+			for i := range 26 {
 				args = append(args, flag, fmt.Sprintf("id:item-%d", i))
 			}
 			var first []workEditStep
-			for attempt := 0; attempt < 2; attempt++ {
+			for range 2 {
 				h := newContextHarness(t, nil)
 				if err := runWork(h.io, args); err != nil {
 					t.Fatal(err, h.stdout.String())
