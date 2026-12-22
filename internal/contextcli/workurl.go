@@ -56,3 +56,12 @@ func ParseWorkURL(raw string) (*WorkURL, *CLIError) {
 	}
 	return &link, nil
 }
+
+// BacklogPath validates each trusted response identifier separately. Backlog
+// links are output only and do not extend the work get input grammar.
+func BacklogPath(workspace, teamKey, id string) string {
+	if !workIDPattern.MatchString(workspace) || !routeTeamKey.MatchString(teamKey) || !workIDPattern.MatchString(id) {
+		return ""
+	}
+	return workspace + "/teams/" + teamKey + "/backlogs/" + id
+}

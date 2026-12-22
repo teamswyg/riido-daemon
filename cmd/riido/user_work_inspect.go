@@ -117,6 +117,12 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 	if e != nil {
 		return c.fail(a.JSON, id, userAuthErrorFor(a, e))
 	}
+	if kind == "backlog" {
+		result, e = linkedBacklog(a, q, result)
+		if e != nil {
+			return c.fail(a.JSON, id, userAuthErrorFor(a, e))
+		}
+	}
 	if sel.active {
 		var data struct{ Backlog json.RawMessage }
 		if json.Unmarshal(result, &data) != nil || len(data.Backlog) == 0 {

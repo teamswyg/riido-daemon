@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
@@ -102,6 +104,43 @@ func TestStreamRejectsChangedPrefixAndInvalidSuffix(t *testing.T) {
 	} {
 		if got, err := readPageFixture(t, raw, "thread-one", page); got != nil || err == nil {
 			t.Fatal("invalid response exposed")
+		}
+	}
+}
+
+func TestThreadReadPageMetadata(t *testing.T) {
+	// List pages count retained threads. Detail pages count messages, including those streamed past this page.
+	prefix, _, _ := strings.Cut(threadCLIHistory, `[{"message_id"`)
+	body := prefix + `[{"message_id":"first","role":"user"},{"message_id":"second","role":"agent"}]}]}`
+	for _, id := range []string{"", "thread-one"} {
+		raw := body
+		if id == "" {
+			_, entry, _ := strings.Cut(body, `"threads":[`)
+			raw = strings.TrimSuffix(body, `]}`) + "," + strings.ReplaceAll(entry, `thread-one`, `thread-two`)
+		}
+		cursor := ""
+		for index := range 2 {
+			page := userapi.ThreadPage{Offset: index, Limit: 1, Cursor: cursor}
+			result, err := readPageFixture(t, raw, id, page)
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, ok := pageHistory(result, index, 1, cursor)
+			if !ok || (index == 0) != (next != "") {
+				t.Fatalf("invalid page %d for %q", index, id)
+			}
+			b, err := json.Marshal(result)
+			var h struct {
+				Total     int
+				Cursor    *string
+				FetchedAt time.Time `json:"fetched_at"`
+				Next      string    `json:"next_cursor"`
+				Legacy    string    `json:"nextCursor"`
+			}
+			if err != nil || json.Unmarshal(b, &h) != nil || h.Total != 2 || h.Cursor == nil || *h.Cursor != cursor || h.Next != next || h.Legacy != next || h.FetchedAt.IsZero() {
+				t.Errorf("invalid metadata: %#v", h)
+			}
+			cursor = next
 		}
 	}
 }

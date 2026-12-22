@@ -20,7 +20,7 @@ func (r AgentReader) List(ctx context.Context, workspace, task, cursor string) (
 	}
 	var page AgentPage
 	err := r.Client.ReadTaskAgents(ctx, workspace, task, "", cursor, func(raw []byte, status int) error {
-		if err := decodeAgentResponse(raw, status, &page); err != nil {
+		if err := decodeAgentResponse(raw, status, &page.agentPagePayload); err != nil {
 			return err
 		}
 		if !validAgentPage(raw, page, cursor) {
@@ -31,6 +31,7 @@ func (r AgentReader) List(ctx context.Context, workspace, task, cursor string) (
 	if err != nil {
 		return nil, err
 	}
+	page.agentReadScope = directoryScope(workspace, task)
 	return &page, nil
 }
 
@@ -43,7 +44,7 @@ func (r AgentReader) Show(ctx context.Context, workspace, task, id string) (*Age
 	}
 	var detail AgentDetail
 	err := r.Client.ReadTaskAgents(ctx, workspace, task, id, "", func(raw []byte, status int) error {
-		if err := decodeAgentResponse(raw, status, &detail); err != nil {
+		if err := decodeAgentResponse(raw, status, &detail.agentDetailPayload); err != nil {
 			return err
 		}
 		var shape struct {
@@ -57,6 +58,7 @@ func (r AgentReader) Show(ctx context.Context, workspace, task, id string) (*Age
 	if err != nil {
 		return nil, err
 	}
+	detail.agentReadScope = directoryScope(workspace, task)
 	return &detail, nil
 }
 

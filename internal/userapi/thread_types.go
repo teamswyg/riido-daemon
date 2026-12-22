@@ -96,14 +96,26 @@ type ThreadAgentSnapshot struct {
 	CapturedAt          time.Time `json:"captured_at,omitzero"`
 }
 type RetainedHistory struct {
-	NextCursor         string `json:"nextCursor,omitempty"`
-	SchemaVersion      string `json:"schema_version"`
-	WorkspaceID        string `json:"workspace_id"`
-	TaskID             string `json:"task_id"`
-	HistoryScope       string `json:"history_scope"`
-	ProjectionComplete bool   `json:"projection_complete"`
-	Complete           bool   `json:"complete"`
+	Total              int       `json:"total"`
+	FetchedAt          time.Time `json:"fetched_at"`
+	Cursor             string    `json:"cursor"`
+	NextPageCursor     string    `json:"next_cursor,omitempty"`
+	NextCursor         string    `json:"nextCursor,omitempty"`
+	SchemaVersion      string    `json:"schema_version"`
+	WorkspaceID        string    `json:"workspace_id"`
+	TaskID             string    `json:"task_id"`
+	HistoryScope       string    `json:"history_scope"`
+	ProjectionComplete bool      `json:"projection_complete"`
+	Complete           bool      `json:"complete"`
 }
+
+// SetPage keeps the original nextCursor spelling usable by older clients.
+// Both names carry the same scope- and prefix-bound continuation token.
+func (h *RetainedHistory) SetPage(cursor, next string) {
+	h.Cursor, h.NextCursor, h.NextPageCursor = cursor, next, next
+	h.ProjectionComplete = cursor == "" && next == ""
+}
+
 type ThreadList struct {
 	RetainedHistory
 	AssignedAgentIDs []string                        `json:"assigned_agent_ids"`

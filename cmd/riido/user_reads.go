@@ -93,8 +93,7 @@ func (c contextIO) runUserWork(raw []string) error {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
 		if args.Value("--include-body") == "false" {
-			result.Description = ""
-			result.Document = nil
+			result.OmitBody()
 		}
 		if len(fields) > 0 {
 			return c.projectWork(requestID, result, result.Work, fields, sel)
@@ -117,8 +116,7 @@ func (c contextIO) runUserWork(raw []string) error {
 		return c.fail(args.JSON, requestID, workReadError(args, err))
 	}
 	if args.Value("--include-body") == "false" {
-		result.Description = ""
-		result.Document = nil
+		result.OmitBody()
 	}
 	if len(fields) > 0 {
 		return c.projectWork(requestID, result, result, fields, sel)

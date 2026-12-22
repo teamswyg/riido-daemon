@@ -155,15 +155,16 @@ func historyPage[T any](h *userapi.RetainedHistory, thread string, items *[]T, o
 		return "", false
 	}
 	end := min(len(*items), offset+limit)
+	next := ""
 	if end < len(*items) {
-		h.NextCursor = token(end)
-		if h.NextCursor == "" {
+		next = token(end)
+		if next == "" {
 			return "", false
 		}
 	}
-	h.ProjectionComplete = offset == 0 && end == len(*items)
+	h.SetPage(cursor, next)
 	*items = (*items)[offset:end]
-	return h.NextCursor, true
+	return next, true
 }
 
 func pageHistory(result any, offset, limit int, cursor string) (string, bool) {

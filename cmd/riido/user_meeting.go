@@ -46,8 +46,8 @@ func (c contextIO) runUserMeeting(raw []string) error {
 				if part.DocumentID != nil {
 					meeting.Document = &userapi.MeetingDocument{ID: *part.DocumentID, TiptapDocumentID: part.TiptapDocumentID}
 				}
-				if args.Value("--include-body") != "false" {
-					meeting.Description = part.Description
+				meeting.Description = part.Description
+				if !q.OmitBody {
 					// Preserve cursor-based reads for partial bodies. Never expose a
 					// truncated document as a complete provider snapshot.
 					if b := meeting.Body; meeting.Document != nil && b != nil && b.Complete != nil && *b.Complete && (b.Status == "available" || b.Status == "empty") {
@@ -67,7 +67,9 @@ func (c contextIO) runUserMeeting(raw []string) error {
 		}
 		meeting.NotificationSubscribed = &sub
 	}
-	if args.Value("--include-body") == "false" || args.Value("--view") == "compact" && !args.HasValue("--include-body") {
+	if q.OmitBody {
+		meeting.OmitBody()
+	} else if args.Value("--view") == "compact" && !args.HasValue("--include-body") {
 		meeting.Body = nil
 		meeting.ContentPage = nil
 		meeting.AlternateBody = nil
@@ -84,7 +86,7 @@ func (c contextIO) runUserMeeting(raw []string) error {
 }
 
 func userMeetingArguments(args contextcli.Args) (userapi.MeetingReadRequest, *contextcli.CLIError) {
-	q := userapi.MeetingReadRequest{BoardCursor: args.Cursor, BoardLimit: 100}
+	q := userapi.MeetingReadRequest{OmitBody: args.Value("--include-body") == "false", BoardCursor: args.Cursor, BoardLimit: 100}
 	bad := func() (userapi.MeetingReadRequest, *contextcli.CLIError) {
 		return userapi.MeetingReadRequest{}, contextcli.Fail(contextcli.CodeUsage, "미팅 ID, 팀 ID, 보기 옵션과 페이지를 확인하세요. full에는 워크스페이스가 필요합니다", "riido meeting get <ID> --team-id <TEAM-ID> [--cursor CURSOR] [--limit 1..200]")
 	}

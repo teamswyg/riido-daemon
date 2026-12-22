@@ -30,7 +30,24 @@ type PublicAgent struct {
 	UpdatedAt          time.Time    `json:"updated_at,omitzero"`
 }
 
+// Only the response payload is decoded from the control plane. Its scope
+// comes from the verified read ticket after the final session check.
+type agentReadScope struct {
+	SchemaVersion string `json:"schema_version"`
+	WorkspaceID   string `json:"workspace_id"`
+	TaskID        string `json:"task_id"`
+}
+
+func directoryScope(workspace, task string) agentReadScope {
+	return agentReadScope{SchemaVersion: "riido-developer-reads.v1", WorkspaceID: workspace, TaskID: task}
+}
+
 type AgentPage struct {
+	agentReadScope
+	agentPagePayload
+}
+
+type agentPagePayload struct {
 	Agents        []PublicAgent `json:"agents"`
 	Total         int           `json:"total"`
 	Cursor        string        `json:"cursor"`
@@ -40,6 +57,11 @@ type AgentPage struct {
 }
 
 type AgentDetail struct {
+	agentReadScope
+	agentDetailPayload
+}
+
+type agentDetailPayload struct {
 	Agent         PublicAgent `json:"agent"`
 	FetchedAt     time.Time   `json:"fetched_at"`
 	PolicyChecked bool        `json:"policy_checked"`

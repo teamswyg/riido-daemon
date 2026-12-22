@@ -911,7 +911,7 @@ riido work search --workspace "$WS" --query "로그인" --team-ids "$TEAM" --com
 
 ## 여러 조건으로 목록 조회
 
-work browse에서 task와 subtask는 팀, project와 milestone은 워크스페이스를 기준으로 조회합니다. --archived는 보관된 항목만 반환합니다. --member-ids, --label-ids, --project-ids, --status-ids에 ID를 쉼표로 구분해 넣고 --order-by로 endDate, totalPriorityScore, status, membersCount를 고릅니다. --view compact는 요약을 표시합니다. 같은 조건으로 다시 조회할 때 직전 digest를 --known-digest에 넣으면 변경이 없는 페이지는 항목을 생략합니다. 백로그는 --section-id가 필요합니다. 대기 목록에서 open과 종료 상태는 따로 조회하세요.
+work browse에서 task와 subtask는 팀, project와 milestone은 워크스페이스를 기준으로 조회합니다. --archived는 보관된 항목만 반환합니다. 여러 유형을 보관 순서로 함께 읽을 때는 --type hierarchy --archived를 지정합니다. --team-id를 넣으면 팀 계층을, 생략하면 워크스페이스의 프로젝트와 목표를 한 목록으로 조회합니다. --member-ids, --label-ids, --project-ids, --status-ids에 ID를 쉼표로 구분해 넣고 --order-by로 endDate, totalPriorityScore, status, membersCount를 고릅니다. --view compact는 요약을 표시합니다. 같은 조건으로 다시 조회할 때 직전 digest를 --known-digest에 넣으면 변경이 없는 페이지는 항목을 생략합니다. 백로그는 --section-id가 필요합니다. 대기 목록에서 open과 종료 상태는 따로 조회하세요.
 
 ```sh
 riido work browse --workspace "$WS" --team-id "$TEAM" --type task --member-ids "$M1,$M2" --order-by totalPriorityScore --order desc --json --profile staging
@@ -954,10 +954,12 @@ riido meeting links "$MEETING_ID" --workspace "$WS" --team-id "$TEAM" --link-id 
 
 ## 미팅과 에이전트
 
-- meeting get --workspace ID --view full로 연결 항목과 구독 정보를 조회합니다. --include-body false로 본문을 생략할 수 있습니다.
+- meeting get --workspace ID --view full로 연결 항목과 구독 정보를 조회합니다. work get과 meeting get에서 --include-body false를 지정하면 설명과 문서 ID, 본문 유무와 글자 수를 남깁니다. 미팅은 기존 문서의 content를 기준으로 세므로 편집기에서 읽은 길이와 다를 수 있습니다.
 - meeting card-add에서 --member-id와 --input-format을 지정합니다. meeting card-convert의 --component-type과 --destination-team-id 등으로 전환 대상과 소속을 선택합니다.
 - agents start에서 --via-comment와 --agent-name을 사용하면 작업 댓글에 지정한 이름으로 에이전트를 멘션하고 실행을 요청합니다. 실행 승인과 비용이 발생할 수 있습니다. --dry-run으로 먼저 확인하세요.
-- thread list와 thread show에서 --limit과 응답의 nextCursor를 --cursor에 전달해 이어 읽습니다. 대상이나 목록이 바뀌면 처음부터 다시 조회하세요.
+- backlog get의 backlog.url은 접속 환경에 맞는 웹 주소입니다. context get --include comments --budget-chars 1000에서 댓글이 없는 경우에도 페이지 정보를 확인할 수 있습니다. 생략된 영역은 omitted에서 확인하세요.
+- agents start --via-comment에서는 --idempotency-key에 한글과 콜론을 포함할 수 있습니다. 키는 1~128바이트이며 멘션과 변환한 HTML을 합쳐 128 KiB까지 지원합니다. 직접 실행은 기존 16,000바이트 제한을 유지합니다.
+- 대화 응답의 total과 fetched_at으로 전체 건수와 조회 시각을 확인합니다. thread list와 thread show에서 --limit과 응답의 nextCursor를 --cursor에 전달해 이어 읽습니다. 대상이나 목록이 바뀌면 처음부터 다시 조회하세요.
 
 ## 작업 설명과 취소 사유, 저장 결과
 
