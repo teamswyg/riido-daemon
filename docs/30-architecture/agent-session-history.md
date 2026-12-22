@@ -64,8 +64,8 @@ and execution policy, not the provider login account.
 
 Claude may attach a newly allocated session ID to a result rejected at login.
 That failed result is not a native history confirmation: do not publish or
-persist its ID. Keep the failure and actionable login guidance, including when
-the diagnostic arrives in `error` or `errors` rather than `result`. A resumed
+persist its ID. Keep actionable login guidance in the output while preserving
+the native failure reason supplied in `error` or `errors`. A resumed
 run retains the server-requested ID; authentication never authorizes replacing
 it. Successful result-only IDs still require the ordinary immutable identity
 guard. The control plane owns any authorized same-conversation retry after an

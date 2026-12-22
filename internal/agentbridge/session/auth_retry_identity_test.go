@@ -11,10 +11,15 @@ import (
 
 func runClaudeIdentityResult(t *testing.T, resume, returned, output string, failed bool) (agentbridge.Result, []agentbridge.Event) {
 	t.Helper()
+	return runClaudeIdentityPayload(t, resume, map[string]any{
+		"session_id": returned, "subtype": "success", "is_error": failed, "result": output,
+	})
+}
+
+func runClaudeIdentityPayload(t *testing.T, resume string, payload map[string]any) (agentbridge.Result, []agentbridge.Event) {
+	t.Helper()
 	adapter := &recordingAdapter{name: "claude", parser: &recordingParser{}, translateFn: func(agentbridge.RawEvent) ([]agentbridge.Event, []agentbridge.Command, error) {
-		return claude.Translate(agentbridge.RawEvent{Source: agentbridge.RawSourceStdout, Type: "result", Payload: map[string]any{
-			"session_id": returned, "subtype": "success", "is_error": failed, "result": output,
-		}})
+		return claude.Translate(agentbridge.RawEvent{Source: agentbridge.RawSourceStdout, Type: "result", Payload: payload})
 	}}
 	scenario := startToolGateScenario(t, "sample-retry", adapter, func(cfg *Config) { cfg.Request.ResumeSessionID = resume })
 	go scenario.running.EmitStdout([]byte("result"))
@@ -24,6 +29,29 @@ func runClaudeIdentityResult(t *testing.T, resume, returned, output string, fail
 		events = append(events, event)
 	}
 	return result, events
+}
+
+func TestLoginErrorArrayPreservesReasonUsageAndRequestedIdentity(t *testing.T) {
+	for _, resume := range []string{"", "established-history"} {
+		t.Run(resume, func(t *testing.T) {
+			result, events := runClaudeIdentityPayload(t, resume, map[string]any{
+				"session_id": "login-attempt",
+				"subtype":    "error_during_execution",
+				"is_error":   true,
+				"errors":     []any{"Not logged in", "Run /login"},
+				"usage":      map[string]any{"input_tokens": float64(7)},
+			})
+			if result.Status != agentbridge.ResultFailed || result.SessionID != resume || result.Error != "Not logged in\nRun /login" ||
+				!strings.Contains(result.Output, "claude auth login") || result.Usage.PromptTokens != 7 {
+				t.Fatalf("login failure lost native evidence or requested identity: %+v", result)
+			}
+			for _, event := range events {
+				if event.Kind == agentbridge.EventSessionIdentified || event.NativeHistory != nil {
+					t.Fatalf("login rejection published history: %+v", event)
+				}
+			}
+		})
+	}
 }
 
 func TestLoginOnlyResultLeavesInitialRetryUnpinned(t *testing.T) {

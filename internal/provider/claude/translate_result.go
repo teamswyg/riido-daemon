@@ -14,7 +14,6 @@ func translateResult(raw agentbridge.RawEvent) []agentbridge.Event {
 		return nil
 	}
 	var out []agentbridge.Event
-	result := claudeResult(raw)
 	// A login rejection can allocate a fresh ID even for --resume. It does
 	// not confirm native history and must not replace the requested session.
 	if id := stringField(raw.Payload, "session_id"); id != "" && !claudeResultRequiresLogin(raw) {
@@ -23,7 +22,7 @@ func translateResult(raw agentbridge.RawEvent) []agentbridge.Event {
 	if usage, ok := raw.Payload["usage"].(map[string]any); ok {
 		out = append(out, agentbridge.Event{Kind: agentbridge.EventUsageDelta, Usage: parseUsage(usage)})
 	}
-	out = append(out, agentbridge.Event{Kind: agentbridge.EventResult, Result: result})
+	out = append(out, agentbridge.Event{Kind: agentbridge.EventResult, Result: claudeResult(raw)})
 	return out
 }
 
@@ -33,7 +32,7 @@ func claudeResult(raw agentbridge.RawEvent) agentbridge.Result {
 	errText := stringField(raw.Payload, "error")
 	status := claudeResultStatus(wireResultSubtype(stringField(raw.Payload, "subtype")), isError)
 	if claudeResultRequiresLogin(raw) {
-		return agentbridge.Result{Status: status, Output: claudeAuthRecoveryMessage, Error: claudeAuthRecoveryMessage}
+		output = claudeAuthRecoveryMessage
 	}
 	if status != agentbridge.ResultCompleted && errText == "" {
 		if messages, ok := raw.Payload["errors"].([]any); ok {

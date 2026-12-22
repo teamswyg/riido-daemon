@@ -7,14 +7,17 @@ import (
 )
 
 func TestAuthenticationResultDoesNotPinNativeHistory(t *testing.T) {
-	for _, wire := range []string{
-		`{"type":"result","subtype":"success","is_error":true,"session_id":"login-attempt","result":"Not logged in"}`,
-		`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","error":"Failed to authenticate"}`,
-		`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","errors":["Invalid authentication credentials"]}`,
-		`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","error":"Request failed","errors":[null,17,"API error: 401 authentication failed"],"result":"Partial response"}`,
+	for _, tc := range []struct {
+		wire, reason string
+	}{
+		{`{"type":"result","subtype":"success","is_error":true,"session_id":"login-attempt","result":"Not logged in"}`, claudeAuthRecoveryMessage},
+		{`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","error":"Failed to authenticate"}`, "Failed to authenticate"},
+		{`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","errors":["Invalid authentication credentials"]}`, "Invalid authentication credentials"},
+		{`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","is_error":true,"errors":["Not logged in","Run /login"]}`, "Not logged in\nRun /login"},
+		{`{"type":"result","subtype":"error_during_execution","session_id":"login-attempt","error":"Request failed","errors":[null,17,"API error: 401 authentication failed"],"result":"Partial response"}`, "Request failed"},
 	} {
-		t.Run(wire, func(t *testing.T) {
-			events := translate(t, mustParseRaw(t, wire))
+		t.Run(tc.wire, func(t *testing.T) {
+			events := translate(t, mustParseRaw(t, tc.wire))
 			for _, event := range events {
 				if event.Kind == agentbridge.EventSessionIdentified || event.SessionID != "" {
 					t.Fatalf("login rejection published a native identity: %+v", event)
@@ -22,8 +25,8 @@ func TestAuthenticationResultDoesNotPinNativeHistory(t *testing.T) {
 			}
 			last := events[len(events)-1]
 			if last.Kind != agentbridge.EventResult || last.Result.Status != agentbridge.ResultFailed ||
-				last.Result.Output != claudeAuthRecoveryMessage || last.Result.Error != claudeAuthRecoveryMessage {
-				t.Fatalf("login failure lost recovery guidance: %+v", last)
+				last.Result.Output != claudeAuthRecoveryMessage || last.Result.Error != tc.reason {
+				t.Fatalf("login failure lost recovery guidance or native reason: %+v", last)
 			}
 		})
 	}
@@ -45,5 +48,26 @@ func TestNonAuthenticationResultStillIdentifiesSession(t *testing.T) {
 				t.Fatalf("ordinary result identity/status changed: %+v", events)
 			}
 		})
+	}
+}
+
+func TestAuthenticationResultDoesNotReleasePendingNativeHistory(t *testing.T) {
+	driver := &protocolDriver{
+		req: agentbridge.StartRequest{ResumeSessionID: "established-history"},
+		historyEvents: []agentbridge.Event{{Kind: agentbridge.EventProgress, NativeHistory: &agentbridge.NativeHistoryMessage{
+			SessionID: "established-history", MessageID: "external-message", Role: "agent", Body: "Reviewed the sample widget",
+		}}},
+	}
+	events, _, err := driver.OnRaw(t.Context(), mustParseRaw(t, `{"type":"result","subtype":"error_during_execution","session_id":"established-history","errors":["Not logged in"]}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range events {
+		if event.Kind == agentbridge.EventSessionIdentified || event.NativeHistory != nil {
+			t.Fatalf("authentication failure confirmed retained history: %+v", event)
+		}
+	}
+	if len(driver.historyEvents) != 1 {
+		t.Fatal("authentication failure consumed pending history")
 	}
 }

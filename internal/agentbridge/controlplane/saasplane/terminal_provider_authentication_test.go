@@ -12,7 +12,6 @@ import (
 	"github.com/teamswyg/riido-contracts/metadatakeys"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/executionproof"
-	"github.com/teamswyg/riido-daemon/internal/provider/claude"
 )
 
 type authenticationResultTransport struct{ handler http.Handler }
@@ -64,13 +63,7 @@ func TestCompleteTaskReportsAuthenticationWithoutChangingExecutionEvidence(t *te
 		t.Fatalf("claim: %v", err)
 	}
 	ctx := executionproof.ContextWithScope(context.Background(), request.LocalExecutionScope)
-	translated, _, err := claude.Translate(agentbridge.RawEvent{Type: "result", Source: agentbridge.RawSourceStdout, Payload: map[string]any{
-		"subtype": "success", "is_error": true, "session_id": "login-attempt", "result": "Not logged in",
-	}})
-	if err != nil || len(translated) == 0 {
-		t.Fatalf("translate: %v", err)
-	}
-	result := translated[len(translated)-1].Result
+	result := agentbridge.Result{Status: agentbridge.ResultFailed, Error: "Not logged in\nRun /login"}
 	result.ExecutionContext = &assignmentcontract.ExecutionContext{
 		WorkspaceKind: "repository_clone", VerificationStatus: "not_run", DiagnosticCode: "provider_failed", NextAction: "check_provider",
 	}
@@ -92,6 +85,7 @@ func TestCompleteTaskReportsAuthenticationWithoutChangingExecutionEvidence(t *te
 	}
 	event := events[0]
 	if event.State != assignmentcontract.AssignmentFailed || event.EventType != assignmentcontract.EventAssignmentFailed ||
+		event.Message != result.Error ||
 		event.ProviderSessionID != "" || event.AssignmentID != assignment.ID || event.TaskID != assignment.TaskID || event.RuntimeID != "sample-runtime" ||
 		event.Metadata[metadatakeys.AssignmentResultStatus.String()] != "failed" ||
 		event.Metadata[metadatakeys.AssignmentFailureCategory.String()] != "provider_authentication" ||
@@ -105,6 +99,18 @@ func TestCompleteTaskReportsAuthenticationWithoutChangingExecutionEvidence(t *te
 	}
 	if _, found, err := plane.assignmentForExecution(ctx, request.ID); err != nil || found {
 		t.Fatal("acknowledged failure retained general assignment authority", err)
+	}
+}
+
+func TestAuthenticationGuidanceClassifiesFailureWithoutReplacingNativeReason(t *testing.T) {
+	for _, status := range []agentbridge.ResultStatus{agentbridge.ResultFailed, agentbridge.ResultBlocked, agentbridge.ResultCompleted, agentbridge.ResultCancelled, agentbridge.ResultTimeout} {
+		result := agentbridge.Result{Status: status, Error: "Request failed", Output: "Run claude auth login before retrying"}
+		metadata := terminalResultMetadata(result, result.Error)
+		category := metadata[metadatakeys.AssignmentFailureCategory.String()]
+		wantAuth := status == agentbridge.ResultFailed || status == agentbridge.ResultBlocked
+		if (category == "provider_authentication") != wantAuth || metadata[metadatakeys.AssignmentResultStatus.String()] != string(status) {
+			t.Fatalf("status=%s metadata=%+v", status, metadata)
+		}
 	}
 }
 
