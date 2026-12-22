@@ -57,6 +57,7 @@ func geminiModels(models []Model) []Model {
 	}
 	return out
 }
+
 func containsModel(models []Model, id string) bool {
 	for _, m := range models {
 		if m.ID == id {
