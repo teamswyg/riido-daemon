@@ -1,0 +1,105 @@
+package userauth
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"strings"
+	"unicode/utf8"
+)
+
+type componentReceiptKey struct{}
+
+// ComponentReceipt is opt-in for one command. An older server still returns
+// the confirmed ID even if the additional projection is unavailable.
+type ComponentReceipt struct {
+	fields map[string]any
+}
+
+func WithComponentReceipt(ctx context.Context, enabled bool) (context.Context, *ComponentReceipt) {
+	if !enabled {
+		return ctx, nil
+	}
+	r := new(ComponentReceipt)
+	return context.WithValue(ctx, componentReceiptKey{}, r), r
+}
+
+func requestComponentReceipt(ctx context.Context, input any, payload map[string]any) *ComponentReceipt {
+	r, _ := ctx.Value(componentReceiptKey{}).(*ComponentReceipt)
+	if r == nil {
+		return nil
+	}
+	r.fields = nil
+	var action string
+	switch q := input.(type) {
+	case WorkChange:
+		action = q.Action
+	case ProjectChange:
+		action = q.Action
+	}
+	if action != "CREATE" && action != "UPDATE" {
+		return nil
+	}
+	ext, _ := payload["extensions"].(map[string]string)
+	if ext == nil {
+		ext = map[string]string{}
+		payload["extensions"] = ext
+	}
+	ext["riidoComponent"] = "full"
+	return r
+}
+
+func (r *ComponentReceipt) capture(raw []byte, id string) {
+	r.fields = nil
+	var resp struct {
+		Extensions struct {
+			RiidoComponent struct {
+				ComponentID   string   `json:"componentId"`
+				Kind          string   `json:"componentType"`
+				Title         *string  `json:"title"`
+				KeyNumber     *string  `json:"keyNumber"`
+				BranchName    *string  `json:"branchName"`
+				UpdatedFields []string `json:"updated_fields"`
+			}
+		}
+	}
+	if json.Unmarshal(raw, &resp) != nil {
+		return
+	}
+	item := resp.Extensions.RiidoComponent
+	if item.ComponentID != id || item.Title == nil || item.UpdatedFields == nil {
+		return
+	}
+	if item.Kind != "task" && item.Kind != "subtask" && item.Kind != "project" && item.Kind != "milestone" {
+		return
+	}
+	for _, v := range item.UpdatedFields {
+		if v == "" || len(v) > 128 {
+			return
+		}
+	}
+	values := map[string]any{"componentId": id, "componentType": item.Kind, "title": *item.Title, "keyNumber": nil, "branchName": nil, "updated_fields": item.UpdatedFields}
+	if item.KeyNumber != nil {
+		values["keyNumber"] = *item.KeyNumber
+	}
+	if item.BranchName != nil {
+		values["branchName"] = *item.BranchName
+	}
+	r.fields = values
+}
+
+func (r *ComponentReceipt) AddTo(out map[string]any) bool {
+	if r == nil {
+		return false
+	}
+	if r.fields == nil {
+		out["componentDataWarning"] = "변경은 저장됐지만 해당 요청의 저장 시점 정보를 확인할 수 없습니다."
+		return false
+	}
+	maps.Copy(out, r.fields)
+	return true
+}
+
+func ValidMetadataDescription(text *string, remove bool) bool {
+	return text == nil || !remove && utf8.ValidString(*text) && !strings.ContainsRune(*text, 0) && len(*text) <= 1<<20
+}

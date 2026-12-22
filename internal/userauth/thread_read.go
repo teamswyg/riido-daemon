@@ -59,6 +59,17 @@ func (m *Manager) threadReadPreflight(workspace, task string) (string, error) {
 }
 
 func (s *sessionReadClient) ReadTaskThreads(ctx context.Context, workspace, task string) ([]byte, int, error) {
+	return s.readTaskThreads(ctx, workspace, task, nil)
+}
+
+// StreamTaskThreads keeps credential and generation checks around the complete
+// read. A consumer must discard its projection unless this method succeeds.
+func (s *sessionReadClient) StreamTaskThreads(ctx context.Context, workspace, task string, consume func(io.Reader) error) (int, error) {
+	_, status, err := s.readTaskThreads(ctx, workspace, task, consume)
+	return status, err
+}
+
+func (s *sessionReadClient) readTaskThreads(ctx context.Context, workspace, task string, consume func(io.Reader) error) ([]byte, int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.manager
@@ -88,7 +99,7 @@ func (s *sessionReadClient) ReadTaskThreads(ctx context.Context, workspace, task
 	if err := s.checkLogin(ctx); err != nil {
 		return nil, 0, err
 	}
-	raw, status, err = m.threadReadRequest(ctx, http.MethodGet, origin+"/v3/client/workspaces/"+workspace+"/ai-agent/tasks/"+task+"/threads", ticket, nil, threadReadBodyLimit)
+	raw, status, err = m.threadReadResponse(ctx, http.MethodGet, origin+"/v3/client/workspaces/"+workspace+"/ai-agent/tasks/"+task+"/threads", ticket, nil, threadReadBodyLimit, consume)
 	if m.generation.Load() != s.generation {
 		return nil, 0, ErrLoggedOut
 	}
@@ -155,6 +166,10 @@ func decodeThreadReadTicket(raw []byte, origin string) (string, error) {
 }
 
 func (m *Manager) threadReadRequest(ctx context.Context, method, endpoint, token string, body []byte, limit int64) ([]byte, int, error) {
+	return m.threadReadResponse(ctx, method, endpoint, token, body, limit, nil)
+}
+
+func (m *Manager) threadReadResponse(ctx context.Context, method, endpoint, token string, body []byte, limit int64, consume func(io.Reader) error) ([]byte, int, error) {
 	request, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, 0, failure("UNSAFE_REQUEST")
@@ -181,6 +196,13 @@ func (m *Manager) threadReadRequest(ctx context.Context, method, endpoint, token
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
 		return nil, 0, failure("INVALID_RESPONSE")
+	}
+	if consume != nil {
+		err = consume(response.Body)
+		if ctx.Err() != nil {
+			return nil, 0, ctx.Err()
+		}
+		return nil, response.StatusCode, err
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {

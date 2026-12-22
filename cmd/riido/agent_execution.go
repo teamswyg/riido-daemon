@@ -13,14 +13,14 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
-const agentExecutionUsage = `  riido agents start <AGENT-ID> --work <KEY|ID> --workspace <ID> --team-id <ID> --message <TEXT> --idempotency-key <KEY> (--dry-run|--confirm)
+const agentExecutionUsage = `  riido agents start <AGENT-ID> [--via-comment [--agent-name NAME]] --work <KEY|ID> --workspace <ID> --team-id <ID> --message <TEXT> --idempotency-key <KEY> (--dry-run|--confirm)
   riido agents send|stop <AGENT-ID> --work <KEY|ID> --workspace <ID> --team-id <ID> --thread-id <ID> --assignment-id <ID> --run-id <ID> [--message <TEXT>] --idempotency-key <KEY> (--dry-run|--confirm)
     개인 CLI 전용입니다. send에는 메시지가 필요합니다. stop은 지정한 내 실행만 중지합니다.`
 
 func (c contextIO) runAgentExecution(action string, raw []string) error {
 	id := contextcli.NewRequestID()
 	fail := func(e *contextcli.CLIError) error { return c.fail(wantsJSON(raw), id, e) }
-	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--work", "--team-id", "--thread-id", "--assignment-id", "--run-id", "--message", "--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}})
+	args, e := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--agent-name", "--work", "--team-id", "--thread-id", "--assignment-id", "--run-id", "--message", "--idempotency-key"}, Bools: []string{"--via-comment", "--dry-run", "--confirm"}})
 	if e != nil {
 		return fail(e)
 	}
@@ -32,7 +32,7 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 		return fail(contextcli.Fail(contextcli.CodeUnsupported, "사용자 터미널에서만 에이전트 실행을 제어할 수 있습니다", "riido agents --help"))
 	}
 	dry := args.Bool("--dry-run")
-	in := userauth.AgentExecution{Action: "agent-" + action, TaskID: args.Value("--work"), TeamID: args.Value("--team-id"), WorkspaceID: args.Workspace, ThreadID: args.Value("--thread-id"), AssignmentID: args.Value("--assignment-id"), RunID: args.Value("--run-id"), Key: args.Value("--idempotency-key"), Message: args.Value("--message")}
+	in := userauth.AgentExecution{ViaComment: args.Bool("--via-comment"), AgentName: args.Value("--agent-name"), Action: "agent-" + action, TaskID: args.Value("--work"), TeamID: args.Value("--team-id"), WorkspaceID: args.Workspace, ThreadID: args.Value("--thread-id"), AssignmentID: args.Value("--assignment-id"), RunID: args.Value("--run-id"), Key: args.Value("--idempotency-key"), Message: args.Value("--message")}
 	if len(args.Positionals) == 1 {
 		in.AgentID = args.Positionals[0]
 	}
@@ -58,6 +58,9 @@ func (c contextIO) runAgentExecution(action string, raw []string) error {
 			fmt.Fprintln(w, "미리보기")
 		}
 		fmt.Fprintf(w, "%s  workspace %s  team %s  task %s  agent %s\n", action, result.WorkspaceID, result.TeamID, run.TaskID, run.AgentID)
+		if result.ViaComment {
+			fmt.Fprintf(w, "작업 댓글로 요청 · 표시 이름 %q · 댓글 ID %s\n", result.AgentName, result.CommentID)
+		}
 		if run.ThreadID != "" {
 			fmt.Fprintf(w, "thread %s  assignment %s  run %s  %s\n", run.ThreadID, run.AssignmentID, run.RunID, run.State)
 		}

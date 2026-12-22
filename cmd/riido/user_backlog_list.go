@@ -10,7 +10,7 @@ import (
 	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
-const backlogListUsage = "riido backlog list --team-id <ID> --section-id <ID> [--page N] [--limit 1..100] [--json]"
+const backlogListUsage = "riido backlog list --team-id <ID> --section-id <ID> [--page N] [--limit N] [--json]"
 
 func runBacklogList(c contextIO, raw []string) error {
 	id := contextcli.NewRequestID()

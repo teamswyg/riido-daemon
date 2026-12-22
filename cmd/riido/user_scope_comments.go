@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 
@@ -20,9 +21,12 @@ func hasScopeCommentOptions(raw []string) bool {
 
 func (c contextIO) runUserScopeComments(sub workCommand, raw []string) error {
 	id := contextcli.NewRequestID()
-	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--kind", "--comment-id", "--page", "--version", "--locator-version"}, AllowLimit: true}, true)
+	args, cliErr := c.parseUserWorkArgs(raw, contextcli.ArgSpec{MaxPositionals: 1, Values: []string{"--team-id", "--kind", "--comment-id", "--view", "--page", "--version", "--locator-version"}, AllowLimit: true}, true)
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
+	}
+	if !validReadView(args) {
+		return c.fail(args.JSON, contextcli.NewRequestID(), contextcli.Fail(contextcli.CodeUsage, "--view compact 또는 full을 선택하세요", "riido work comments --help"))
 	}
 	if args.Help {
 		printWorkUsage(c.stderr)
@@ -50,6 +54,9 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 		if err != nil {
 			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
+		if args.Value("--view") == "compact" {
+			page.Items = compactComments(page.Items)
+		}
 		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
 		if page.ContentPage != nil {
 			env.Warnings = append(env.Warnings, deferredContentWarning())
@@ -59,6 +66,9 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 	page, err := session.ScopeComments(ctx, q, args.Workspace)
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
+	}
+	if args.Value("--view") == "compact" {
+		page.Items = compactComments(page.Items)
 	}
 	env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
 	if page.ContentPage != nil {
@@ -123,4 +133,27 @@ func scopeCommentArguments(sub workCommand, args contextcli.Args) (userapi.ReadS
 		return bad()
 	}
 	return q, nil
+}
+
+func compactComments(items any) []json.RawMessage {
+	raw, err := json.Marshal(items)
+	if err != nil {
+		return nil
+	}
+	var rows []map[string]json.RawMessage
+	if json.Unmarshal(raw, &rows) != nil {
+		return nil
+	}
+	out := make([]json.RawMessage, 0, len(rows))
+	for _, row := range rows {
+		for _, k := range []string{"workspaceAuthor", "reactions", "slackMessageUrl", "discordMessageUrl", "lastUpdatedBy"} {
+			delete(row, k)
+		}
+		b, err := json.Marshal(row)
+		if err != nil {
+			return nil
+		}
+		out = append(out, b)
+	}
+	return out
 }

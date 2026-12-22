@@ -2,13 +2,17 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/standalonecli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
@@ -16,7 +20,7 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	id := contextcli.NewRequestID()
 	spec := contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--kind", "--team-id", "--expected-revision", "--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}}
 	if cmd == "edit" {
-		spec.Values = append(spec.Values, "--description", "--file")
+		spec.Values = append(spec.Values, "--input-format", "--return-content", "--description", "--file")
 		spec.Bools = append(spec.Bools, "--clear")
 	} else {
 		spec.Values = append(spec.Values, "--version-id")
@@ -40,6 +44,13 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 		q.DocumentID = a.Positionals[0]
 	}
 	if cmd == "edit" {
+		if a.HasValue("--input-format") {
+			v := a.Value("--input-format")
+			q.InputFormat = &v
+		}
+		if a.HasValue("--return-content") && a.Value("--return-content") != "true" && a.Value("--return-content") != "false" {
+			return fail("--return-content true 또는 false를 지정하세요.")
+		}
 		count := 0
 		if a.HasValue("--description") {
 			count++
@@ -106,10 +117,23 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(a, true))
 	defer cancel()
+	var receipt *userauth.DocumentReceipt
+	full := a.Value("--return-content") == "true"
+	var before userapi.DocumentBody
+	if cmd == "edit" {
+		if full {
+			before = readEditBody(ctx, svc, q)
+		}
+		ctx, receipt = userauth.WithDocumentReceipt(ctx, full)
+	}
 	if _, err = svc.ChangeDocument(ctx, q); err != nil {
 		return c.fail(a.JSON, id, documentChangeError(a, err))
 	}
 	result["completed"] = true
+	if cmd == "edit" && !receipt.AddTo(result) {
+		after := readEditBody(ctx, svc, q)
+		editReceipt(result, q, before, after, full)
+	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "문서 %s의 본문을 저장했습니다.\n", q.DocumentID) })
 }
 
@@ -128,4 +152,47 @@ func documentChangeError(args contextcli.Args, err error) *contextcli.CLIError {
 		}
 	}
 	return userAuthErrorFor(args, err)
+}
+
+// The mutation acknowledges the document ID. Read the latest projection under
+// normal read permissions. Failure here must never trigger a second write.
+func readEditBody(ctx context.Context, svc *standalonecli.Service, q userauth.DocumentChange) userapi.DocumentBody {
+	h, err := svc.DocumentHistory(ctx, userapi.DocumentHistoryRequest{Workspace: q.WorkspaceID, Team: q.TeamID, Document: q.DocumentID, Page: 1, Limit: 1})
+	if err != nil || h.ResourceID == "" {
+		return userapi.DocumentBody{}
+	}
+	b, err := svc.DocumentBody(ctx, q.TeamID, q.Kind, h.ResourceID)
+	if err != nil || b.DocumentID != q.DocumentID {
+		return userapi.DocumentBody{}
+	}
+	return b
+}
+
+func editReceipt(result map[string]any, q userauth.DocumentChange, before, after userapi.DocumentBody, include bool) {
+	if after.Content == nil || after.DocumentID != q.DocumentID || after.Resource == "" || after.Revision == "" {
+		result["warning"] = "저장 후 최신 본문을 확인할 수 없습니다. document get으로 재조회하세요."
+		return
+	}
+	add := func(key, value string) {
+		result[key+"_chars"] = utf8.RuneCountInString(value)
+		result[key+"_sha256"] = fmt.Sprintf("%x", sha256.Sum256([]byte(value)))
+		if include {
+			result[key] = value
+		}
+	}
+	result["revision"] = after.Revision
+	result["revision_source"] = "readback"
+	result["resource_id"] = after.Resource
+	add("content", *after.Content)
+	// A replay or a changed document can make the pre-read newer than the
+	// caller's revision. Never advertise that body as the previous version.
+	if before.Content != nil && before.DocumentID == after.DocumentID && before.Resource == after.Resource && before.Revision == q.ExpectedRevision {
+		add("previous_content", *before.Content)
+	} else if include {
+		result["warning"] = "요청한 리비전의 이전 본문은 확인할 수 없습니다. 문서 이력을 확인하세요."
+	}
+}
+
+func validContentReturn(args contextcli.Args, body *string) bool {
+	return !args.HasValue("--return-content") || body != nil && (args.Value("--return-content") == "true" || args.Value("--return-content") == "false")
 }

@@ -7,18 +7,19 @@ import (
 )
 
 type MeetingChange struct {
-	WorkspaceID    string  `json:"workspaceId"`
-	TeamID         string  `json:"teamId"`
-	MeetingID      string  `json:"meetingId"`
-	Action         string  `json:"action"`
-	TargetID       string  `json:"targetId,omitempty"`
-	URL            *string `json:"url,omitempty"`
-	Name           *string `json:"name,omitempty"`
-	Description    *string `json:"description,omitempty"`
-	Title          *string `json:"title,omitempty"`
-	Key            string  `json:"idempotencyKey,omitempty"`
-	ExpectedUserID string  `json:"expectedUserId,omitempty"`
-	ParentGrantID  string  `json:"parentGrantId,omitempty"`
+	Destination    map[string]any `json:"destination,omitempty"`
+	WorkspaceID    string         `json:"workspaceId"`
+	TeamID         string         `json:"teamId"`
+	MeetingID      string         `json:"meetingId"`
+	Action         string         `json:"action"`
+	TargetID       string         `json:"targetId,omitempty"`
+	URL            *string        `json:"url,omitempty"`
+	Name           *string        `json:"name,omitempty"`
+	Description    *string        `json:"description,omitempty"`
+	Title          *string        `json:"title,omitempty"`
+	Key            string         `json:"idempotencyKey,omitempty"`
+	ExpectedUserID string         `json:"expectedUserId,omitempty"`
+	ParentGrantID  string         `json:"parentGrantId,omitempty"`
 }
 
 func (q MeetingChange) Valid() bool {

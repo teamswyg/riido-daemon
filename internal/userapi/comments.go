@@ -10,31 +10,34 @@ import (
 )
 
 const (
-	commentFields     = `id status createdAt updatedAt body reactions{emoji count} author{id status workspaceProfile{nickname status}} isFromSlack slackMessageUrl isFromDiscord discordMessageUrl`
+	commentFields     = `id status createdAt updatedAt body notificationSubscribed reactions{emoji count authorIds agentIds} author{id status workspaceProfile{nickname status avatar{fileLocation}}} workspaceAuthor{id nickname status} isFromSlack slackMessageUrl isFromDiscord discordMessageUrl`
 	commentsQuery     = `query RiidoCLIComments($componentId:String!,$pagination:LegacyOffsetPaginationInput!){getComponentComments(componentId:$componentId,offsetBasedPaginationDto:$pagination){comments{` + commentFields + ` replyCount}meta{total currentPage nextPage prevPage lastPage}}}`
 	repliesQuery      = `query RiidoCLIReplies($componentId:String!,$teamId:String!,$commentId:String!){getCommentReplies(componentId:$componentId,teamId:$teamId,commentId:$commentId){` + commentFields + `}}`
 	commentScopeQuery = `query RiidoCLICommentScope($componentId:String!,$teamId:String!){getComponent(componentId:$componentId,teamId:$teamId,getComponentDto:{}){id}}`
 )
 
 type CommentReaction struct {
-	Emoji string `json:"emoji"`
-	Count int    `json:"count"`
+	AuthorIDs []string `json:"authorIds"`
+	AgentIDs  []string `json:"agentIds"`
+	Emoji     string   `json:"emoji"`
+	Count     int      `json:"count"`
 }
 
 type Comment struct {
-	Reactions         []CommentReaction      `json:"reactions,omitempty"`
-	WorkspaceAuthor   *NativeWorkspaceMember `json:"workspaceAuthor,omitempty"`
-	ID                string                 `json:"id"`
-	Status            string                 `json:"status"`
-	CreatedAt         string                 `json:"createdAt"`
-	UpdatedAt         string                 `json:"updatedAt"`
-	Body              string                 `json:"body"`
-	Author            *CommentAuthor         `json:"author"`
-	ReplyCount        *int32                 `json:"replyCount,omitempty"`
-	IsFromSlack       bool                   `json:"isFromSlack"`
-	SlackMessageURL   *string                `json:"slackMessageUrl"`
-	IsFromDiscord     bool                   `json:"isFromDiscord"`
-	DiscordMessageURL *string                `json:"discordMessageUrl"`
+	NotificationSubscribed *bool                  `json:"notificationSubscribed,omitempty"`
+	Reactions              []CommentReaction      `json:"reactions,omitempty"`
+	WorkspaceAuthor        *NativeWorkspaceMember `json:"workspaceAuthor,omitempty"`
+	ID                     string                 `json:"id"`
+	Status                 string                 `json:"status"`
+	CreatedAt              string                 `json:"createdAt"`
+	UpdatedAt              string                 `json:"updatedAt"`
+	Body                   string                 `json:"body"`
+	Author                 *CommentAuthor         `json:"author"`
+	ReplyCount             *int32                 `json:"replyCount,omitempty"`
+	IsFromSlack            bool                   `json:"isFromSlack"`
+	SlackMessageURL        *string                `json:"slackMessageUrl"`
+	IsFromDiscord          bool                   `json:"isFromDiscord"`
+	DiscordMessageURL      *string                `json:"discordMessageUrl"`
 }
 
 // Keep the server HTML intact. Only split the canonical escaped CLI template.
@@ -63,8 +66,9 @@ type CommentAuthor struct {
 	ID               string `json:"id"`
 	Status           string `json:"status"`
 	WorkspaceProfile struct {
-		Nickname string `json:"nickname"`
-		Status   string `json:"status"`
+		Avatar   json.RawMessage `json:"avatar,omitempty"`
+		Nickname string          `json:"nickname"`
+		Status   string          `json:"status"`
 	} `json:"workspaceProfile"`
 }
 
@@ -88,13 +92,21 @@ type CommentPagination struct {
 }
 
 func (p CommentPagination) valid() (int64, int64, bool) {
+	page, limit, valid := p.nativeRange()
+	return page, limit, valid && limit <= nativeOffsetLimit
+}
+
+func (p CommentPagination) nativeRange() (int64, int64, bool) {
 	page, pageErr := strconv.ParseInt(p.Page, 10, 32)
 	limit, limitErr := strconv.ParseInt(p.Limit, 10, 32)
-	valid := pageErr == nil && limitErr == nil && page > 0 && limit > 0 && limit <= 100 && (page-1)*limit <= math.MaxInt32
+	valid := pageErr == nil && limitErr == nil && page > 0 && limit > 0 && (page-1)*limit <= math.MaxInt32
 	return page, limit, valid
 }
 
-func (p CommentPagination) Valid() bool { _, _, valid := p.valid(); return valid }
+func (p CommentPagination) Valid() bool {
+	number, limit, valid := p.nativeRange()
+	return valid && (limit <= nativeOffsetLimit || number*limit <= math.MaxInt32)
+}
 
 // Comments performs a minimal team check before the independently authorized
 // comments read. The two HTTP reads are not an authorization transaction.
@@ -113,6 +125,18 @@ func (r Reader) Comments(ctx context.Context, id, teamID string, pagination Comm
 	if scope.Component == nil || scope.Component.ID != id {
 		return CommentPage{}, ErrInvalidResponse
 	}
+	_, limit, _ := pagination.nativeRange()
+	if limit > nativeOffsetLimit {
+		rows, meta, err := collectOffsetPages(ctx, pagination, func(q CommentPagination) ([]*Comment, *OffsetMeta, error) {
+			result, err := r.commentPage(ctx, id, q)
+			return result.Comments, result.Meta, err
+		}, func(c *Comment) string { return c.ID })
+		return CommentPage{Comments: rows, Meta: meta}, err
+	}
+	return r.commentPage(ctx, id, pagination)
+}
+
+func (r Reader) commentPage(ctx context.Context, id string, pagination CommentPagination) (CommentPage, error) {
 	var data struct {
 		Page *CommentPage `json:"getComponentComments"`
 	}
@@ -162,7 +186,7 @@ func validComments(comments []*Comment, parents bool) bool {
 }
 
 func validCommentMeta(meta *OffsetMeta, pagination CommentPagination) bool {
-	page, limit, valid := pagination.valid()
+	page, limit, valid := pagination.nativeRange()
 	if !valid || meta == nil || meta.Total == nil || *meta.Total < 0 || meta.CurrentPage == nil || int64(*meta.CurrentPage) != page || meta.LastPage == nil {
 		return false
 	}

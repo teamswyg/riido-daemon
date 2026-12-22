@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
@@ -16,7 +18,7 @@ var meetingChangeCommands = []subHelp{
 	{name: "link-edit", summary: "미팅 링크의 주소·제목·설명을 수정합니다.", usage: "riido meeting link-edit <MEETING-ID> --link-id ID [--url URL] [--name NAME] [--description TEXT]" + meetingChangeOptions},
 	{name: "link-delete", summary: "미팅에서 링크를 삭제합니다.", usage: "riido meeting link-delete <MEETING-ID> --link-id ID" + meetingChangeOptions},
 	{name: "card-delete", summary: "미팅 보드 항목을 삭제합니다.", usage: "riido meeting card-delete <MEETING-ID> --card-id ID" + meetingChangeOptions},
-	{name: "card-convert", summary: "보드 항목을 같은 팀의 새 작업으로 전환합니다.", usage: "riido meeting card-convert <MEETING-ID> --card-id ID --title TITLE" + meetingChangeOptions},
+	{name: "card-convert", summary: "안건을 프로젝트, 목표, 작업 또는 하위 작업으로 전환합니다.", usage: "riido meeting card-convert <MEETING-ID> --card-id ID --title TITLE [--component-type project|milestone|task|subtask] [--destination-team-id ID] [--parent-id ID] [--stage STAGE] [--status-id ID] [--body TEXT] [--member-ids IDS] [--end-date YYYY-MM-DD] [--backlog-section-id ID] [--team-ids IDS] [--lead-member-id ID]" + meetingChangeOptions},
 }
 
 func (c contextIO) runMeetingChange(command string, raw []string) error {
@@ -43,7 +45,7 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 		action, targetFlag = "DELETE_CARD", "--card-id"
 	case "card-convert":
 		action, targetFlag = "CONVERT_CARD", "--card-id"
-		values = append(values, "--title")
+		values = append(values, "--title", "--component-type", "--parent-id", "--destination-team-id", "--stage", "--status-id", "--member-ids", "--end-date", "--backlog-section-id", "--team-ids", "--lead-member-id", "--body")
 	}
 	if targetFlag != "" {
 		values = append(values, targetFlag)
@@ -67,6 +69,32 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 		return &v
 	}
 	q := userauth.MeetingChange{Action: action, TeamID: args.Value("--team-id"), WorkspaceID: args.Workspace, TargetID: args.Value(targetFlag), Key: args.Value("--idempotency-key"), URL: field("--url"), Name: field("--name"), Description: field("--description"), Title: field("--title")}
+	if command == "card-convert" {
+		for flag, key := range map[string]string{"--component-type": "componentType", "--parent-id": "parentId", "--destination-team-id": "destinationTeamId", "--stage": "stage", "--status-id": "statusId", "--member-ids": "memberIds", "--end-date": "endDate", "--backlog-section-id": "backlogSectionId", "--team-ids": "teamIds", "--lead-member-id": "leadMemberId", "--body": "body"} {
+			if !args.HasValue(flag) {
+				continue
+			}
+			if q.Destination == nil {
+				q.Destination = map[string]any{"componentType": "task"}
+			}
+			v := args.Value(flag)
+			if key == "endDate" {
+				if day, e := time.Parse(time.DateOnly, v); e == nil {
+					v = day.Format("2006-01-02T15:04:05.000Z")
+				}
+			}
+			if key == "memberIds" || key == "teamIds" {
+				ids := []string{}
+				if v != "" {
+					ids = strings.Split(v, ",")
+				}
+				q.Destination[key] = ids
+			} else {
+				q.Destination[key] = v
+			}
+		}
+	}
+
 	if len(args.Positionals) == 1 {
 		q.MeetingID = args.Positionals[0]
 	}

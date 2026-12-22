@@ -22,15 +22,16 @@ type DocumentVersion struct {
 	HTML          *string `json:"html,omitempty"`
 }
 type DocumentHistoryPage struct {
-	Items    []DocumentVersion `json:"items"`
-	NextPage *int              `json:"nextPage"`
+	ResourceID string            `json:"resourceId,omitempty"`
+	Items      []DocumentVersion `json:"items"`
+	NextPage   *int              `json:"nextPage"`
 }
 
 func (r Reader) DocumentHistory(ctx context.Context, q DocumentHistoryRequest) (DocumentHistoryPage, error) {
 	if !q.Valid() {
 		return DocumentHistoryPage{}, ErrInvalidRequest
 	}
-	const query = `query RiidoCLIDocumentHistory($workspace:String!,$team:String!,$document:String!,$page:Int!,$limit:Int!,$version:String){getCLIDocumentHistory(workspaceId:$workspace,teamId:$team,documentId:$document,page:$page,limit:$limit,versionId:$version){items{id versionNumber createdAt html} nextPage}}`
+	const query = `query RiidoCLIDocumentHistory($workspace:String!,$team:String!,$document:String!,$page:Int!,$limit:Int!,$version:String){getCLIDocumentHistory(workspaceId:$workspace,teamId:$team,documentId:$document,page:$page,limit:$limit,versionId:$version){resourceId items{id versionNumber createdAt html} nextPage}}`
 	var data struct {
 		Page *DocumentHistoryPage `json:"getCLIDocumentHistory"`
 	}

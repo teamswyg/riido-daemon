@@ -2,6 +2,7 @@ package userapi
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ const workOptionsQuery = `query RiidoCLIWorkOptions($workspaceId:String!,$teamId
 }`
 
 type WorkOptionsRequest struct {
+	Full          bool   `json:"-"`
 	WithUpdatedAt bool   `json:"-"`
 	WorkspaceID   string `json:"workspaceId"`
 	TeamID        string `json:"teamId,omitempty"`
@@ -28,9 +30,9 @@ func (q WorkOptionsRequest) Valid() bool {
 		return false
 	}
 	switch q.Kind {
-	case "teams", "projects", "milestones":
+	case "teams", "project-teams", "projects", "milestones":
 		return q.TeamID == ""
-	case "members", "statuses", "labels", "priorities", "estimates":
+	case "members", "statuses", "task-templates", "removed-labels", "labels", "priorities", "estimates":
 		return teamWorkID.MatchString(q.TeamID)
 	default:
 		return false
@@ -38,18 +40,21 @@ func (q WorkOptionsRequest) Valid() bool {
 }
 
 type WorkOption struct {
-	UpdatedAt  *string `json:"updatedAt,omitempty"`
-	IsArchived *bool   `json:"isArchived,omitempty"`
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
+	Details    json.RawMessage `json:"details,omitempty"`
+	Members    *[]WorkOption   `json:"members,omitempty"`
+	UpdatedAt  *string         `json:"updatedAt,omitempty"`
+	IsArchived *bool           `json:"isArchived,omitempty"`
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
 }
 type WorkOptionsPage struct {
-	WorkspaceID string       `json:"workspaceId"`
-	TeamID      *string      `json:"teamId"`
-	Kind        string       `json:"kind"`
-	Page        int          `json:"page"`
-	NextPage    *int         `json:"nextPage"`
-	Items       []WorkOption `json:"items"`
+	LabelGroups json.RawMessage `json:"labelGroups,omitempty"`
+	WorkspaceID string          `json:"workspaceId"`
+	TeamID      *string         `json:"teamId"`
+	Kind        string          `json:"kind"`
+	Page        int             `json:"page"`
+	NextPage    *int            `json:"nextPage"`
+	Items       []WorkOption    `json:"items"`
 }
 
 func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOptionsPage, error) {
@@ -60,6 +65,13 @@ func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOpt
 		Page *WorkOptionsPage `json:"getCLIWorkOptions"`
 	}
 	query := workOptionsQuery
+	if q.Full {
+		query = strings.Replace(query, "getCLIWorkOptions(", "getCLIWorkOptions(full:true,", 1)
+		query = strings.Replace(query, "items{id name}", "items{id name details}", 1)
+		if q.Kind == "labels" || q.Kind == "removed-labels" {
+			query = strings.Replace(query, "nextPage items", "nextPage labelGroups items", 1)
+		}
+	}
 	if q.WithUpdatedAt {
 		query = strings.Replace(query, "items{id name}", "items{id name updatedAt isArchived}", 1)
 	}

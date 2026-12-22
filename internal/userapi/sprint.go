@@ -6,19 +6,31 @@ import (
 	"time"
 )
 
-const sprintFields = "id sprintNumber title description startDate endDate"
+const sprintFields = "id sprintNumber title description startDate endDate createdAt"
 
+type SprintNote struct {
+	ID       string `json:"id"`
+	Order    int    `json:"releaseNoteOrder"`
+	Empty    bool   `json:"isEmpty"`
+	Document struct {
+		ID     *string `json:"id"`
+		Tiptap *string `json:"tiptapDocumentId"`
+	} `json:"document"`
+}
 type Sprint struct {
-	ID          string `json:"id"`
-	Number      int    `json:"sprintNumber"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	StartDate   string `json:"startDate"`
-	EndDate     string `json:"endDate"`
-	State       string `json:"state,omitempty"`
-	Tasks       *int   `json:"tasksCount,omitempty"`
-	Projects    *int   `json:"projectsCount,omitempty"`
-	Completed   *int   `json:"completedTasksCount,omitempty"`
+	CreatedAt   string        `json:"createdAt,omitempty"`
+	Current     *bool         `json:"isCurrentSprint,omitempty"`
+	Notes       *[]SprintNote `json:"releaseNotes,omitempty"`
+	ID          string        `json:"id"`
+	Number      int           `json:"sprintNumber"`
+	Title       string        `json:"title"`
+	Description string        `json:"description"`
+	StartDate   string        `json:"startDate"`
+	EndDate     string        `json:"endDate"`
+	State       string        `json:"state,omitempty"`
+	Tasks       *int          `json:"tasksCount,omitempty"`
+	Projects    *int          `json:"projectsCount,omitempty"`
+	Completed   *int          `json:"completedTasksCount,omitempty"`
 }
 
 func (s Sprint) valid() bool {
@@ -32,11 +44,34 @@ type SprintPage struct {
 	Meta    *OffsetMeta `json:"meta"`
 }
 
+func ValidSprintPagination(page ActivityPagination) bool {
+	n, l, ok := CommentPagination(page).nativeRange()
+	return ok && n*l <= 2147483647
+}
+
 func (r Reader) SprintList(ctx context.Context, team string, page ActivityPagination) (*SprintPage, error) {
-	if !teamWorkID.MatchString(team) || !page.Valid() {
+	if !teamWorkID.MatchString(team) || !ValidSprintPagination(page) {
 		return nil, ErrInvalidRequest
 	}
-	const query = "query RiidoCLISprints($team:String!,$options:SprintP01OffsetInput!){getSprints(teamId:$team,offsetBasedPaginationDto:$options){sprints{" + sprintFields + " state tasksCount projectsCount completedTasksCount} meta{total currentPage nextPage prevPage lastPage}}}"
+	_, limit, _ := CommentPagination(page).nativeRange()
+	if limit > nativeOffsetLimit {
+		rows, meta, err := collectOffsetPages(ctx, CommentPagination(page), func(q CommentPagination) ([]Sprint, *OffsetMeta, error) {
+			result, err := r.sprintPage(ctx, team, ActivityPagination(q))
+			if err != nil {
+				return nil, nil, err
+			}
+			return result.Sprints, result.Meta, nil
+		}, func(s Sprint) string { return s.ID })
+		if err != nil {
+			return nil, err
+		}
+		return &SprintPage{Sprints: rows, Meta: meta}, nil
+	}
+	return r.sprintPage(ctx, team, page)
+}
+
+func (r Reader) sprintPage(ctx context.Context, team string, page ActivityPagination) (*SprintPage, error) {
+	const query = "query RiidoCLISprints($team:String!,$options:SprintP01OffsetInput!){getSprints(teamId:$team,offsetBasedPaginationDto:$options){sprints{" + sprintFields + " isCurrentSprint state tasksCount projectsCount completedTasksCount} meta{total currentPage nextPage prevPage lastPage}}}"
 	var data struct {
 		Page *SprintPage `json:"getSprints"`
 	}
@@ -47,7 +82,7 @@ func (r Reader) SprintList(ctx context.Context, team string, page ActivityPagina
 	if p == nil || p.Sprints == nil || !validCommentMeta(p.Meta, CommentPagination(page)) {
 		return nil, ErrInvalidResponse
 	}
-	number, limit, _ := CommentPagination(page).valid()
+	number, limit, _ := CommentPagination(page).nativeRange()
 	if int64(len(p.Sprints)) != min(limit, max(int64(*p.Meta.Total)-(number-1)*limit, 0)) {
 		return nil, ErrInvalidResponse
 	}
@@ -70,7 +105,7 @@ func (r Reader) SprintGet(ctx context.Context, team, id string) (*Sprint, error)
 	query := "query RiidoCLICurrentSprint($team:String!){item:getCurrentSprint(teamId:$team){" + sprintFields + "}}"
 	if id != "" {
 		vars["id"] = id
-		query = "query RiidoCLISprint($team:String!,$id:String!){item:getSprint(teamId:$team,sprintId:$id){" + sprintFields + " tasksCount projectsCount completedTasksCount}}"
+		query = "query RiidoCLISprint($team:String!,$id:String!){item:getSprint(teamId:$team,sprintId:$id){" + sprintFields + " releaseNotes{id releaseNoteOrder isEmpty document{id tiptapDocumentId}} tasksCount projectsCount completedTasksCount}}"
 	}
 	var data struct {
 		Item json.RawMessage `json:"item"`
@@ -88,7 +123,13 @@ func (r Reader) SprintGet(ctx context.Context, team, id string) (*Sprint, error)
 	// Current only contains the identity and dates. Read counts from the same
 	// sprint under the same read session, never infer zero from omitted fields.
 	if id == "" && (s.Tasks == nil || s.Completed == nil) {
-		return r.SprintGet(ctx, team, s.ID)
+		detail, err := r.SprintGet(ctx, team, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		current := true
+		detail.Current = &current
+		return detail, nil
 	}
 	return &s, nil
 }

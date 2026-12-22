@@ -7,29 +7,53 @@ import (
 )
 
 const intakeListQuery = `query RiidoCLIIntakeList($team:String!,$options:IntakeP03GetIntakesInput!){
- getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt urgent intakeLabels{id labelOrder label{id labelName}}} meta{total currentPage lastPage nextPage prevPage}}
+ getIntakes(teamId:$team,getIntakesDto:$options){intakes{id title status createdAt closedAt urgent createdBy{id status workspaceProfile{nickname status avatar{fileLocation}}} intakeLabels{id labelOrder label{id labelName labelColor colorPalette{id colorHex colorHexLight}}}} meta{total currentPage lastPage nextPage prevPage}}
 }`
 
 const intakeGetQuery = `query RiidoCLIIntakeGet($team:String!,$id:String!,$body:Boolean!){
- getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent intakeLabels{id labelOrder label{id labelName}} endDate estimate document @include(if:$body){id content}}
+ getIntake(teamId:$team,intakeId:$id){id title status createdAt updatedAt urgent importance startDate closedDate deletedAt isPermaDeleted notificationSubscribed lastUpdatedBy{id status workspaceProfile{nickname status avatar{fileLocation}}} intakeLabels{id labelOrder label{id labelName labelColor colorPalette{id colorHex colorHexLight}}} endDate estimate intakeReviewId reviewSnapshotAvailable createdBy{id status workspaceProfile{nickname status avatar{fileLocation}}} assignee{id status workspaceProfile{nickname status avatar{fileLocation}}} document @include(if:$body){id content tiptapDocumentId}}
 }`
 
+type IntakeMember struct {
+	ID      string `json:"id"`
+	Status  string `json:"status"`
+	Profile *struct {
+		Nickname string `json:"nickname"`
+		Status   string `json:"status"`
+		Avatar   *struct {
+			Location string `json:"fileLocation"`
+		} `json:"avatar"`
+	} `json:"workspaceProfile"`
+}
 type IntakeSummary struct {
-	Urgent       *string     `json:"urgent"`
-	IntakeLabels []WorkLabel `json:"intakeLabels"`
-	ID           string      `json:"id"`
-	Title        string      `json:"title"`
-	Status       string      `json:"status"`
-	CreatedAt    string      `json:"createdAt"`
+	ClosedAt     *string       `json:"closedAt,omitempty"`
+	CreatedBy    *IntakeMember `json:"createdBy,omitempty"`
+	Urgent       *string       `json:"urgent"`
+	IntakeLabels []WorkLabel   `json:"intakeLabels"`
+	ID           string        `json:"id"`
+	Title        string        `json:"title"`
+	Status       string        `json:"status"`
+	CreatedAt    string        `json:"createdAt"`
 }
 
 type IntakeDocument struct {
-	ID      string  `json:"id"`
-	Content *string `json:"content"`
+	TiptapDocumentID *string `json:"tiptapDocumentId,omitempty"`
+	ID               string  `json:"id"`
+	Content          *string `json:"content"`
 }
 
 type IntakeDetail struct {
-	Document *IntakeDocument `json:"document,omitempty"`
+	LastUpdatedBy           *IntakeMember   `json:"lastUpdatedBy,omitempty"`
+	StartDate               *string         `json:"startDate"`
+	ClosedDate              *string         `json:"closedDate"`
+	DeletedAt               *string         `json:"deletedAt"`
+	IsPermaDeleted          *bool           `json:"isPermaDeleted,omitempty"`
+	NotificationSubscribed  *bool           `json:"notificationSubscribed,omitempty"`
+	Importance              *int            `json:"importance"`
+	IntakeReviewID          *string         `json:"intakeReviewId,omitempty"`
+	ReviewSnapshotAvailable bool            `json:"reviewSnapshotAvailable"`
+	Assignee                *IntakeMember   `json:"assignee,omitempty"`
+	Document                *IntakeDocument `json:"document,omitempty"`
 	IntakeSummary
 	UpdatedAt string `json:"updatedAt"`
 
@@ -44,11 +68,13 @@ type IntakePage struct {
 
 // The server computes both the offset and the end of the page as PostgreSQL integers.
 func ValidIntakePagination(page ActivityPagination) bool {
-	number, limit, _ := CommentPagination(page).valid()
-	return page.Valid() && number*limit <= math.MaxInt32
+	number, limit, valid := CommentPagination(page).nativeRange()
+	return valid && page.Page == strconv.FormatInt(number, 10) && page.Limit == strconv.FormatInt(limit, 10) && number*limit <= math.MaxInt32
 }
 
 type IntakeFilters struct {
+	Start, End                                string
+	Order                                     string
 	Urgents, Statuses, LabelIDs, CreatedByIDs []string
 }
 
@@ -56,8 +82,35 @@ func (r Reader) IntakeList(ctx context.Context, team string, page ActivityPagina
 	if !teamWorkID.MatchString(team) || !ValidIntakePagination(page) {
 		return nil, ErrInvalidRequest
 	}
+	_, limit, _ := CommentPagination(page).nativeRange()
+	if limit > nativeOffsetLimit {
+		rows, meta, err := collectOffsetPages(ctx, CommentPagination(page), func(q CommentPagination) ([]IntakeSummary, *OffsetMeta, error) {
+			result, err := r.intakePage(ctx, team, ActivityPagination(q), closed, filters)
+			if err != nil {
+				return nil, nil, err
+			}
+			return result.Intakes, result.Meta, nil
+		}, func(i IntakeSummary) string { return i.ID })
+		if err != nil {
+			return nil, err
+		}
+		return &IntakePage{Intakes: rows, Meta: meta}, nil
+	}
+	return r.intakePage(ctx, team, page, closed, filters)
+}
+
+func (r Reader) intakePage(ctx context.Context, team string, page ActivityPagination, closed bool, filters IntakeFilters) (*IntakePage, error) {
 	number, limit, _ := CommentPagination(page).valid()
 	options := map[string]any{"page": page.Page, "limit": page.Limit, "closed": strconv.FormatBool(closed)}
+	if filters.Start != "" {
+		options["createdAtStart"] = filters.Start
+	}
+	if filters.End != "" {
+		options["createdAtEnd"] = filters.End
+	}
+	if filters.Order != "" {
+		options["orderByOption"] = filters.Order
+	}
 	for key, values := range map[string][]string{"urgents": filters.Urgents, "statuses": filters.Statuses, "labelIds": filters.LabelIDs, "createdByIds": filters.CreatedByIDs} {
 		if len(values) > 0 {
 			options[key] = values

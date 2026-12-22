@@ -17,6 +17,7 @@ type workEditStep struct {
 	Key     string              `json:"idempotencyKey"`
 	Status  string              `json:"status"`
 	Changes userauth.WorkFields `json:"changes"`
+	Result  map[string]any      `json:"result,omitempty"`
 }
 
 // Each update still requires its own grant. Never send dates or planning
@@ -32,8 +33,8 @@ func splitWorkEdit(v userauth.WorkFields) []workEditStep {
 	if v.HasPlanning() {
 		add("planning", userauth.WorkFields{Estimate: v.Estimate, ClearEstimate: v.ClearEstimate, Urgent: v.Urgent, Importance: v.Importance})
 	}
-	if v.Title != nil || v.StatusID != nil {
-		add("title_status", userauth.WorkFields{Title: v.Title, StatusID: v.StatusID})
+	if v.Title != nil || v.StatusID != nil || v.MetadataDescription != nil || v.ClearMetadataDescription || v.ComponentOrder != nil || v.BoardOrder != nil {
+		add("title_status", userauth.WorkFields{Title: v.Title, StatusID: v.StatusID, MetadataDescription: v.MetadataDescription, ClearMetadataDescription: v.ClearMetadataDescription, CancellationReason: v.CancellationReason, ComponentOrder: v.ComponentOrder, BoardOrder: v.BoardOrder})
 	}
 	return steps
 }
@@ -66,7 +67,8 @@ func (c contextIO) submitWorkEditParts(id string, a contextcli.Args, plan workCh
 	target := plan.targetRequest
 	for i := range steps {
 		step := &steps[i]
-		saved, e := session.ChangeWork(ctx, "UPDATE", plan.WorkspaceID, plan.TeamID, step.Key, target, plan.parentRequest, step.Changes)
+		stepCtx, component := userauth.WithComponentReceipt(ctx, a.Value("--return-component-data") != "false")
+		saved, e := session.ChangeWork(stepCtx, "UPDATE", plan.WorkspaceID, plan.TeamID, step.Key, target, plan.parentRequest, step.Changes)
 		if e != nil {
 			step.Status = "unconfirmed"
 			if !a.JSON {
@@ -83,6 +85,11 @@ func (c contextIO) submitWorkEditParts(id string, a contextcli.Args, plan workCh
 			return reportedExit{code: reason.ExitCode()}
 		}
 		step.Status = "saved"
+		if component != nil {
+			step.Result = map[string]any{}
+			component.AddTo(step.Result)
+			attachSavedLink(a, step.Result)
+		}
 		data["workId"] = cliui.Safe(saved)
 		target.Reference = saved
 		target.WorkURL = nil

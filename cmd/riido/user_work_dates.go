@@ -38,7 +38,7 @@ func parseWorkDates(args contextcli.Args, changes *userauth.WorkFields) error {
 		if field.clear {
 			return fmt.Errorf("%s 지정과 해제를 함께 요청할 수 없습니다", field.flag)
 		}
-		midnight, err := workDayStart(args.Value(field.flag), location)
+		midnight, err := workDateOrInstant(args.Value(field.flag), location)
 		if err != nil {
 			return fmt.Errorf("%s: %w", field.flag, err)
 		}
@@ -73,4 +73,19 @@ func workDayStart(value string, location *time.Location) (time.Time, error) {
 		return time.Time{}, errors.New("이 시간대에 존재하는 날짜를 입력하세요")
 	}
 	return midnight, nil
+}
+
+// Calendar dates retain web picker semantics. A zone-less ISO instant
+// follows the MCP contract (UTC), independently of the device timezone.
+func workDateOrInstant(value string, location *time.Location) (time.Time, error) {
+	if len(value) <= len(time.DateOnly) {
+		return workDayStart(value, location)
+	}
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05", "2006-01-02T15:04Z07:00", "2006-01-02T15:04"} {
+		t, err := time.Parse(layout, value)
+		if err == nil && t.UTC().Year() > 0 && t.UTC().Year() <= 9999 {
+			return t, nil
+		}
+	}
+	return time.Time{}, errors.New("YYYY-MM-DD 날짜 또는 ISO 날짜와 시각을 입력하세요")
 }

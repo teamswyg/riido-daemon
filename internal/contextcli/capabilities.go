@@ -100,11 +100,20 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		userOnly("auth transfer", "연결을 현재 기기로 옮기거나 중단된 전환을 복구합니다."),
 		userOnly("work receipt", "요청 키로 작업 저장 결과를 확인합니다."),
 		userOnly("work move", "작업을 프로젝트·목표에 넣거나 기존 소속에서 뺍니다."),
-		userOnly("work batch", "같은 팀의 작업을 최대 25개까지 미리 확인하고 변경합니다. 일부만 처리되면 종료 코드 9와 항목별 저장 결과를 확인하세요."),
+		userOnly("work priorities", "작업·프로젝트·목표의 우선순위 점수를 조회합니다."),
+		userOnly("work trash", "작업과 하위 작업을 휴지통으로 이동합니다."),
+		userOnly("project trash", "프로젝트 휴지통 이동과 목표 영구 삭제"),
+		userOnly("milestone delete", "목표 영구 삭제"),
+		userOnly("work convert", "작업을 백로그 또는 대기로 전환합니다."),
+		userOnly("intake review-unlink", "대기 검토 연결을 해제합니다."),
+		userOnly("work options project-teams", "프로젝트 참여 팀 후보를 조회합니다."),
+		userOnly("work changes", "팀의 일정 변경과 삭제 이력을 조회합니다."),
+		userOnly("backlog get", "백로그 한 건을 조회합니다."),
+		userOnly("work batch", "같은 팀 작업 최대 25건의 상태·보관 여부 또는 참여자·라벨·우선순위를 미리 확인하고 변경합니다. 일부만 처리되면 종료 코드 9와 항목별 저장 결과를 확인하세요."),
 		userOnly("meeting cards", "미팅 안건과 수정 버전을 조회합니다."),
 		userOnly("meeting links", "미팅에 저장된 링크를 조회합니다."),
 		userOnly("meeting create", "팀 미팅을 만듭니다."),
-		userOnly("meeting edit", "미팅 제목을 수정합니다."),
+		userOnly("meeting edit", "미팅 제목, 일정, 장소와 설명을 수정합니다."),
 		userOnly("meeting card-add", "미팅 보드에 안건을 추가합니다."),
 		userOnly("meeting card-edit", "미팅 안건의 내용을 수정합니다."),
 		userOnly("meeting work-link", "같은 팀의 기존 작업을 미팅에 연결합니다."),
@@ -154,7 +163,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "workspace use", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 현재 멤버십과 로그인 세션 확인 후 프로필 기본 워크스페이스를 저장합니다; 권한을 부여하지 않습니다"},
 		{Name: "workspace list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 현재 활성 멤버인 워크스페이스 ID·이름·demo만 조회합니다; 기본 50/최대 100, --cursor로 같은 limit 이어 읽기; getCLIWorkspaces 배포 필요"},
 		{Name: "thread list", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 작업·워크스페이스 ID로 현재 서버 보관 대화 요약을 조회합니다; 별도 monolith ticket/CP authorizer 활성화 필요, 전체 과거 기록 보장 없음; agent mode는 실행 lease와 현재 작업 권한으로 조회하며 explicit-read API 배포가 필요합니다"},
-		{Name: "thread show", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 대화 ID와 작업·워크스페이스 ID로 현재 서버 보관 메시지를 조회합니다; 매번 같은 권한을 재확인하며 16 MiB 초과 exit 9, 페이지 없음; agent mode는 현재 실행 요청자의 권한으로 조회합니다"},
+		{Name: "thread show", Modes: []Mode{ModeAgent, ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; 대화 ID와 작업·워크스페이스 ID로 현재 서버 보관 메시지를 조회합니다; 매번 같은 권한을 재확인하며 16 MiB 이내 보관분을 사용자 모드에서 --limit과 --cursor로 이어 읽기; agent mode는 현재 실행 요청자의 권한으로 조회합니다"},
 		{Name: "repo list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; --work ID와 --team-id로 저장된 저장소·PR 메타데이터를 조회합니다; 로컬 Git/GitHub/SSH 인증은 사용·확인하지 않습니다; 큰 메타데이터 자동 이어 읽기 한도 16 MiB, 초과 시 work body 사용; agent mode는 exit 8입니다"},
 		{Name: "resource list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: noteUserMode + "; --work ID와 --team-id로 링크·첨부·Figma 참조를 조회합니다; 큰 메타데이터 자동 이어 읽기 한도 16 MiB, 초과 시 work body 사용; agent mode는 exit 8입니다"},
 		{Name: "session link", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업 스레드에 외부 세션을 연결하고 lease ID를 발급받습니다."},
@@ -198,7 +207,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 		{Name: "intake list", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "현재 팀의 대기함을 페이지 단위로 조회합니다."},
 		{Name: "intake get", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "팀에서 볼 수 있는 대기 요청의 상세를 조회합니다."},
 		{Name: "intake create", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "새 요청을 접수합니다."},
-		{Name: "intake update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "열린 요청 제목을 수정합니다."},
+		{Name: "intake update", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "열린 요청의 제목과 속성을 수정합니다."},
 		{Name: "intake approve", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업이나 백로그로 승인합니다."},
 		{Name: "intake reject", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "요청을 거절합니다."},
 		{Name: "intake cancel", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "요청을 취소합니다."},
@@ -234,6 +243,7 @@ func Capabilities(cliVersion string) CapabilitiesData {
 	}
 	commands = append(commands, CommandCapability{Name: "work delete-preview", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "휴지통 항목의 영구 삭제 영향을 조회합니다."})
 	commands = append(commands, CommandCapability{Name: "work delete", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "휴지통 밖 하위 항목이 없을 때 브라우저에서 건별 영구 삭제를 승인합니다."})
+	commands = append(commands, CommandCapability{Name: "work browse", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "작업과 프로젝트, 목표, 백로그를 필터와 정렬 조건으로 조회합니다."})
 	commands = append(commands, CommandCapability{Name: "work options", Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "사용 가능한 팀·프로젝트·목표와 팀별 참여자·상태·라벨·우선순위의 이름과 ID, 팀 추정 방식을 조회합니다."})
 	for _, sub := range []string{"work list", "work mine"} {
 		commands = append(commands, CommandCapability{Name: sub, Modes: []Mode{ModeUser}, Status: CommandAvailable, Note: "선택한 팀에서 작업 키와 제목을 페이지 단위로 조회합니다."})
