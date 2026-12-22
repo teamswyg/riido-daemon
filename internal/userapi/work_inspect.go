@@ -155,13 +155,21 @@ func (q InspectRequest) validBrowse() bool {
 	}
 	switch q.ChangeType {
 	case "hierarchy":
-		return !q.Archived && teamWorkID.MatchString(q.TeamID)
+		if q.Archived {
+			// The native archive has a fixed order and only project, member and text filters.
+			return (q.TeamID == "" || teamWorkID.MatchString(q.TeamID)) && q.OrderBy == "" && q.Order == "DESC" && len(q.LabelIDs)+len(q.StatusIDs) == 0
+		}
+		return teamWorkID.MatchString(q.TeamID)
 	case "task", "subtask":
 		return teamWorkID.MatchString(q.TeamID)
 	case "project", "milestone":
 		return q.TeamID == "" && len(q.StatusIDs) == 0
 	}
 	return false
+}
+
+func (q InspectRequest) workspaceArchive() bool {
+	return q.ChangeType == "hierarchy" && q.Archived && q.TeamID == ""
 }
 
 func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error) {
@@ -184,9 +192,16 @@ func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error
 		if !teamWorkID.MatchString(id) || seen[id] || (q.ChangeType != "hierarchy" && item["componentType"] != q.ChangeType) {
 			return nil, ErrInvalidResponse
 		}
+		// Only the team archive can contain unarchived ancestors.
+		if q.workspaceArchive() && (item["isArchived"] != true || (item["componentType"] != "project" && item["componentType"] != "milestone")) {
+			return nil, ErrInvalidResponse
+		}
 		seen[id] = true
 		if q.View == "compact" {
 			for k := range item {
+				if q.Archived && (k == "archivedDate" || k == "isArchived") {
+					continue
+				}
 				if !slices.Contains([]string{"id", "title", "componentType", "keyNumber", "status", "updatedAt"}, k) {
 					delete(item, k)
 				}
@@ -270,7 +285,11 @@ func (r Reader) largeBrowse(ctx context.Context, q InspectRequest) (json.RawMess
 		n := q.Page - 1
 		prev = &n
 	}
-	meta := map[string]any{"currentPage": q.Page, "nextPage": next, "prevPage": prev, "lastPage": (total + q.Limit - 1) / q.Limit, "total": total}
+	last := (total + q.Limit - 1) / q.Limit
+	if q.workspaceArchive() {
+		last = max(1, last)
+	}
+	meta := map[string]any{"currentPage": q.Page, "nextPage": next, "prevPage": prev, "lastPage": last, "total": total}
 	raw, err := json.Marshal(map[string]any{"items": items, "meta": meta, "nextPage": next, "total": total, "page": q.Page, "limit": q.Limit})
 	if err != nil {
 		return nil, err

@@ -1158,6 +1158,18 @@
       "blocks": [
         {
           "kind": "paragraph",
+          "text": "Use work browse --type hierarchy --archived for a combined archive page. A team scope keeps the team hierarchy. A workspace without a team combines archived projects and milestones. Individual type filters remain available."
+        },
+        {
+          "kind": "paragraph",
+          "text": "When --include-body false is set, work get and meeting get retain document identity, body presence and character counts without returning body text. The description is a separate field. A full backlog detail includes an app link when the team key is available. A tight context budget should retain requested comments and pagination when they fit."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Agent and thread reads carry task scope and page information. A comment-based agent request can use a stable Unicode request identifier and accepts the escaped mention body within the comment byte limit. Direct execution retains its existing limits."
+        },
+        {
+          "kind": "paragraph",
           "text": "Personal CLI. Work metadata is independent of the editor body. Use --metadata-description or --clear-metadata-description for metadata, --cancellation-reason with a cancellation status, and --return-component-data true for a write receipt with component data. Large document writes respect the server JSON budget. Document reads and full writes expose HTML, Markdown and the empty indicator together. Compact writes omit both content representations."
         },
         {

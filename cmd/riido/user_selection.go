@@ -14,12 +14,12 @@ import (
 )
 
 type readSelection struct {
-	url              string
-	active, compact  bool
-	known            string
-	include          []string
-	comments, budget int
-	limitComments    bool
+	url                       string
+	active, compact, omitBody bool
+	known                     string
+	include                   []string
+	comments, budget          int
+	limitComments             bool
 }
 
 func selectionUsage() *contextcli.CLIError {
@@ -27,7 +27,7 @@ func selectionUsage() *contextcli.CLIError {
 }
 
 func readSelectionArgs(a contextcli.Args) (readSelection, bool) {
-	s := readSelection{known: a.Value("--known-digest"), compact: a.Value("--view") == "compact"}
+	s := readSelection{omitBody: a.Value("--include-body") == "false", known: a.Value("--known-digest"), compact: a.Value("--view") == "compact"}
 	s.active = a.Bool("--digest") || a.HasValue("--known-digest") || a.HasValue("--include") || a.HasValue("--comments-limit") || a.HasValue("--budget-chars") || a.HasValue("--view")
 	if s.active && !a.JSON || a.HasValue("--view") && !s.compact && a.Value("--view") != "full" {
 		return s, false
@@ -205,7 +205,14 @@ func (s readSelection) project(kind string, raw any) (map[string]any, error) {
 		truncated = s.selectContext(data)
 	}
 	if s.compact {
+		doc, _ := data["document"].(map[string]any)
 		for k := range data {
+			if kind == "backlog" && k == "url" || kind == "work" && s.omitBody && k == "description" {
+				continue
+			}
+			if kind == "work" && k == "document" && doc["HTMLContent_omitted"] == true {
+				continue
+			}
 			if !slices.Contains([]string{"workspaceId", "teamId", "id", "componentType", "keyNumber", "title", "isDone", "isArchived", "updatedAt", "endDate", "status", "urgent", "importance", "totalPriorityScore"}, k) {
 				delete(data, k)
 			}

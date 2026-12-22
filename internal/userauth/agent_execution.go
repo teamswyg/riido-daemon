@@ -50,7 +50,14 @@ func (in AgentExecution) Valid() bool {
 			return false
 		}
 	}
-	if !utf8.ValidString(in.Message) || !cliExecutionKey.MatchString(in.Key) || len(in.Message) > 16000 || strings.ContainsRune(in.Message, 0) {
+	if !utf8.ValidString(in.Message) || strings.ContainsRune(in.Message, 0) {
+		return false
+	}
+	if in.ViaComment {
+		if !in.validMention() {
+			return false
+		}
+	} else if !cliExecutionKey.MatchString(in.Key) || len(in.Message) > 16000 {
 		return false
 	}
 	message := strings.TrimSpace(in.Message)

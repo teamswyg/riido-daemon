@@ -73,7 +73,7 @@ type pageProjection struct {
 }
 
 func (p *pageProjection) result(c *threadCollection, workspace, task string) (any, error) {
-	h := retainedHistory(workspace, task)
+	h := retainedHistory(workspace, task, len(c.Threads))
 	list := &ThreadList{RetainedHistory: h, AssignedAgentIDs: c.AssignedAgentIDs, AgentSnapshots: c.AgentSnapshots, Threads: make([]ThreadSummary, 0, len(c.Threads))}
 	for i, t := range c.Threads {
 		if p.id == "" {
@@ -83,10 +83,12 @@ func (p *pageProjection) result(c *threadCollection, workspace, task string) (an
 			if p.Offset > w.count || p.Cursor != w.previous {
 				return nil, ErrThreadCursor
 			}
+			h.Total = w.count
+			next := ""
 			if p.Offset+len(w.items) < w.count {
-				h.NextCursor = w.next
+				next = w.next
 			}
-			h.ProjectionComplete = p.Offset == 0 && h.NextCursor == ""
+			h.SetPage(p.Cursor, next)
 			t.Messages = w.items
 			return &ThreadShow{RetainedHistory: h, Thread: t, AgentSnapshot: c.AgentSnapshots[t.AgentSnapshotID]}, nil
 		}

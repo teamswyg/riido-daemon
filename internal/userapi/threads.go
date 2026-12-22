@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"time"
 	"unicode/utf8"
 )
 
@@ -24,7 +25,7 @@ func (r ThreadReader) List(ctx context.Context, workspace, task string) (*Thread
 	if err != nil {
 		return nil, err
 	}
-	result := &ThreadList{RetainedHistory: retainedHistory(workspace, task), AssignedAgentIDs: collection.AssignedAgentIDs, AgentSnapshots: collection.AgentSnapshots, Threads: make([]ThreadSummary, 0, len(collection.Threads))}
+	result := &ThreadList{RetainedHistory: retainedHistory(workspace, task, len(collection.Threads)), AssignedAgentIDs: collection.AssignedAgentIDs, AgentSnapshots: collection.AgentSnapshots, Threads: make([]ThreadSummary, 0, len(collection.Threads))}
 	for _, thread := range collection.Threads {
 		result.Threads = append(result.Threads, ThreadSummary{ThreadIdentity: thread.ThreadIdentity, MessageCount: len(thread.Messages)})
 	}
@@ -41,14 +42,16 @@ func (r ThreadReader) Show(ctx context.Context, workspace, task, id string) (*Th
 	}
 	for _, thread := range collection.Threads {
 		if thread.ThreadID == id {
-			return &ThreadShow{RetainedHistory: retainedHistory(workspace, task), Thread: thread, AgentSnapshot: collection.AgentSnapshots[thread.AgentSnapshotID]}, nil
+			return &ThreadShow{RetainedHistory: retainedHistory(workspace, task, len(thread.Messages)), Thread: thread, AgentSnapshot: collection.AgentSnapshots[thread.AgentSnapshotID]}, nil
 		}
 	}
 	return nil, ErrThreadNotRetained
 }
 
-func retainedHistory(workspace, task string) RetainedHistory {
-	return RetainedHistory{SchemaVersion: "riido-ai-server.v1", WorkspaceID: workspace, TaskID: task, HistoryScope: "server_retained", ProjectionComplete: true, Complete: false}
+// The retained-history response has no server timestamp. Record the time
+// the CLI finished reading and validating this collection, including for pages.
+func retainedHistory(workspace, task string, total int) RetainedHistory {
+	return RetainedHistory{Total: total, FetchedAt: time.Now().UTC(), SchemaVersion: "riido-ai-server.v1", WorkspaceID: workspace, TaskID: task, HistoryScope: "server_retained", ProjectionComplete: true, Complete: false}
 }
 
 // IDs are path segments, never display keys, URLs, queries or relative paths.

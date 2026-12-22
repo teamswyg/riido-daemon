@@ -4,6 +4,12 @@
 
 [Back to CLI Surface SSOT](../cli-surface.md)
 
+Use work browse --type hierarchy --archived for a combined archive page. A team scope keeps the team hierarchy. A workspace without a team combines archived projects and milestones. Individual type filters remain available.
+
+When --include-body false is set, work get and meeting get retain document identity, body presence and character counts without returning body text. The description is a separate field. A full backlog detail includes an app link when the team key is available. A tight context budget should retain requested comments and pagination when they fit.
+
+Agent and thread reads carry task scope and page information. A comment-based agent request can use a stable Unicode request identifier and accepts the escaped mention body within the comment byte limit. Direct execution retains its existing limits.
+
 Personal CLI. Work metadata is independent of the editor body. Use --metadata-description or --clear-metadata-description for metadata, --cancellation-reason with a cancellation status, and --return-component-data true for a write receipt with component data. Large document writes respect the server JSON budget. Document reads and full writes expose HTML, Markdown and the empty indicator together. Compact writes omit both content representations.
 
 Use --view full for the rich workspace, team, attribute, component, intake and meeting projections. work options --kinds members,teams with a workspace and no team returns both catalogs. work browse --include-archived combines active and archived workspace projects or milestones in the same page. backlog get --get-document true requests the body. Sprint list accepts limits over 100. Personal context get reports sections, omitted and complete for a bounded selection. Meeting list accepts dates and RFC3339 instants.

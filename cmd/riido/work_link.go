@@ -6,18 +6,25 @@ import (
 	"strings"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 // Only link a response when its trusted profile, workspace and route are known.
 // Never carry the query string or fragment of a pasted URL into JSON output.
-func componentLink(a contextcli.Args, workspace, kind, id, key string) string {
-	var host string
+func appBase(a contextcli.Args) string {
 	switch {
 	case a.Profile == "staging" && a.APIOrigin == "https://monolith.api.riido.io":
-		host = "https://staging.v2.app.riido.io/"
+		return "https://staging.v2.app.riido.io/"
 	case a.Profile == "production" && a.APIOrigin == "https://monolith.riido.io":
-		host = "https://app.riido.io/"
+		return "https://app.riido.io/"
 	default:
+		return ""
+	}
+}
+
+func componentLink(a contextcli.Args, workspace, kind, id, key string) string {
+	host := appBase(a)
+	if host == "" {
 		return ""
 	}
 	var route string
@@ -65,4 +72,26 @@ func attachSavedLink(a contextcli.Args, out map[string]any) {
 	if link := componentLink(a, a.Workspace, kind, id, key); link != "" {
 		out["url"] = link
 	}
+}
+
+func linkedBacklog(a contextcli.Args, q userapi.InspectRequest, raw json.RawMessage) (json.RawMessage, error) {
+	var response struct {
+		Canonical string                     `json:"canonicalId"`
+		TeamKey   string                     `json:"teamKey"`
+		Backlog   map[string]json.RawMessage `json:"backlog"`
+	}
+	var id string
+	if json.Unmarshal(raw, &response) != nil || json.Unmarshal(response.Backlog["id"], &id) != nil || id == "" || response.Canonical != "" && response.Canonical != id {
+		return nil, userapi.ErrInvalidResponse
+	}
+	delete(response.Backlog, "url")
+	host, path := appBase(a), contextcli.BacklogPath(q.WorkspaceID, response.TeamKey, id)
+	if host != "" && path != "" {
+		link, err := json.Marshal(host + path)
+		if err != nil {
+			return nil, err
+		}
+		response.Backlog["url"] = link
+	}
+	return json.Marshal(map[string]any{"backlog": response.Backlog})
 }

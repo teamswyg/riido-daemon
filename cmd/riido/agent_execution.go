@@ -15,6 +15,8 @@ import (
 
 const agentExecutionUsage = `  riido agents start <AGENT-ID> [--via-comment [--agent-name NAME]] --work <KEY|ID> --workspace <ID> --team-id <ID> --message <TEXT> --idempotency-key <KEY> (--dry-run|--confirm)
   riido agents send|stop <AGENT-ID> --work <KEY|ID> --workspace <ID> --team-id <ID> --thread-id <ID> --assignment-id <ID> --run-id <ID> [--message <TEXT>] --idempotency-key <KEY> (--dry-run|--confirm)
+    --via-comment는 공백만 있는 값을 제외한 UTF-8 키 1~128바이트와 멘션을 포함한 HTML 128 KiB까지 지원합니다.
+    직접 실행은 영문·숫자·밑줄·점·하이픈 키 1~128바이트와 메시지 16,000바이트까지 지원합니다.
     개인 CLI 전용입니다. send에는 메시지가 필요합니다. stop은 지정한 내 실행만 중지합니다.`
 
 func (c contextIO) runAgentExecution(action string, raw []string) error {

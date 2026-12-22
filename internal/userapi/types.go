@@ -90,7 +90,9 @@ type Work struct {
 	ComponentLabels        []WorkLabel     `json:"componentLabels"`
 }
 type Document struct {
-	ID               string `json:"id"`
-	HTMLContent      string `json:"HTMLContent"`
-	TiptapDocumentID string `json:"tiptapDocumentId,omitempty"`
+	nullHTML, omitted bool
+	chars             *int
+	ID                string `json:"id"`
+	HTMLContent       string `json:"HTMLContent"`
+	TiptapDocumentID  string `json:"tiptapDocumentId,omitempty"`
 }
