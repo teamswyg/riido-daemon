@@ -42,6 +42,12 @@ func TestCircuitWaitKeepsElapsedDeadline(t *testing.T) {
 
 func TestCircuitWaitCancellationNeverSpawns(t *testing.T) {
 	_, reporter, source, p, _ := startContendedRecovery(t, 5)
+	// A buffered backoff event can arrive before the cancellation watch is armed.
+	select {
+	case <-source.watched:
+	case <-time.After(supervisorCancellationTestTimeout):
+		t.Fatal("circuit cancellation watch was not registered")
+	}
 	source.Cancel("recover-execution", context.Canceled)
 	result := expectTaskResult(t, reporter, "circuit wait ignored cancellation")
 	if result.Status != agentbridge.ResultCancelled || p.count() != 0 {
@@ -49,11 +55,11 @@ func TestCircuitWaitCancellationNeverSpawns(t *testing.T) {
 	}
 }
 
-func startContendedRecovery(t *testing.T, elapsedSeconds int) (*Actor, *reporterProbe, *controlplane.MemorySource, *retryStartProcess, string) {
+func startContendedRecovery(t *testing.T, elapsedSeconds int) (*Actor, *reporterProbe, *recoveryCancellationSource, *retryStartProcess, string) {
 	t.Helper()
 	p := &retryStartProcess{started: make(chan *process.FakeRunning, 1)}
 	rt, _ := newRecoveryRuntime(t, "fake", "", p)
-	source := controlplane.NewMemorySource()
+	source := &recoveryCancellationSource{MemorySource: controlplane.NewMemorySource(), watched: make(chan struct{})}
 	reporter := newReporterProbe()
 	reporter.events = make(chan agentbridge.Event, 100)
 	actor := startRoutingSupervisor(t, Config{DaemonID: "daemon", Source: source, Reporter: reporter, Runtimes: []*runtimeactor.Actor{rt}, Workdir: workdir.NewFSAdapter(t.TempDir())})
