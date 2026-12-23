@@ -30,6 +30,9 @@ on:
       - "go.sum"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   local-qa-runner:
     runs-on: ubuntu-latest
@@ -44,6 +47,8 @@ jobs:
           go generate ./tools/localproductacceptance
           git diff --exit-code -- tools/localproductacceptance/*.generated.json
       - name: Verify local QA runner wiring
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out
           mkdir -p tmp-client

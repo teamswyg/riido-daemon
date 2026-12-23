@@ -62,6 +62,17 @@ OpenClaw resume, UI navigation, provider login-account identity isolation, or
 provider automatic recovery. Capability fingerprints describe the executable
 and execution policy, not the provider login account.
 
+Claude may attach a newly allocated session ID to a result rejected at login.
+That failed result is not a native history confirmation: do not publish or
+persist its ID. Keep actionable login guidance in the output while preserving
+the native failure reason supplied in `error` or `errors`. A resumed
+run retains the server-requested ID; authentication never authorizes replacing
+it. Successful result-only IDs still require the ordinary immutable identity
+guard. The control plane owns any authorized same-conversation retry after an
+initial login failure; the daemon does not replay work or select a new session.
+Separate authentication-result, session-retry and terminal-report regressions
+cover this boundary without weakening the existing ownership assertions.
+
 A Codex wait correlated to the owned turn can receive idle-watchdog activity
 from its named delegated threads. The session consumes the activity before
 publication. The owned turn remains the source of assistant output and completion.

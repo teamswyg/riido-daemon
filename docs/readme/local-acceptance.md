@@ -31,7 +31,7 @@ RIIDO_LOCAL_QA_S3_PREFIX=s3://<private-local-qa-evidence-bucket>/daily \
 go run ./tools/localqarunner -run-product
 ```
 
-Daily evidence mode keeps running and publishing even when coverage is partial, so the dashboard can show the repair queue. Deployment gate mode is stricter: use `-strict-coverage` when the release decision requires every coverage row to pass locally.
+Daily evidence mode keeps running and publishing even when coverage is partial, so the dashboard can show the repair queue. Deployment gate mode is stricter: use `-strict-coverage` when the release decision requires every coverage row to pass locally. The CI wiring probe preserves harness-gap candidates, decision artifacts and freshness checks when the release API check uses the existing read-only Actions token. Draft filtering never passes a published release with missing assets. See the GitHub release check contract in [Run and Smoke](run-and-smoke.md).
 
 ```bash
 RIIDO_LOCAL_QA_S3_PREFIX=s3://<private-local-qa-evidence-bucket>/daily \
