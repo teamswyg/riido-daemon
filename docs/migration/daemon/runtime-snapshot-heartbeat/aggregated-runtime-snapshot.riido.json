@@ -24,7 +24,7 @@
       "items": [
         "store registered runtime snapshot facts inside `saasplane` mailbox state",
         "RIID-9575: In device mode collect provider statuses before startup registration and post one complete snapshot. Retry a request deadline once while the supervisor context remains active. Begin claiming work only after successful registration.",
-        "send an aggregated daemon runtime snapshot during the heartbeat cadence for DevicePrincipal mode",
+        "RIID-9579: After a validated assignment stream advertises compact presence, send a process-only liveness signal about every 15 seconds. Send the complete device snapshot at startup, on changed registration and for recovery. Keep active lease heartbeats independent. Cancel queued mailbox reads before they begin or wait for an in-flight result to be published before returning to the caller. On stream loss or an unsupported server restore the previous snapshot cadence.",
         "include daemon process facts in that snapshot: profile, PID, started-at timestamp, and uptime seconds",
         "allow daemon app version to be sent as server-side telemetry without changing the client read shape",
         "preserve provider model catalog and experimental opt-in facts in heartbeat snapshots. The CLI decodes its bundled catalogs once per process and applies the current default to each independent result",
