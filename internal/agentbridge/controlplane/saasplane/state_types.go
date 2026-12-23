@@ -16,6 +16,9 @@ type planeState struct {
 	registeredRuntimes      map[string]RuntimeSnapshotRecord
 	registeredDeviceName    string
 	lastRuntimeSnapshotSync time.Time
+	compactPresence         bool
+	registrationPending     bool
+	registrationVersion     uint64
 	agentBindingsCache      []assignmentcontract.AgentRuntimeBinding
 	agentBindingsCachedAt   time.Time
 	connectionRevision      string

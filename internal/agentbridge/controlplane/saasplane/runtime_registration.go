@@ -21,6 +21,7 @@ func (p *Plane) registerRuntimes(ctx context.Context, registrations []controlpla
 	}
 	var runtimes []RuntimeSnapshotRecord
 	var deviceName string
+	var version uint64
 	err := p.withState(ctx, func(s *planeState) {
 		changed := false
 		for _, rt := range registrations {
@@ -35,6 +36,9 @@ func (p *Plane) registerRuntimes(ctx context.Context, registrations []controlpla
 			changed = true
 		}
 		if changed {
+			s.registrationPending = true
+			s.registrationVersion++
+			version = s.registrationVersion
 			deviceName = s.registeredDeviceName
 			runtimes = sortedRuntimeSnapshots(s.registeredRuntimes)
 		}
@@ -49,7 +53,10 @@ func (p *Plane) registerRuntimes(ctx context.Context, registrations []controlpla
 		if waitErr := waitJSONRetry(ctx, 1); waitErr != nil {
 			return waitErr
 		}
-		return p.postRuntimeSnapshot(ctx, runtimes, deviceName)
+		err = p.postRuntimeSnapshot(ctx, runtimes, deviceName)
+	}
+	if err == nil {
+		p.confirmRegistration(ctx, version)
 	}
 	return err
 }
