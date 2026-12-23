@@ -174,8 +174,14 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 		}
 	}
 	if component != nil {
-		// A project delta may include up to 256 IDs in each of four groups.
+		// Include space for the per-ID result of each validated relation change.
 		limit = max(limit, 512<<10)
+		if q, ok := input.(ProjectChange); ok {
+			for _, key := range []string{"addMemberIds", "removeMemberIds", "addLabelIds", "removeLabelIds"} {
+				ids, _ := q.Attributes[key].([]any)
+				limit = min(int64(MaxChangeBytes), limit+int64(len(ids))*1024)
+			}
+		}
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {

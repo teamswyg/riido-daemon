@@ -64,9 +64,10 @@ func (c contextIO) runUserContext(raw []string) error {
 		for _, root := range scope.Works {
 			if root.ID == scope.RootID {
 				if slices.Contains(sel.include, "detail") {
-					if err := contextParents(&root.Details, root.ID, func() (userapi.Work, error) {
-						v, e := session.WorkV2(ctx, userV2Reference(args, root.ID, team))
-						return v.Work, e
+					if err := contextDetailV2(&root.Details, scope.WorkspaceID, root.ID, !sel.includes("body"), func() (userapi.WorkV2, error) {
+						ref := userV2Reference(args, root.ID, team)
+						ref.WorkspaceID = scope.WorkspaceID
+						return session.WorkV2(ctx, ref)
 					}); err != nil {
 						return c.fail(args.JSON, requestID, workReadError(args, err))
 					}

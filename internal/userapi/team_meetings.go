@@ -20,7 +20,7 @@ type TeamMeetingRequest struct {
 }
 
 func (q TeamMeetingRequest) Valid() bool {
-	if strings.TrimSpace(q.WorkspaceID) == "" || strings.TrimSpace(q.TeamID) == "" || len(q.Query) > 512 || q.Page < 1 || q.Page > 2147483647 || q.Limit < 1 || q.Limit > 100 {
+	if strings.TrimSpace(q.WorkspaceID) == "" || strings.TrimSpace(q.TeamID) == "" || len(q.Query) > 25<<20 || q.Page < 1 || q.Page > 2147483647 || q.Limit < 1 || q.Limit > 100 {
 		return false
 	}
 	var bounds [2]*time.Time

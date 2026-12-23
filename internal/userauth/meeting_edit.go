@@ -44,14 +44,14 @@ func (q MeetingEdit) Valid() bool {
 	if q.InputFormat != nil && ((q.Action != "ADD_CARD" && q.Action != "EDIT_CARD") || (*q.InputFormat != "html" && *q.InputFormat != "text" && *q.InputFormat != "markdown")) {
 		return false
 	}
-	if !threadReadID(q.WorkspaceID) || !threadReadID(q.TeamID) || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key || len(q.Title) > 4096 || !utf8.ValidString(q.Title) || strings.ContainsRune(q.Title, 0) {
+	if !threadReadID(q.WorkspaceID) || !threadReadID(q.TeamID) || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key || len(q.Title) > MaxChangeBytes || !utf8.ValidString(q.Title) || strings.ContainsRune(q.Title, 0) {
 		return false
 	}
 	if q.TargetID != "" && (!threadReadID(q.TargetID) || len(q.TargetID) > 128) {
 		return false
 	}
 	for _, v := range []*string{q.Body, q.ExpectedRevision} {
-		if v != nil && (len(*v) > 65536 || !utf8.ValidString(*v) || strings.ContainsRune(*v, 0)) {
+		if v != nil && (len(*v) > MaxChangeBytes || !utf8.ValidString(*v) || strings.ContainsRune(*v, 0)) {
 			return false
 		}
 	}
@@ -118,7 +118,7 @@ func (q MeetingEdit) metadataValid() bool {
 		return false
 	}
 	for _, s := range []*string{q.Description, q.Location, q.Color, q.PaletteID} {
-		if s != nil && (len(*s) > 65536 || strings.ContainsRune(*s, 0)) {
+		if s != nil && (len(*s) > MaxChangeBytes || strings.ContainsRune(*s, 0)) {
 			return false
 		}
 	}

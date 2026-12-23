@@ -85,22 +85,22 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 	}
 	if cmd.name == "create" || cmd.name == "update" && (args.HasValue("--title") || change.Attributes == nil) {
 		title := args.Value("--title")
-		if strings.TrimSpace(title) == "" || len(title) > 4096 {
+		if strings.TrimSpace(title) == "" || len(title) > userauth.MaxChangeBytes {
 			return invalid("제목을 확인하세요")
 		}
 		change.Title = &title
 	}
 	if args.HasValue("--content") {
 		v := args.Value("--content")
-		if len(v) > 128<<10 {
-			return invalid("본문은 128 KiB까지 입력하세요")
+		if len(v) > userauth.MaxChangeBytes {
+			return invalid("본문은 25 MiB까지 입력하세요")
 		}
 		change.Content = &v
 	}
 	if args.HasValue("--reason") {
 		v := args.Value("--reason")
-		if len(v) > 4096 {
-			return invalid("사유는 4096바이트까지 입력하세요")
+		if len(v) > userauth.MaxChangeBytes {
+			return invalid("사유는 25 MiB까지 입력하세요")
 		}
 		change.Reason = &v
 	}

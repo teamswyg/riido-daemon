@@ -94,7 +94,7 @@ func runIntake(c contextIO, raw []string) error {
 	if !ok || !validReadView(args) || !fromOK || !untilOK || filters.End != "" && filters.Start != "" && from.After(until) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
 	}
-	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && filters.Statuses[0] != "open")
+	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && !slices.Contains(filters.Statuses, "open"))
 	session, err := c.openUserSession(args)
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
@@ -185,17 +185,16 @@ func intakeListFilters(args contextcli.Args) (userapi.IntakeFilters, bool) {
 			*filter.dst = append(*filter.dst, v)
 		}
 	}
-	if slices.Contains(result.Statuses, "open") && (len(result.Statuses) > 1 || args.Bool("--closed")) {
-		return result, false
-	}
 	for flag, dst := range map[string]*[]string{"--label-ids": &result.LabelIDs, "--created-by-ids": &result.CreatedByIDs} {
 		if !args.HasValue(flag) {
 			continue
 		}
+		seen := map[string]bool{}
 		for id := range strings.SplitSeq(args.Value(flag), ",") {
-			if len(*dst) >= 256 || !workChangeID.MatchString(id) || slices.Contains(*dst, id) {
+			if !workChangeID.MatchString(id) || seen[id] {
 				return result, false
 			}
+			seen[id] = true
 			*dst = append(*dst, id)
 		}
 	}
