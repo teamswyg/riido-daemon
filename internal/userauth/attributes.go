@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// MaxChangeBytes matches the public JSON body ceiling. Document-specific limits still apply.
+const MaxChangeBytes = 25 << 20
+
 var allowedCLIAttributes = map[string][]string{
 	"work.update":      strings.Fields("dueOffsetDays templateParticipantPreset templateParticipantIds"),
 	"backlog.create":   strings.Fields("content body editorTemplateId memberIds labelIds importances urgents endDate"),
@@ -25,7 +28,7 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 		return true
 	}
 	b, e := json.Marshal(fields)
-	if e != nil || len(b) > 256<<10 || len(fields) == 0 {
+	if e != nil || len(b) > MaxChangeBytes || len(fields) == 0 {
 		return false
 	}
 	for k := range fields {
@@ -94,7 +97,7 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 
 func ParseCLIAttributes(operation, text string) (map[string]any, bool) {
 	var out map[string]any
-	if len(text) > 256<<10 || json.Unmarshal([]byte(text), &out) != nil || out == nil || !ValidCLIAttributes(operation, out) {
+	if len(text) > MaxChangeBytes || json.Unmarshal([]byte(text), &out) != nil || out == nil || !ValidCLIAttributes(operation, out) {
 		return nil, false
 	}
 	return out, true

@@ -20,7 +20,7 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 	id := contextcli.NewRequestID()
 	spec := contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: []string{"--kind", "--team-id", "--expected-revision", "--idempotency-key"}, Bools: []string{"--dry-run", "--confirm"}}
 	if cmd == "edit" {
-		spec.Values = append(spec.Values, "--input-format", "--return-content", "--description", "--file")
+		spec.Values = append(spec.Values, "--resource-id", "--input-format", "--return-content", "--description", "--file")
 		spec.Bools = append(spec.Bools, "--clear")
 	} else {
 		spec.Values = append(spec.Values, "--version-id")
@@ -86,11 +86,50 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 		}
 		q.Description = &content
 	}
+	resource := a.Value("--resource-id")
+	if a.HasValue("--resource-id") {
+		if len(a.Positionals) != 0 || resource == "" {
+			return fail("문서 ID와 --resource-id 중 하나만 지정하세요.")
+		}
+		// Validate the locator and edit options before any network access.
+		q.DocumentID = resource
+	}
 	confirm := a.Bool("--confirm")
 	if !q.Valid() || q.Key != "" && !workRequestKey.MatchString(q.Key) || confirm && (a.Bool("--dry-run") || q.Key == "") {
 		return fail("문서 종류와 ID, 현재 수정 버전, 실행 시 재시도 키를 확인하세요.")
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(a, true))
+	defer cancel()
+	var svc *standalonecli.Service
+	var before userapi.DocumentBody
+	var err error
+	if confirm || resource != "" {
+		svc, err = c.openUserSession(a)
+		if err != nil {
+			return c.fail(a.JSON, id, userAuthErrorFor(a, err))
+		}
+	}
+	if resource != "" {
+		before, err = svc.DocumentBody(ctx, q.TeamID, q.Kind, resource)
+		if err != nil {
+			return c.fail(a.JSON, id, userAuthErrorFor(a, err))
+		}
+		if before.Resource != resource || before.Team != q.TeamID || before.Kind != q.Kind || before.DocumentID == "" {
+			return c.fail(a.JSON, id, userAuthErrorFor(a, userapi.ErrInvalidResponse))
+		}
+		q.DocumentID = before.DocumentID
+		if !q.Valid() {
+			return c.fail(a.JSON, id, userAuthErrorFor(a, userapi.ErrInvalidResponse))
+		}
+		// A retry with an identical key must reach the server's idempotency check.
+		if !confirm && before.Revision != q.ExpectedRevision {
+			return c.fail(a.JSON, id, contextcli.Fail(contextcli.CodeConflict, "문서 수정 버전이 변경됐습니다.", "document get으로 최신 내용을 확인하세요."))
+		}
+	}
 	result := map[string]any{"mode": "user", "completed": false, "document_id": q.DocumentID, "workspace_id": q.WorkspaceID, "team_id": q.TeamID, "kind": q.Kind, "action": cmd, "expected_revision": q.ExpectedRevision}
+	if resource != "" {
+		result["resource_id"] = resource
+	}
 	if q.Description != nil {
 		result["bytes"] = len(*q.Description)
 		result["clear"] = a.Bool("--clear")
@@ -111,17 +150,10 @@ func (c contextIO) runDocumentChange(cmd string, raw []string, usage string) err
 			fmt.Fprintln(w, "실행하려면 --confirm --idempotency-key <KEY>를 지정하세요.")
 		})
 	}
-	svc, err := c.openUserSession(a)
-	if err != nil {
-		return c.fail(a.JSON, id, userAuthErrorFor(a, err))
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(a, true))
-	defer cancel()
 	var receipt *userauth.DocumentReceipt
 	full := a.Value("--return-content") == "true"
-	var before userapi.DocumentBody
 	if cmd == "edit" {
-		if full {
+		if full && resource == "" {
 			before = readEditBody(ctx, svc, q)
 		}
 		ctx, receipt = userauth.WithDocumentReceipt(ctx, full)

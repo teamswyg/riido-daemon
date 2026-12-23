@@ -103,7 +103,7 @@ func (q ProjectChange) Valid() bool {
 	if !threadReadID(q.WorkspaceID) || len(q.WorkspaceID) > 128 || len(q.Key) > 128 || strings.TrimSpace(q.Key) != q.Key {
 		return false
 	}
-	if q.Title != nil && (strings.TrimSpace(*q.Title) == "" || !utf8.ValidString(*q.Title) || strings.ContainsRune(*q.Title, 0) || len(*q.Title) > 4096) {
+	if q.Title != nil && (strings.TrimSpace(*q.Title) == "" || !utf8.ValidString(*q.Title) || strings.ContainsRune(*q.Title, 0) || len(*q.Title) > MaxChangeBytes) {
 		return false
 	}
 	if q.Description != nil {
@@ -180,7 +180,7 @@ func (q ProjectChange) validRelationDeltas() bool {
 				return false
 			}
 			items, ok := v.([]any)
-			if !ok || len(items) == 0 || len(items) > 256 {
+			if !ok || len(items) == 0 {
 				return false
 			}
 			for _, item := range items {

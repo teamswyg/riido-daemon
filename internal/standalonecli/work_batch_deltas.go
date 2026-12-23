@@ -101,11 +101,6 @@ func (d BatchDeltas) apply(w userapi.Work, f userauth.WorkFields, aliases map[st
 		}
 		f.LabelIDs = mergeBatchIDs(ids, d.AddLabels, d.RemoveLabels, nil)
 	}
-	for _, ids := range []*[]string{f.MemberIDs, f.LabelIDs} {
-		if ids != nil && len(*ids) > 256 {
-			return nil, userapi.ErrInvalidRequest
-		}
-	}
 	return &f, nil
 }
 
