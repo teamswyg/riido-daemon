@@ -32,7 +32,7 @@ func (s *Service) ChangeDocument(ctx context.Context, q userauth.DocumentChange)
 // requires a readable team in the resolved workspace as a routing hint.
 func (s *Service) WorkspaceDocumentBody(ctx context.Context, workspace, id, representation string) (userapi.DocumentBody, error) {
 	var empty userapi.DocumentBody
-	target, err := s.reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{WorkspaceID: workspace, Reference: id, LocatorVersion: 2})
+	target, err := s.reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{WorkspaceID: workspace, Reference: id, LocatorVersion: 2, IncludeTaskTemplate: true})
 	if err != nil {
 		return empty, err
 	}

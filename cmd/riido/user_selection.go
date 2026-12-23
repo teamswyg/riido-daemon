@@ -140,7 +140,8 @@ func (s readSelection) selectContext(data map[string]any) bool {
 			for _, raw := range parts {
 				part, _ := raw.(map[string]any)
 				name, _ := part["name"].(string)
-				if !s.includes(contextPartSection(name)) && !(name == "repositories" && s.includes("repositories")) {
+				keepRepository := name == "repositories" && s.includes("repositories")
+				if !s.includes(contextPartSection(name)) && !keepRepository {
 					continue
 				}
 				if name == "comments" && page != nil {

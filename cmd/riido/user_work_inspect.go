@@ -150,7 +150,7 @@ func countedPage(raw json.RawMessage, key string) json.RawMessage {
 	if json.Unmarshal(raw, &page) != nil || json.Unmarshal(page[key], &rows) != nil || rows == nil {
 		return raw
 	}
-	page["count"], _ = json.Marshal(len(rows))
+	page["count"] = json.RawMessage(strconv.Itoa(len(rows)))
 	out, err := json.Marshal(page)
 	if err != nil {
 		return raw

@@ -101,3 +101,22 @@ func TestTaskTemplateSettingsReadCompatibility(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkspaceTemplateRequiresExactUnscopedTeam(t *testing.T) {
+	for _, kind := range []string{"milestone", "project"} {
+		r := Reader{Endpoint: "https://api.example/graphql", Client: doerFunc(func(_ context.Context, _ *http.Request) (*http.Response, error) {
+			return response(200, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":null,"id":"item-one","componentType":"`+kind+`","key":null,"keyNumber":null,"isTemplate":true}}}`), nil
+		})}
+		q := WorkReferenceRequest{WorkspaceID: "workspace-one", Reference: "item-one", LocatorVersion: 2, IncludeTaskTemplate: true}
+		v, err := r.ResolveWorkReference(t.Context(), q)
+		if err != nil || !v.IsTemplate || v.TeamID != nil {
+			t.Fatal(kind, err)
+		}
+		for _, ref := range []string{"other-id", "WS-1"} {
+			q.Reference = ref
+			if _, e := r.ResolveWorkReference(t.Context(), q); e == nil {
+				t.Fatal("accepted", ref)
+			}
+		}
+	}
+}

@@ -21,6 +21,7 @@ func (p *WorkParent) UnmarshalJSON(raw []byte) error {
 	p.projectNull = string(keys["project"]) == "null"
 	return nil
 }
+
 func (p WorkParent) MarshalJSON() ([]byte, error) {
 	v := workParentFields(p)
 	if !p.deletedNull && !p.publishedNull && !p.projectNull {
