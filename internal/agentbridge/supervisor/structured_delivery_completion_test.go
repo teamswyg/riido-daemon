@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge"
-	"github.com/teamswyg/riido-daemon/internal/agentbridge/controlplane"
-	"github.com/teamswyg/riido-daemon/internal/process"
 )
 
 func TestCompletionBypassesBlockedStructuredActivity(t *testing.T) {
@@ -17,32 +15,7 @@ func TestCompletionBypassesBlockedStructuredActivity(t *testing.T) {
 			if kind == agentbridge.EventLifecycle {
 				ev = agentbridge.Event{Kind: kind, Phase: agentbridge.StateToolRunning}
 			}
-			reporter := &blockedStructuredReporter{reporterProbe: newReporterProbe(), event: ev, entered: make(chan struct{}), release: make(chan struct{})}
-			child := process.NewFakeRunning()
-			rt := startRuntimeWithAdapter(t, &process.Fake{NextRunning: child}, "rt-local", &structuredDeliveryAdapter{stubAdapter: stubAdapter{name: "fake"}, event: ev})
-			source := controlplane.NewMemorySource()
-			source.Enqueue(taskResultRequest())
-			a, err := New(Config{DaemonID: "daemon-1", RiidoDaemonVersion: testRiidoDaemonVersion, Runtime: rt, Source: source, Reporter: reporter, PollEvery: time.Millisecond, HeartbeatEvery: time.Hour})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err = a.Start(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				close(reporter.release)
-				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-				defer cancel()
-				_ = a.Stop(ctx)
-			})
-			expectTaskResultStarted(t, reporter.reporterProbe, "t-1")
-			expectTaskResultRunningEvent(t, reporter.reporterProbe)
-			child.EmitStdout([]byte("event"))
-			select {
-			case <-reporter.entered:
-			case <-time.After(time.Second):
-				t.Fatal("structured report not started")
-			}
+			reporter, child, _ := startBlockedStructuredRun(t, ev, 5*time.Second)
 			child.EmitStdout([]byte("done"))
 			select {
 			case res := <-reporter.results:
@@ -51,6 +24,28 @@ func TestCompletionBypassesBlockedStructuredActivity(t *testing.T) {
 				}
 			case <-time.After(time.Second):
 				t.Fatal("provider finished but terminal result is stuck behind structured activity reporting")
+			}
+		})
+	}
+}
+
+func TestBlockedStructuredActivityKeepsTimeoutAndCancellation(t *testing.T) {
+	for _, mode := range []string{"timeout", "cancel"} {
+		t.Run(mode, func(t *testing.T) {
+			ev := agentbridge.Event{Kind: agentbridge.EventToolCallStarted, Tool: agentbridge.ToolRef{ID: "tool-1", Name: "Bash"}}
+			reporter, _, source := startBlockedStructuredRun(t, ev, 750*time.Millisecond)
+			want := agentbridge.ResultTimeout
+			if mode == "cancel" {
+				want = agentbridge.ResultCancelled
+				source.Cancel("t-1", context.Canceled)
+			}
+			select {
+			case result := <-reporter.results:
+				if result.Status != want {
+					t.Fatalf("terminal status=%s want=%s", result.Status, want)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("structured activity blocked timeout or cancellation")
 			}
 		})
 	}

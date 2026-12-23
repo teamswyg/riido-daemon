@@ -68,6 +68,7 @@
       "TestTimingSummaryRequiresTerminalACKAndEmitsOnce",
       "TestTimingContinuationCannotClaimSingleNativeTurn",
       "TestCompletionBypassesBlockedStructuredActivity",
+      "TestBlockedStructuredActivityKeepsTimeoutAndCancellation",
       "TestStructuredDeliveryPreservesToolIdentityAndBoundsArguments",
       "TestDisplayDeliveryKeepsAuthorityBoundaries"
     ],

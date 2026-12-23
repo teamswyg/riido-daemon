@@ -301,6 +301,12 @@ this same lane (RIID-9533). Tool identities, arguments and original local journa
 records remain distinct; structured events are never concatenated. Arguments
 also count toward the queue byte budget. Initial execution binding is critical.
 
+Offline regressions block a structured tool report while the provider completes,
+times out or receives cancellation. Each terminal outcome must still reach the
+reporter. Recovery circuit contention is validated in the same source revision;
+see [bounded recovery](provider-recovery.md) for its independent attempt and
+elapsed-time limits. No provider invocation is needed for these regressions.
+
 Before an authority-bearing state boundary, cancellation, verification or terminal result,
 cancel the in-flight progress request and retire pending display groups. HTTP
 reporters must respect context cancellation. CompleteTask carries the original

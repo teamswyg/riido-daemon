@@ -48,7 +48,8 @@
     "Codex unsupported model errors are blocked, native transient retries stay warnings, and ordinary auth/transport errors are not model rejections",
     "Ready terminal diagnostics distinguish lookup authority, HTTP status, transport, decode, acknowledgement identity/lease and cancellation without leaking raw errors or changing retry/admission gates",
     "half-open contention released after the attempt-count threshold still dispatches once as attempt one",
-    "circuit-only waiting remains bounded by the original elapsed deadline and cancellation without provider spawn"
+    "circuit-only waiting remains bounded by the original elapsed deadline and cancellation without provider spawn",
+    "elapsed recovery expiry produces terminal timeout, not merely deadline_exceeded metadata on a failed result; explicit cancellation still wins"
   ],
   "limits": [
     "deterministic fixture validation does not prove current real provider accounts or model quality",

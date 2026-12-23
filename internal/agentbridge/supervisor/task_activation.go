@@ -35,6 +35,9 @@ func resultForActivationError(err error) agentbridge.Result {
 	if errors.As(err, &recoveryErr) && recoveryErr.blocked {
 		status = agentbridge.ResultBlocked
 	}
+	if recoveryErr != nil && errors.Is(recoveryErr, context.DeadlineExceeded) {
+		status = agentbridge.ResultTimeout
+	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, ErrStopped) {
 		status = agentbridge.ResultCancelled
 	}
