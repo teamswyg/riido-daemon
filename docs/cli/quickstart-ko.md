@@ -1077,6 +1077,7 @@ riido work get "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" -
 - `dueOffsetDays`는 0~999일입니다. 0은 적용 당일이며 null로 해제합니다.
 - `templateParticipantPreset`은 적용자 `applying_member`, 프로젝트 생성자 `project_creator`, 동적 참여자 없음(null) 중에서 고르세요. `templateParticipantIds`에는 고정 참여자의 팀 멤버 ID를 배열로 전달하세요. 항상 두 필드를 함께 지정합니다.
 - 참여자 설정을 모두 해제하려면 `{"templateParticipantPreset":null,"templateParticipantIds":[]}`를 전달하세요. 생략한 설정은 유지됩니다. 본문과 일반 참여자·라벨·우선순위는 따로 변경하세요.
+- 작업·하위 작업 템플릿을 수정하거나 보관·복원하고 휴지통에 보낼 때는 해당 팀과 워크스페이스에서 템플릿 ID를 직접 지정하세요. 휴지통으로 옮기기 전에 `work trash`의 `--dry-run`으로 대상을 확인하세요. 시작과 완료는 일반 작업에만 적용됩니다.
 
 ## JSON으로 목록을 읽고 변경 결과 확인하기
 

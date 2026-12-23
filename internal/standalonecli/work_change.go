@@ -28,7 +28,9 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 		}
 
 		if action != "CREATE" {
-			targetRef.IncludeTaskTemplate = action == "UPDATE" && fields.Attributes != nil
+			// Templates use the same scoped revision checks for edits and lifecycle changes.
+			// The server only considers a template on an exact ID, never on a work key.
+			targetRef.IncludeTaskTemplate = action == "UPDATE" || action == "ARCHIVE" || action == "RESTORE" || action == "TRASH"
 			target, err := resolveWorkChangeTarget(ctx, reader, targetRef, workspace, team, true)
 			if err != nil {
 				return err
