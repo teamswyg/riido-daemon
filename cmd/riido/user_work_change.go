@@ -120,7 +120,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if args.HasValue("--title") {
 		title := args.Value("--title")
-		if strings.TrimSpace(title) == "" {
+		if strings.TrimSpace(title) == "" || len(title) > userauth.MaxChangeBytes || strings.ContainsRune(title, 0) {
 			return fail("제목은 비워 둘 수 없습니다")
 		}
 		plan.Changes.Title = &title

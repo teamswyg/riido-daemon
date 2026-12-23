@@ -24,6 +24,11 @@ jobs:
           fi
       - name: Test
         run: go test ./...
+      - name: Compare CLI with reviewed API and MCP contracts
+        run: |
+          go build -o "$RUNNER_TEMP/riido" ./cmd/riido
+          python3 -B -m unittest discover -s scripts/parity
+          python3 -B scripts/parity/check.py --cli "$RUNNER_TEMP/riido"
       - name: Write CI evidence
         if: always()
         run: |

@@ -1103,3 +1103,15 @@ work update에서는 --component-priority-id로 작업 점수 행을 지정하�
 ## 조회 범위 지정
 
 프로젝트와 목표는 document get <ID> --kind component --workspace <ID>로 본문을 조회합니다. 미팅은 --view compact에서도 팀과 워크스페이스를 함께 지정할 수 있습니다. context get --include detail,repositories로 상세와 저장소를 선택합니다.
+
+## 여러 조건으로 미팅과 대기 검색
+
+meeting list --query는 512바이트를 넘는 검색어를 받습니다. meeting get에 --workspace와 --team-id를 함께 지정하면 기본 보기에서도 소속을 확인합니다. intake list --status open,rejected는 기본적으로 열린 항목, --closed와 함께 쓰면 종료된 항목 중에서 조회합니다. 종료 상태만 지정하면 이전처럼 종료 목록을 선택합니다.
+
+## 여러 참여자와 라벨 변경
+
+목록의 256개 제한을 없앴습니다. work batch update는 한 번에 작업 25개까지 처리합니다. ID 중복과 권한을 확인하며 기존 요청 크기와 본문별 검증을 따릅니다. --dry-run으로 변경 범위를 확인하고 실제 변경 뒤 대상별 결과를 다시 읽으세요.
+
+## 컨텍스트와 문서 조회
+
+context get --locator-version 2 --include detail은 같은 수정 시점의 작업 권한과 우선순위 속성을 제공합니다. 본문을 생략하면 문서의 글자 수와 본문 유무도 확인할 수 있습니다. document edit은 문서 ID 대신 --resource-id로 미팅·대기·백로그를 지정할 수도 있습니다. --expected-revision은 두 경우 모두 필요합니다. 미완료 검색은 nextCursor로 이어서 읽고 complete를 확인하세요.

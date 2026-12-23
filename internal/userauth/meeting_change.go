@@ -28,11 +28,11 @@ func (q MeetingChange) Valid() bool {
 	}
 	if q.URL != nil {
 		u, err := url.Parse(*q.URL)
-		if err != nil || len(*q.URL) > 8192 || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		if err != nil || len(*q.URL) > MaxChangeBytes || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
 			return false
 		}
 	}
-	if q.Name != nil && len(*q.Name) > 4096 || q.Description != nil && len(*q.Description) > 65536 {
+	if q.Name != nil && len(*q.Name) > MaxChangeBytes || q.Description != nil && len(*q.Description) > MaxChangeBytes {
 		return false
 	}
 	metadata := q.URL != nil || q.Name != nil || q.Description != nil
@@ -44,7 +44,7 @@ func (q MeetingChange) Valid() bool {
 	case "DELETE_LINK", "DELETE_CARD":
 		return threadReadID(q.TargetID) && !metadata && q.Title == nil
 	case "CONVERT_CARD":
-		return threadReadID(q.TargetID) && !metadata && q.Title != nil && strings.TrimSpace(*q.Title) != "" && len(*q.Title) <= 4096
+		return threadReadID(q.TargetID) && !metadata && q.Title != nil && strings.TrimSpace(*q.Title) != "" && len(*q.Title) <= MaxChangeBytes
 	default:
 		return false
 	}

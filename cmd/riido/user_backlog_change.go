@@ -92,7 +92,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	for _, flag := range []string{"--title", "--name"} {
 		if args.HasValue(flag) {
 			v := args.Value(flag)
-			if strings.TrimSpace(v) == "" || len(v) > 4096 {
+			if strings.TrimSpace(v) == "" || len(v) > userauth.MaxChangeBytes {
 				return fail("이름 또는 제목을 확인하세요")
 			}
 			ch.Title = &v
@@ -205,8 +205,8 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	}
 	if args.HasValue("--reason") {
 		reason := args.Value("--reason")
-		if len(reason) > 4096 {
-			return fail("사유는 4096바이트까지 입력하세요")
+		if len(reason) > userauth.MaxChangeBytes {
+			return fail("사유는 25 MiB까지 입력하세요")
 		}
 		ch.Reason = &reason
 	}
