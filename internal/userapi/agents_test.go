@@ -88,3 +88,23 @@ func TestUserAgentPageRejectsMalformedPublicProjection(t *testing.T) {
 		})
 	}
 }
+
+func TestSingleAgentFirstPage(t *testing.T) {
+	for _, tc := range []struct {
+		extra   string
+		invalid bool
+	}{{"", false}, {`,"cursor":"0"`, false}, {`,"cursor":"2"`, true}} {
+		raw := []byte(`{"agent":` + agentEntryFixture + `,"fetched_at":"2026-11-01T00:00:00Z","policy_checked":false` + tc.extra + `}`)
+		reader := AgentReader{Client: agentReadFixtureClient{raw: raw, status: 200}}
+		detail, err := reader.Show(context.Background(), "workspace", "task", "a")
+		if tc.invalid {
+			if !errors.Is(err, ErrInvalidResponse) || detail != nil {
+				t.Fatal("unexpected detail page")
+			}
+			continue
+		}
+		if err != nil || detail.Cursor == nil || *detail.Cursor != "0" {
+			t.Fatalf("missing first page: %v", err)
+		}
+	}
+}
