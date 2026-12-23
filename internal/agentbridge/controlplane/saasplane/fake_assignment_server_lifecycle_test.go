@@ -2,7 +2,6 @@ package saasplane
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	assignmentcontract "github.com/teamswyg/riido-contracts/assignment"
@@ -23,7 +22,7 @@ func newFakeAssignmentServer(t *testing.T) *fakeAssignmentServer {
 		bindingsAfterFailure: map[string][]assignmentcontract.AgentRuntimeBinding{},
 		pollRequestsByAgent:  map[string][]assignmentcontract.PollRequest{},
 	}
-	f.server = httptest.NewServer(http.HandlerFunc(f.handle))
+	f.server = newInMemoryAssignmentServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.server.Close)
 	return f
 }

@@ -1,7 +1,6 @@
 package saasplane
 
 import (
-	"net/http/httptest"
 	"sync"
 	"testing"
 
@@ -10,7 +9,7 @@ import (
 
 type fakeAssignmentServer struct {
 	t            *testing.T
-	server       *httptest.Server
+	server       *inMemoryAssignmentServer
 	mu           sync.Mutex
 	bearerToken  string
 	deviceID     string

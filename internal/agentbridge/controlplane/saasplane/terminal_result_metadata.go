@@ -19,7 +19,12 @@ func terminalResultMetadata(res agentbridge.Result, message string) map[string]s
 	metadata := map[string]string{
 		metadatakeys.AssignmentResultStatus.String(): string(status),
 	}
-	if category := terminalFailureCategory(status, firstNonEmpty(message, res.Error)); category != "" {
+	category := terminalFailureCategory(status, firstNonEmpty(message, res.Error))
+	// Guidance may carry the auth diagnosis while Error retains a native reason.
+	if terminalFailureIsProviderAuthentication(status, res.Output) {
+		category = "provider_authentication"
+	}
+	if category != "" {
 		metadata[metadatakeys.AssignmentFailureCategory.String()] = category
 	}
 	if res.ExecutionContext != nil {
@@ -29,6 +34,9 @@ func terminalResultMetadata(res agentbridge.Result, message string) map[string]s
 }
 
 func terminalFailureCategory(status agentbridge.ResultStatus, message string) string {
+	if terminalFailureIsProviderAuthentication(status, message) {
+		return "provider_authentication"
+	}
 	if terminalFailureIsProviderLimit(status, message) {
 		return "provider_limit"
 	}

@@ -15,11 +15,11 @@
     "artifacts": ["internal/agentbridge/telemetry_runtime_instruction_apply_test.go", "internal/agentbridge/controlplane/saasplane/saasplane_system_prompt_test.go", "internal/agentbridge/controlplane/saasplane/needs_input_markers.go", "internal/agentbridge/controlplane/saasplane/needs_input_completion_test.go", "internal/agentbridge/controlplane/saasplane/terminal_provider_limit_test.go"]
   },
   "evaluation": {
-    "summary": "Regression tests prove the interaction contract is placed on provider instruction surfaces while both needs_input and provider_limit stay on the existing AgentEventRequest metadata surface.",
-    "artifacts": ["internal/agentbridge/telemetry_runtime_instruction_apply_test.go", "internal/agentbridge/controlplane/saasplane/needs_input_completion_test.go", "internal/agentbridge/controlplane/saasplane/terminal_provider_limit_test.go"]
+    "summary": "Regression tests cover the interaction contract on provider instruction surfaces and needs_input, provider_limit, and provider_authentication on the existing AgentEventRequest metadata surface. Authentication failures retain execution diagnostics and the original terminal payload until acknowledgement; they never become clarification waits.",
+    "artifacts": ["internal/agentbridge/telemetry_runtime_instruction_apply_test.go", "internal/agentbridge/controlplane/saasplane/needs_input_completion_test.go", "internal/agentbridge/controlplane/saasplane/terminal_provider_limit_test.go", "internal/agentbridge/controlplane/saasplane/terminal_provider_authentication_test.go"]
   },
   "retrospective": {
-    "summary": "Clarification and provider exhaustion become runtime semantics instead of raw provider text, without adding or changing client-facing endpoints.",
+    "summary": "Clarification and provider exhaustion become runtime semantics instead of raw provider text, without adding or changing client-facing endpoints. Terminal authentication failures remain failed with assignment_failure_category=provider_authentication; login guidance cannot become needs_input or authorize an automatic retry. Separate terminal authentication regressions preserve execution diagnostics and cover the existing event surface using an in-memory transport.",
     "artifacts": ["docs/30-architecture/loop-engineering.md"]
   },
   "evidence": [
@@ -37,6 +37,11 @@
       "kind": "command",
       "ref": "go test ./internal/agentbridge/controlplane/saasplane -run TestPlaneCompleteTaskClassifiesProviderLimitFailure -count=1",
       "proves": "provider token, quota, rate-limit, and cloud-credit exhaustion is reported as assignment_failure_category=provider_limit without endpoint shape changes"
+    },
+    {
+      "kind": "command",
+      "ref": "go test ./internal/agentbridge/controlplane/saasplane -run 'TestCompleteTaskReportsAuthenticationWithoutChangingExecutionEvidence|TestAuthenticationClassificationPreservesOtherTerminalOutcomes' -count=1",
+      "proves": "authentication failures remain failed instead of needs_input, preserve execution evidence and lease-scoped terminal retries, and use the existing assignment event metadata"
     }
   ]
 }

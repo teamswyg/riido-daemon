@@ -30,7 +30,14 @@ func fetchLatestRelease(ctx context.Context, url string) (githubRelease, error) 
 	if len(releases) == 0 {
 		return githubRelease{}, fmt.Errorf("latest release missing")
 	}
-	return releases[0], nil
+	// Authenticated CI tokens can see newer drafts. Verify the newest
+	// published release without hiding missing assets from that release.
+	for _, release := range releases {
+		if !release.Draft {
+			return release, nil
+		}
+	}
+	return githubRelease{}, fmt.Errorf("latest published release missing")
 }
 
 func applyGitHubReleaseAuth(req *http.Request) {

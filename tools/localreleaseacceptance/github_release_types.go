@@ -1,6 +1,6 @@
 package main
 
-const defaultReleaseAPIURL = "https://api.github.com/repos/teamswyg/riido-daemon/releases?per_page=1"
+const defaultReleaseAPIURL = "https://api.github.com/repos/teamswyg/riido-daemon/releases?per_page=100"
 
 type githubRelease struct {
 	TagName string               `json:"tag_name"`

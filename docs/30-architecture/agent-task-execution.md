@@ -81,6 +81,15 @@ latency; no duplicate external effects; restart/outbox convergence. Login and
 quota failures require operator action, not repeated calls or provider switching.
 Never auto-update CLIs or restart active work merely because a health probe fails.
 
+Terminal login failures carry `assignment_failure_category=provider_authentication`
+on the existing assignment event surface. This classification leaves the run
+failed and does not manufacture host verification, alter the selected workspace
+or repository grant, or enable correction. Execution-context metadata continues
+to carry only its existing bounded observations. Login guidance and a failed
+result's newly allocated native ID cannot authorize replacement of established
+history; a subsequent user retry remains subject to control-plane ownership and
+the daemon's native-session binding checks.
+
 ## Verification scope
 
 On the initial main baseline, real Claude, Codex, Cursor and OpenClaw disposable
