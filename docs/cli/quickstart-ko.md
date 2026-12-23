@@ -1066,11 +1066,11 @@ riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --
 
 ## 작업 템플릿의 상대 마감일과 참여자
 
-팀의 작업·하위 작업 템플릿을 ID로 지정하세요. 아래 명령은 적용일로부터 5일 뒤를 마감일로 지정하고, 템플릿을 적용한 사람과 지정한 팀원을 참여자로 추가하는 예입니다.
+staging 팀의 작업·하위 작업 템플릿을 ID로 지정하세요. 아래 명령은 적용일로부터 5일 뒤를 마감일로 지정하고, 템플릿을 적용한 사람과 지정한 팀원을 참여자로 추가하는 예입니다.
 
 ```sh
-riido work update "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --attributes '{"dueOffsetDays":5,"templateParticipantPreset":"applying_member","templateParticipantIds":["TEAM_MEMBER_ID"]}' --dry-run --json
-riido work get "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --locator-version 2 --view full --json
+riido work update "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --attributes '{"dueOffsetDays":5,"templateParticipantPreset":"applying_member","templateParticipantIds":["TEAM_MEMBER_ID"]}' --dry-run --profile staging --json
+riido work get "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --locator-version 2 --view full --profile staging --json
 ```
 
 - 미리보기를 확인한 다음 `--dry-run`을 `--idempotency-key <KEY>`로 바꿔 저장하세요. 같은 요청을 다시 시도할 때는 같은 키를 사용하세요.

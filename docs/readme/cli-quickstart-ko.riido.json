@@ -1684,12 +1684,12 @@
     },
     {
       "kind": "paragraph",
-      "text": "팀의 작업·하위 작업 템플릿을 ID로 지정하세요. 아래 명령은 적용일로부터 5일 뒤를 마감일로 지정하고, 템플릿을 적용한 사람과 지정한 팀원을 참여자로 추가하는 예입니다."
+      "text": "staging 팀의 작업·하위 작업 템플릿을 ID로 지정하세요. 아래 명령은 적용일로부터 5일 뒤를 마감일로 지정하고, 템플릿을 적용한 사람과 지정한 팀원을 참여자로 추가하는 예입니다."
     },
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work update \"$TEMPLATE_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --attributes '{\"dueOffsetDays\":5,\"templateParticipantPreset\":\"applying_member\",\"templateParticipantIds\":[\"TEAM_MEMBER_ID\"]}' --dry-run --json\nriido work get \"$TEMPLATE_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --locator-version 2 --view full --json"
+      "code": "riido work update \"$TEMPLATE_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --attributes '{\"dueOffsetDays\":5,\"templateParticipantPreset\":\"applying_member\",\"templateParticipantIds\":[\"TEAM_MEMBER_ID\"]}' --dry-run --profile staging --json\nriido work get \"$TEMPLATE_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --locator-version 2 --view full --profile staging --json"
     },
     {
       "kind": "bullets",
