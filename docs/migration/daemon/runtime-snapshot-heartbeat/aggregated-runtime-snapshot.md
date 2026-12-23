@@ -11,6 +11,7 @@ After control-plane applies the stale projection window, the daemon must refresh
 ## This Slice Does
 
 - store registered runtime snapshot facts inside `saasplane` mailbox state
+- RIID-9575: In device mode collect provider statuses before startup registration and post one complete snapshot. Retry a request deadline once while the supervisor context remains active. Begin claiming work only after successful registration.
 - send an aggregated daemon runtime snapshot during the heartbeat cadence for DevicePrincipal mode
 - include daemon process facts in that snapshot: profile, PID, started-at timestamp, and uptime seconds
 - allow daemon app version to be sent as server-side telemetry without changing the client read shape
