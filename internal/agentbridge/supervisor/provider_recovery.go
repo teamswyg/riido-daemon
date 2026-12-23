@@ -39,6 +39,7 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 	var prepared *preparedWorkspace
 	workspacePrepared := false
 	scope := ""
+	budgetCtx := ctx
 	finish := func(cause error, blocked bool) {
 		if observation.Circuit == "half_open" {
 			if ctx.Err() != nil {
@@ -52,6 +53,11 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 			observation.State = "cancelled"
 			observation.Reason = "cancelled"
 			cause = ctx.Err()
+		} else if budgetCtx.Err() != nil {
+			observation.State = "unavailable"
+			observation.Reason = "deadline_exceeded"
+			cause = budgetCtx.Err()
+			blocked = false
 		}
 		copyObservation := observation.Sanitized()
 		a.forwardActivation(taskActivationMsg{hostWork: work, claimContext: ctx, taskID: req.ID, prepared: prepared, runtime: rt, status: status, recovery: &copyObservation, recoveryScope: scope, err: &recoveryFailure{cause: cause, blocked: blocked}})
@@ -72,7 +78,6 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 			finish(budgetCtx.Err(), false)
 			return
 		}
-		observation.Attempt++
 		status, err = rt.Status(budgetCtx)
 		if err != nil {
 			observation.State = "user_action_required"
@@ -111,6 +116,8 @@ func (a *Actor) recoverAndSubmit(ctx context.Context, status runtimeactor.Status
 				continue
 			}
 		}
+		// Another execution's circuit wait consumes elapsed time, not a provider attempt.
+		observation.Attempt++
 		observation.State = "checking"
 		observation.Provider = string(req.Provider)
 		if err = a.reportRecovery(budgetCtx, req, observation); err != nil {

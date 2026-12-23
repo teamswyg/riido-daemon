@@ -8,7 +8,7 @@
   "contract": "github.com/teamswyg/riido-contracts/docs/20-domain/provider-recovery.riido.json",
   "implemented": {
     "verification": "single asynchronous Detect per provider, 30 second deadline, bounded submit wait queue, generation and captured environment fingerprint fence",
-    "pre_dispatch": "default three attempts in 30 seconds, maximum three in 60 seconds; only typed not-started transient spawn/probe/slot failures; first normal workspace preparation pauses elapsed accounting without resetting remaining budget and uses cancellable assignment lifetime",
+    "pre_dispatch": "default three attempts in 30 seconds, maximum three in 60 seconds; only typed not-started transient spawn/probe/slot failures; first normal workspace preparation pauses elapsed accounting without resetting remaining budget and uses cancellable assignment lifetime; RIID-9555 circuit cooldown/half-open contention waits consume elapsed budget only, never an attempt until the current execution can verify/admit its provider; elapsed expiry wins over a concurrent status/journal error and remains deadline_exceeded rather than an authorization or unknown-outcome block",
     "ready_acknowledgement": "locally proven unstarted claim retained before asynchronous Ready; original lease heartbeat and cancellation stay active; same lease-scoped deterministic Ready payload/key at most three supervisor attempts within 30 seconds, transient errors only; validate durable identity ACK before dispatch; exhaustion/permanent failure produces terminal report; late obsolete claim completion cannot revive work",
     "circuit": "provider plus capability fingerprint scope, two failures opens for one second, atomically one half-open owner, provider completion closes; at most 64 tracked scopes",
     "failover": "at most one explicitly server-approved provider/model handoff before dispatch; no native resume/session crossing, provider-specific environment/args/MCP rejected; neutral source instructions regenerated and same prepared directory retained",
@@ -46,7 +46,9 @@
     "Ready acknowledgement loss, cancellation, stop, drift, finite retry and obsolete completion fences",
     "obsolete cancellation watch completion cannot cancel a replacement claim with the same execution ID",
     "Codex unsupported model errors are blocked, native transient retries stay warnings, and ordinary auth/transport errors are not model rejections",
-    "Ready terminal diagnostics distinguish lookup authority, HTTP status, transport, decode, acknowledgement identity/lease and cancellation without leaking raw errors or changing retry/admission gates"
+    "Ready terminal diagnostics distinguish lookup authority, HTTP status, transport, decode, acknowledgement identity/lease and cancellation without leaking raw errors or changing retry/admission gates",
+    "half-open contention released after the attempt-count threshold still dispatches once as attempt one",
+    "circuit-only waiting remains bounded by the original elapsed deadline and cancellation without provider spawn"
   ],
   "limits": [
     "deterministic fixture validation does not prove current real provider accounts or model quality",
@@ -60,5 +62,5 @@
     "evaluate": "Require bounded attempts/deadline/scope count, unchanged workspace and original lease; reject any replay after dispatch.",
     "retrospective": "Only the tested pre-dispatch subset is implemented. Real account/model behavior and post-dispatch repair remain independent evidence."
   },
-  "verification_fixture_synchronization": "Recovery cancellation acceptance waits for cancellation-watch registration and holds the first backoff journal boundary until cancellation is observed. Buffered progress is not a current-state barrier. The timer wait cancellation is tested separately; production recovery timing and retry limits are unchanged. Fallback ownership assertions wait for the supervisor Running lifecycle event: a child spawn notification may arrive before the claim wave returns and publishes its ownership snapshot. The Running event is emitted only after that publication; the original runtime ownership assertion remains unchanged."
+  "verification_fixture_synchronization": "Recovery cancellation acceptance waits for cancellation-watch registration and holds the first backoff journal boundary until cancellation is observed. Buffered progress is not a current-state barrier. The timer wait cancellation is tested separately; production recovery timing and retry limits are unchanged. Fallback ownership assertions wait for the supervisor Running lifecycle event: a child spawn notification may arrive before the claim wave returns and publishes its ownership snapshot. The Running event is emitted only after that publication; the original runtime ownership assertion remains unchanged. Circuit-wait cancellation likewise waits for the actual source cancellation-watch registration; reading its buffered backoff event is not sufficient proof that cancellation delivery is armed."
 }
