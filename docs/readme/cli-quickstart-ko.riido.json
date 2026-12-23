@@ -1689,7 +1689,7 @@
     {
       "kind": "code",
       "language": "sh",
-      "code": "riido work update <TASK-ID> --workspace <WORKSPACE-ID> --team-id <TEAM-ID> --attributes '{\"dueOffsetDays\":5,\"templateParticipantPreset\":\"applying_member\",\"templateParticipantIds\":[\"<TEAM-MEMBER-ID>\"]}' --dry-run --json\nriido work get <TASK-ID> --workspace <WORKSPACE-ID> --team-id <TEAM-ID> --locator-version 2 --view full --json"
+      "code": "riido work update \"$TEMPLATE_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --attributes '{\"dueOffsetDays\":5,\"templateParticipantPreset\":\"applying_member\",\"templateParticipantIds\":[\"TEAM_MEMBER_ID\"]}' --dry-run --json\nriido work get \"$TEMPLATE_ID\" --workspace \"$WORKSPACE_ID\" --team-id \"$TEAM_ID\" --locator-version 2 --view full --json"
     },
     {
       "kind": "bullets",
