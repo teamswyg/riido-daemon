@@ -239,9 +239,9 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 		}
 		store.write.credential.Scope = store.scope
 		got, err := service.ChangeWork(t.Context(), action, "workspace-one", "team-one", "template-"+action, template, none, fields)
-		if action == "START" || action == "DONE" {
+		if action != "UPDATE" && action != "TRASH" {
 			if err == nil || len(saves) != before {
-				t.Errorf("template execution accepted for %s", action)
+				t.Errorf("template action accepted for %s", action)
 			}
 			continue
 		}
