@@ -1,5 +1,12 @@
 package userapi
 
+import "strings"
+
+const (
+	meetingComparisonFields = `documentMetadata{id tiptapDocumentId contentSameAsHTMLContent}`
+	meetingLengthFields     = `documentMetadata{id tiptapDocumentId contentChars}`
+)
+
 const (
 	meetingScopeMemberFields  = `id status workspaceProfile{nickname status isActivated avatar{fileLocation}}`
 	meetingScopeActorFields   = `id status workspaceProfile{nickname status avatar{fileLocation}}`
@@ -8,8 +15,8 @@ const (
 
 const meetingScopeQuery = `query RiidoCLIMeetingReadScope($meetingId:String!,$teamId:String!,$boardCursor:String,$boardLimit:Int){
  getMeetingReadScope(meetingId:$meetingId,teamId:$teamId,boardCursor:$boardCursor,boardLimit:$boardLimit){
-  id teamId status summary{id kind title updatedAt keyNumber componentType branchName} contentPage{` + readBodyFields + `}
-  details{id createdAt updatedAt title startTime endTime isAllDay meetingLocation meetingColor
+  ` + meetingComparisonFields + ` id teamId status summary{id kind title updatedAt keyNumber componentType branchName} contentPage{` + readBodyFields + `}
+  details{id deletedAt createdAt updatedAt title startTime endTime isAllDay meetingLocation meetingColor
    isTemplate templateStartTime templateEndTime colorPalette{` + meetingScopePaletteFields + `}
    meetingAttendees{id memberOrder teamMember{` + meetingScopeMemberFields + `}}
    meetingParticipants{id memberOrder teamMember{` + meetingScopeMemberFields + `}}
@@ -24,3 +31,5 @@ const meetingScopeQuery = `query RiidoCLIMeetingReadScope($meetingId:String!,$te
   partsStatus{name status complete}
  }
 }`
+
+var meetingScopeOmittedQuery = strings.Replace(meetingScopeQuery, meetingComparisonFields, meetingLengthFields, 1)

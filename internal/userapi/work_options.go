@@ -13,6 +13,7 @@ const workOptionsQuery = `query RiidoCLIWorkOptions($workspaceId:String!,$teamId
 }`
 
 type WorkOptionsRequest struct {
+	Summary       bool   `json:"-"`
 	Full          bool   `json:"-"`
 	WithUpdatedAt bool   `json:"-"`
 	WorkspaceID   string `json:"workspaceId"`
@@ -40,14 +41,18 @@ func (q WorkOptionsRequest) Valid() bool {
 }
 
 type WorkOption struct {
-	Details    json.RawMessage `json:"details,omitempty"`
-	Members    *[]WorkOption   `json:"members,omitempty"`
-	UpdatedAt  *string         `json:"updatedAt,omitempty"`
-	IsArchived *bool           `json:"isArchived,omitempty"`
-	ID         string          `json:"id"`
-	Name       string          `json:"name"`
+	MemberCount       *int            `json:"memberCount,omitempty"`
+	ActiveMemberCount *int            `json:"activeMemberCount,omitempty"`
+	Details           json.RawMessage `json:"details,omitempty"`
+	Members           *[]WorkOption   `json:"members,omitempty"`
+	UpdatedAt         *string         `json:"updatedAt,omitempty"`
+	IsArchived        *bool           `json:"isArchived,omitempty"`
+	ID                string          `json:"id"`
+	Name              string          `json:"name"`
 }
 type WorkOptionsPage struct {
+	SourceCount *int            `json:"sourceCount,omitempty"`
+	LabelRows   json.RawMessage `json:"labelRows,omitempty"`
 	LabelGroups json.RawMessage `json:"labelGroups,omitempty"`
 	WorkspaceID string          `json:"workspaceId"`
 	TeamID      *string         `json:"teamId"`
@@ -74,6 +79,16 @@ func (r Reader) WorkOptions(ctx context.Context, q WorkOptionsRequest) (*WorkOpt
 	}
 	if q.WithUpdatedAt {
 		query = strings.Replace(query, "items{id name}", "items{id name updatedAt isArchived}", 1)
+	}
+	if q.Summary {
+		fields := "sourceCount "
+		if q.Kind == "labels" || q.Kind == "removed-labels" {
+			fields += "labelRows "
+		}
+		query = strings.Replace(query, "nextPage ", "nextPage "+fields, 1)
+		if q.Kind == "teams" {
+			query = strings.Replace(query, "items{id name", "items{id name memberCount activeMemberCount", 1)
+		}
 	}
 	if err := r.read(ctx, query, q, &data); err != nil {
 		return nil, err

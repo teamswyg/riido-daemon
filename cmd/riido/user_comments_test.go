@@ -81,6 +81,13 @@ func TestUserCommentsReadsOffsetPageAfterMinimalTeamCheck(t *testing.T) {
 			data := envelope.Data.(map[string]any)
 			comments := data["comments"].([]any)
 			comment := comments[0].(map[string]any)
+			if fmt.Sprint(data["meta"].(map[string]any)["limit"]) != tc.limit {
+				t.Errorf("missing request limit: %v", data["meta"])
+			}
+			author, _ := comment["author"].(map[string]any)
+			if author["type"] != "teamMember" || author["nickname"] != "작성자" || author["workspaceProfile"] == nil {
+				t.Errorf("team profile lost: %v", author)
+			}
 			if data["mode"] != "user" || comment["body"] != "<p>댓글</p>" || comment["replyCount"] != float64(1) || comment["author"] == nil || comment["slackMessageUrl"] != "https://slack.example/message" || data["meta"] == nil || envelope.Page != nil {
 				t.Fatalf("lost comment fields or invented cursor: %s", h.stdout.String())
 			}
@@ -115,7 +122,7 @@ func TestUserRepliesPassParentWorkAndTeamWithoutPagination(t *testing.T) {
 		}
 		envelope := decodeEnvelope(t, h.stdout.Bytes())
 		data := envelope.Data.(map[string]any)
-		if data["replies"] == nil || data["meta"] != nil || envelope.Page != nil || calls != 1 || len(h.daemon.requests) != 0 {
+		if data["parentCommentId"] != "comment-one" || data["replies"] == nil || data["meta"] != nil || envelope.Page != nil || calls != 1 || len(h.daemon.requests) != 0 {
 			t.Fatal("reply response invented a page or lost its array")
 		}
 	}

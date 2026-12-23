@@ -122,6 +122,7 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), userWriteTimeout(args, true))
 	defer cancel()
+	ctx, receipt := userauth.WithPlanningReceipt(ctx, q)
 	saved, err := s.ChangeMeeting(ctx, q)
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
@@ -133,7 +134,9 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 	if command == "card-convert" {
 		kind = "work_id"
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "completed": true, "meeting_id": q.MeetingID, "action": action, kind: saved}), func(w io.Writer, _ any) {
+	data := map[string]any{"mode": "user", "completed": true, "meeting_id": q.MeetingID, "action": action, kind: saved}
+	receipt.AddTo(data, q)
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, data), func(w io.Writer, _ any) {
 		if command == "card-convert" {
 			fmt.Fprintf(w, "미팅 %s에 새 작업 %s을 연결했습니다.\n", q.MeetingID, saved)
 			return

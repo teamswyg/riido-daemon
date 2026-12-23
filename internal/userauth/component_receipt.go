@@ -13,7 +13,8 @@ type componentReceiptKey struct{}
 // ComponentReceipt is opt-in for one command. An older server still returns
 // the confirmed ID even if the additional projection is unavailable.
 type ComponentReceipt struct {
-	fields map[string]any
+	relations relationRequest
+	fields    map[string]any
 }
 
 func WithComponentReceipt(ctx context.Context, enabled bool) (context.Context, *ComponentReceipt) {
@@ -30,6 +31,7 @@ func requestComponentReceipt(ctx context.Context, input any, payload map[string]
 		return nil
 	}
 	r.fields = nil
+	r.relations = requestedRelations(input)
 	var action string
 	switch q := input.(type) {
 	case WorkChange:
@@ -46,6 +48,9 @@ func requestComponentReceipt(ctx context.Context, input any, payload map[string]
 		payload["extensions"] = ext
 	}
 	ext["riidoComponent"] = "full"
+	if r.relations.requested() {
+		ext["riidoRelations"] = "full"
+	}
 	return r
 }
 
@@ -54,12 +59,13 @@ func (r *ComponentReceipt) capture(raw []byte, id string) {
 	var resp struct {
 		Extensions struct {
 			RiidoComponent struct {
-				ComponentID   string   `json:"componentId"`
-				Kind          string   `json:"componentType"`
-				Title         *string  `json:"title"`
-				KeyNumber     *string  `json:"keyNumber"`
-				BranchName    *string  `json:"branchName"`
-				UpdatedFields []string `json:"updated_fields"`
+				ComponentID   string           `json:"componentId"`
+				Kind          string           `json:"componentType"`
+				Title         *string          `json:"title"`
+				KeyNumber     *string          `json:"keyNumber"`
+				BranchName    *string          `json:"branchName"`
+				UpdatedFields []string         `json:"updated_fields"`
+				Results       []relationResult `json:"results"`
 			}
 		}
 	}
@@ -84,6 +90,9 @@ func (r *ComponentReceipt) capture(raw []byte, id string) {
 	}
 	if item.BranchName != nil {
 		values["branchName"] = *item.BranchName
+	}
+	if r.relations.requested() && !r.relations.addConfirmed(values, item.Results, id) {
+		values["relationDataWarning"] = relationDataWarning
 	}
 	r.fields = values
 }

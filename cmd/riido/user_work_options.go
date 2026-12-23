@@ -106,6 +106,8 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 				return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
 			}
 			page := &userapi.WorkOptionsPage{WorkspaceID: q.WorkspaceID, Kind: "members", Page: q.Page, Items: []userapi.WorkOption{}}
+			count := len(payload.Members)
+			page.SourceCount = &count
 			start := (q.Page - 1) * q.Limit
 			for i, raw := range payload.Members {
 				if i < start {
@@ -129,6 +131,7 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 			q.Kind = "removed-labels"
 		}
 		request := q
+		request.Summary = args.JSON
 		request.Full = args.Value("--view") == "full" && slices.Contains([]string{"labels", "statuses", "members", "priorities", "teams"}, kind)
 		if args.Value("--view") == "full" && (kind == "projects" || kind == "milestones") {
 			request.WithUpdatedAt = true
@@ -167,7 +170,20 @@ func (c contextIO) runUserWorkOptions(raw []string) error {
 	if len(kinds) == 1 {
 		result = pages[kinds[0]]
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"mode": "user", "workOptions": result}), func(w io.Writer, _ any) {
+	payload := map[string]any{"mode": "user", "workOptions": result}
+	counts := map[string]int{}
+	for kind, page := range pages {
+		if page.SourceCount != nil {
+			counts[kind] = *page.SourceCount
+		}
+		if len(page.LabelRows) > 0 {
+			payload["labels"] = page.LabelRows
+		}
+	}
+	if len(counts) > 0 {
+		payload["counts"] = counts
+	}
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, payload), func(w io.Writer, _ any) {
 		for _, kind := range kinds {
 			page := pages[kind]
 			if len(kinds) > 1 {

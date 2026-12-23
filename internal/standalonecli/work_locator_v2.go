@@ -44,6 +44,7 @@ func readWorkspaceLocator[T any](ctx context.Context, s *Service, q userapi.Work
 }
 
 func (s *Service) WorkV2(ctx context.Context, q userapi.WorkReferenceRequest) (userapi.WorkV2, error) {
+	q.IncludeTaskTemplate = true
 	return readWorkspaceLocator(ctx, s, q, func(r userapi.Reader, locator userapi.WorkLocator) (userapi.WorkV2, error) {
 		return r.WorkV2(ctx, locator)
 	})

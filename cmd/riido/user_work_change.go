@@ -30,7 +30,7 @@ var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> [--return-component-data true|false] --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run] (초기 상태는 --status-id 하나로 지정하며 하위 작업 순서는 서버에서 결정합니다)",
-	workCommandUpdate:  "riido work update <KEY|ID> [--project-id ID | --milestone-id ID | --clear-project | --clear-milestone] [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> [--attributes JSON] [--project-id ID | --milestone-id ID | --clear-project | --clear-milestone] [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -62,7 +62,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if create || edit {
 		fields = append(fields, "--project-id", "--milestone-id", "--input-format", "--board-order", "--return-component-data")
 		if edit {
-			fields = append(fields, "--component-order", "--return-content", "--metadata-description", "--cancellation-reason")
+			fields = append(fields, "--attributes", "--component-order", "--return-content", "--metadata-description", "--cancellation-reason")
 		}
 		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
@@ -80,7 +80,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		fields = append(fields, "--urgent", "--importance", "--expected-revision", "--estimate", "--add-member", "--remove-member", "--add-label", "--remove-label")
 		bools = append(bools, "--clear-project", "--clear-milestone", "--clear-metadata-description", "--clear-parent", "--clear-estimate", "--clear-start-date", "--clear-end-date")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, RepeatValues: []string{"--add-member", "--remove-member", "--add-label", "--remove-label"}, UniqueValues: []string{"--project-id", "--milestone-id", "--metadata-description", "--cancellation-reason", "--return-component-data", "--urgent", "--importance", "--expected-revision", "--template-id", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, RepeatValues: []string{"--add-member", "--remove-member", "--add-label", "--remove-label"}, UniqueValues: []string{"--attributes", "--project-id", "--milestone-id", "--metadata-description", "--cancellation-reason", "--return-component-data", "--urgent", "--importance", "--expected-revision", "--template-id", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -287,6 +287,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("작업을 자기 자신의 하위 작업으로 옮길 수 없습니다")
 		}
 		plan.Parent, plan.parentRequest = parent.Reference, parent
+	}
+	if message := applyTemplateTaskSettings(args, &plan.Changes); message != "" {
+		return fail(message)
 	}
 	if edit && plan.Parent == "" && plan.Changes == (userauth.WorkFields{}) {
 		return fail("변경할 값을 지정하세요")
@@ -506,4 +509,19 @@ func repeatedDelta(args contextcli.Args) bool {
 func workSelectionError(selection *standalonecli.WorkOptionError, workspace, team string) *contextcli.CLIError {
 	next := fmt.Sprintf("riido work options %s --workspace %s --team-id %s 로 목록을 조회하고 id:<ID>를 지정하세요", selection.Kind, workspace, team)
 	return contextcli.Fail(contextcli.CodeUsage, selection.Error(), next)
+}
+
+func applyTemplateTaskSettings(args contextcli.Args, fields *userauth.WorkFields) string {
+	if !args.HasValue("--attributes") {
+		return ""
+	}
+	attrs, ok := userauth.ParseCLIAttributes("work.update", args.Value("--attributes"))
+	if !ok {
+		return "작업 템플릿의 dueOffsetDays 또는 templateParticipantPreset·templateParticipantIds 쌍을 JSON으로 지정하세요"
+	}
+	if fields.Description != nil || fields.HasAssignments() || fields.PriorityID != nil {
+		return "템플릿 설정과 본문·참여자·라벨·우선순위 변경은 따로 요청하세요"
+	}
+	fields.Attributes = &attrs
+	return ""
 }

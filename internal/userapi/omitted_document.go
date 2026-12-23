@@ -69,9 +69,10 @@ func (d Document) MarshalJSON() ([]byte, error) {
 }
 
 type meetingDocumentMetadata struct {
-	ID               string  `json:"id"`
-	TiptapDocumentID *string `json:"tiptapDocumentId"`
-	Chars            *int    `json:"contentChars"`
+	ContentSameAsHTMLContent *bool   `json:"contentSameAsHTMLContent"`
+	ID                       string  `json:"id"`
+	TiptapDocumentID         *string `json:"tiptapDocumentId"`
+	Chars                    *int    `json:"contentChars"`
 }
 
 type omittedMeetingContent struct {
@@ -92,4 +93,25 @@ func (m *ReadMeeting) OmitBody() {
 		m.ContentPage = nil
 	}
 	m.Body, m.AlternateBody, m.DescriptionBody = nil, nil, nil
+}
+
+// ApplyDocumentComparison only exposes a verified match for complete bodies.
+// The optional links read in full view may identify a newer document.
+func (m *ReadMeeting) ApplyDocumentComparison() {
+	meta := m.DocumentMetadata
+	m.DocumentMetadata = nil
+	if meta == nil || meta.ID == "" || meta.TiptapDocumentID == nil || meta.ContentSameAsHTMLContent == nil || !*meta.ContentSameAsHTMLContent || m.Body == nil {
+		return
+	}
+	for _, b := range []*ReadBodyPage{m.Body, m.AlternateBody} {
+		if b != nil && (b.Complete == nil || !*b.Complete || b.Status != "available" && b.Status != "empty") {
+			return
+		}
+	}
+	if m.Document == nil {
+		m.Document = &MeetingDocument{ID: meta.ID, TiptapDocumentID: meta.TiptapDocumentID}
+	}
+	if doc := m.Document; doc.ID == meta.ID && doc.TiptapDocumentID != nil && *doc.TiptapDocumentID == *meta.TiptapDocumentID {
+		doc.ContentSameAsHTMLContent = true
+	}
 }

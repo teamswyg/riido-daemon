@@ -176,6 +176,7 @@ func (q InspectRequest) workspaceArchive() bool {
 func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error) {
 	var page struct {
 		Limit     int              `json:"limit,omitempty"`
+		PageInfo  map[string]any   `json:"page_info,omitempty"`
 		Meta      json.RawMessage  `json:"meta,omitempty"`
 		Page      int              `json:"page"`
 		Total     *int             `json:"total,omitempty"`
@@ -188,7 +189,7 @@ func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error
 		return nil, ErrInvalidResponse
 	}
 	seen := map[string]bool{}
-	for _, item := range page.Items {
+	for i, item := range page.Items {
 		id, _ := item["id"].(string)
 		if !teamWorkID.MatchString(id) || seen[id] || (q.ChangeType != "hierarchy" && item["componentType"] != q.ChangeType) {
 			return nil, ErrInvalidResponse
@@ -198,7 +199,9 @@ func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error
 			return nil, ErrInvalidResponse
 		}
 		seen[id] = true
-		if q.View == "compact" {
+		if q.View == "compact" && q.ChangeType == "hierarchy" {
+			page.Items[i] = compactHierarchy(item)
+		} else if q.View == "compact" {
 			for k := range item {
 				if q.Archived && (k == "archivedDate" || k == "isArchived") {
 					continue
@@ -209,6 +212,7 @@ func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error
 			}
 		}
 	}
+	page.PageInfo = q.pageInfo(data, page.Meta, len(page.Items))
 	scope := q
 	scope.KnownDigest = ""
 	b, err := json.Marshal([]any{scope, page})
@@ -218,11 +222,12 @@ func (q InspectRequest) browsePage(data json.RawMessage) (json.RawMessage, error
 	digest := sha256.Sum256(b)
 	page.Digest = hex.EncodeToString(digest[:])
 	if page.Digest == q.KnownDigest {
+		page.PageInfo = nil
 		page.Unchanged = true
 		page.Items = nil
 	}
 	if len(page.Items) == 0 && !page.Unchanged {
-		empty := map[string]any{"page": page.Page, "total": page.Total, "items": []any{}, "nextPage": page.NextPage, "unchanged": false, "digest": page.Digest}
+		empty := map[string]any{"page_info": page.PageInfo, "page": page.Page, "total": page.Total, "items": []any{}, "nextPage": page.NextPage, "unchanged": false, "digest": page.Digest}
 		if page.Meta != nil {
 			empty["meta"] = page.Meta
 		}
@@ -240,6 +245,9 @@ func (r Reader) largeBrowse(ctx context.Context, q InspectRequest) (json.RawMess
 	from := (q.Page - 1) * q.Limit
 	sub := q
 	sub.KnownDigest = ""
+	if sub.View == "compact" {
+		sub.View = ""
+	}
 	sub.Page = from/100 + 1
 	sub.Limit = 100
 	items := []map[string]any{}

@@ -75,6 +75,7 @@ func (c contextIO) runUserMeeting(raw []string) error {
 		meeting.AlternateBody = nil
 		meeting.DescriptionBody = nil
 	}
+	meeting.ApplyDocumentComparison()
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "meeting": meeting})
 	if meeting.Status == "partial" {
 		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "CONTEXT_INCOMPLETE", Message: "미팅에 이어 읽을 내용 또는 조회하지 못한 자료가 있습니다. 본문·보드 페이지와 자료 상태를 확인하세요"})

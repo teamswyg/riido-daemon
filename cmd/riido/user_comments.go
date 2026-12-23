@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -50,21 +51,26 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
-		data["comments"], data["meta"] = page.Comments, page.Meta
+		// userCommentArguments validated the positive 32-bit limit used for this page.
+		limit, _ := strconv.Atoi(pagination.Limit)
+		data["comments"], data["meta"] = page.Comments, struct {
+			*userapi.OffsetMeta
+			Limit int `json:"limit"`
+		}{page.Meta, limit}
 		render = commentsView(c.stdout, page)
 	} else {
 		replies, err := session.Replies(ctx, work, team, parent, args.Workspace)
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
-		data["replies"] = replies
+		data["replies"], data["parentCommentId"] = replies, parent
 		render = repliesView(c.stdout, replies)
 	}
-	if args.Value("--view") == "compact" {
-		for _, k := range []string{"comments", "replies"} {
-			if data[k] != nil {
-				data[k] = compactComments(data[k])
-			}
+	if args.JSON {
+		key := string(sub)
+		data[key], err = projectedComments(data[key], args.Value("--view") == "compact")
+		if err != nil {
+			return c.fail(args.JSON, requestID, userAuthErrorFor(args, userapi.ErrInvalidResponse))
 		}
 	}
 	return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, data), render)

@@ -71,6 +71,12 @@ func attachSavedLink(a contextcli.Args, out map[string]any) {
 	key, _ := out["keyNumber"].(string)
 	if link := componentLink(a, a.Workspace, kind, id, key); link != "" {
 		out["url"] = link
+		rows, _ := out["results"].([]map[string]any)
+		for _, row := range rows {
+			if row["label_id"] != nil && row["action"] == "add" && row["success"] == true {
+				row["url"] = link
+			}
+		}
 	}
 }
 

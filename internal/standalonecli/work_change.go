@@ -28,6 +28,7 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 		}
 
 		if action != "CREATE" {
+			targetRef.IncludeTaskTemplate = action == "UPDATE" && fields.Attributes != nil
 			target, err := resolveWorkChangeTarget(ctx, reader, targetRef, workspace, team, true)
 			if err != nil {
 				return err

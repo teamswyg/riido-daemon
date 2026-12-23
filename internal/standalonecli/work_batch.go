@@ -24,7 +24,10 @@ type WorkBatchRequest struct {
 }
 
 type WorkBatchItem struct {
-	Effective *userauth.WorkFields `json:"effectiveChanges,omitempty"`
+	Results             []map[string]any     `json:"results,omitempty"`
+	Success             *bool                `json:"success,omitempty"`
+	RelationDataWarning string               `json:"relationDataWarning,omitempty"`
+	Effective           *userauth.WorkFields `json:"effectiveChanges,omitempty"`
 
 	Before     string `json:"before,omitempty"`
 	After      string `json:"after,omitempty"`
@@ -162,7 +165,9 @@ func (s *Service) WorkBatch(ctx context.Context, q WorkBatchRequest, confirmatio
 	}
 	for _, item := range result.Items {
 		if item.Status == "pending" {
-			err = s.withWriteApproval(ctx, change.Scope(), q.WorkspaceID, change.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
+			// Repeated selectors are expanded into per-task replacement lists.
+			// Authorize the same fields that SubmitWorkChange will send.
+			err = s.withWriteApproval(ctx, item.effectiveChange(change).Scope(), q.WorkspaceID, change.ParentGrantID, func(c *userauth.Client, g userauth.Credential) error {
 				return result.apply(ctx, c, g, change)
 			})
 			break
@@ -240,6 +245,13 @@ func sameBatchVersion(detail, reference string) bool {
 
 var ErrBatchIncomplete = errors.New("some work changes were not confirmed")
 
+func (item WorkBatchItem) effectiveChange(change userauth.WorkChange) userauth.WorkChange {
+	if item.Effective != nil {
+		change.WorkFields = *item.Effective
+	}
+	return change
+}
+
 func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g userauth.Credential, change userauth.WorkChange) error {
 	var failed bool
 	for i := range result.Items {
@@ -251,13 +263,21 @@ func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g 
 			return err
 		}
 		change.ComponentID, change.ExpectedUpdatedAt, change.Key = item.ID, item.UpdatedAt, item.RequestKey
-		write := change
-		if item.Effective != nil {
-			write.WorkFields = *item.Effective
-		}
-		saved, err := c.SubmitWorkChange(ctx, g, write)
+		write := item.effectiveChange(change)
+		writeCtx, receipt := userauth.WithComponentReceipt(ctx, write.Action == "UPDATE" && write.HasAssignments())
+		saved, err := c.SubmitWorkChange(writeCtx, g, write)
 		if err == nil && saved == item.ID {
 			item.Status = "saved"
+			if receipt != nil {
+				fields := map[string]any{}
+				receipt.AddTo(fields)
+				item.Results, _ = fields["results"].([]map[string]any)
+				if success, ok := fields["success"].(bool); ok {
+					item.Success = &success
+				} else {
+					item.RelationDataWarning = "변경은 저장됐지만 참여자 또는 라벨의 ID별 결과를 확인할 수 없습니다."
+				}
+			}
 			continue
 		}
 		if errors.Is(err, userauth.ErrReauthRequired) {

@@ -15,7 +15,7 @@ func (r Reader) Meeting(ctx context.Context, q MeetingReadRequest) (ReadMeeting,
 	}
 	query := meetingScopeQuery
 	if q.OmitBody {
-		query = strings.Replace(query, "id teamId status summary", "documentMetadata{id tiptapDocumentId contentChars} id teamId status summary", 1)
+		query = meetingScopeOmittedQuery
 	}
 	if err := r.read(ctx, query, q, &data); err != nil {
 		return ReadMeeting{}, err
