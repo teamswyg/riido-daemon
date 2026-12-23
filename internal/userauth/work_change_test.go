@@ -117,7 +117,7 @@ func TestAtomicWorkRequestRequiresAllGrants(t *testing.T) {
 		if v.Title == nil || v.Estimate == nil || v.ProjectID == nil || !v.ClearStartDate || v.Key != "request" {
 			t.Fatal("partial input")
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":{"applyCLIWorkChange":"task"}}`))}, nil
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":{"applyCLIWorkChange":"task"}}`))}, nil
 	})}}
 	title, project, estimate := "review", "project", 3
 	change := WorkChange{Action: "UPDATE", ComponentID: "task", Key: "request", WorkFields: WorkFields{Title: &title, ProjectID: &project, Estimate: &estimate, ClearStartDate: true}}

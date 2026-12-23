@@ -26,6 +26,7 @@ func addContextCommentMeta(page map[string]any) {
 	}
 	page["meta"] = meta
 }
+
 func commentPageNumber(value any) (int, bool) {
 	switch v := value.(type) {
 	case json.Number:

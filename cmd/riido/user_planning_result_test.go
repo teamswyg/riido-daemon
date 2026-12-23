@@ -41,6 +41,7 @@ func TestBacklogLabelBoundary(t *testing.T) {
 		}
 	}
 }
+
 func TestPlanningResultFields(t *testing.T) {
 	title := "changed"
 	zero := 0

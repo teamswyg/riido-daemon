@@ -51,10 +51,8 @@ func (r Reader) read(ctx context.Context, query string, variables, data any) err
 		return err
 	}
 	if previous := previousScopeSelection(res, query); previous != "" {
-		res, err = r.readResponse(ctx, previous, variables)
-		if err != nil {
-			return err
-		}
+		res.Body.Close()
+		return r.read(ctx, previous, variables, data)
 	}
 	return decodeGraphResponse(res, data)
 }

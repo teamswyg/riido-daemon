@@ -2,9 +2,10 @@ package main
 
 import (
 	"context"
-	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"strings"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func TestParityMilestoneHelp(t *testing.T) {
@@ -12,6 +13,7 @@ func TestParityMilestoneHelp(t *testing.T) {
 		t.Fatal("missing or wrong parent flag")
 	}
 }
+
 func TestParitySearchCursorAndFlags(t *testing.T) {
 	for _, cycle := range []bool{false, true} {
 		n := 0
@@ -40,6 +42,7 @@ func TestParitySearchCursorAndFlags(t *testing.T) {
 		}
 	}
 }
+
 func TestParityCommentMeta(t *testing.T) {
 	page := map[string]any{"total": 7, "page": 2, "limit": 3, "nextPage": 3}
 	addContextCommentMeta(page)

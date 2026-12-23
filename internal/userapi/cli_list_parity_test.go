@@ -29,7 +29,7 @@ func TestParityTeamListBoundaries(t *testing.T) {
 	}
 	b.Query = ""
 	for _, dst := range []*[]string{&b.ProjectIDs, &b.MemberIDs, &b.LabelIDs, &b.StatusIDs} {
-		for i := 0; i < 101; i++ {
+		for i := range 101 {
 			*dst = append(*dst, fmt.Sprintf("ref-%d", i))
 		}
 		if !b.Valid() {

@@ -18,7 +18,6 @@ func previousScopeSelection(res *http.Response, query string) string {
 	if res == nil || res.StatusCode != http.StatusUnprocessableEntity || res.Body == nil {
 		return ""
 	}
-	defer func() { res.Body.Close(); res.Body = http.NoBody }()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBodyBytes+1))
 	var reply struct {
 		Data   json.RawMessage

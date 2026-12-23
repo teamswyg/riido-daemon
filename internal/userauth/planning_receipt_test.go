@@ -14,7 +14,7 @@ func TestPlanningReceiptUnlink(t *testing.T) {
 	}
 	for _, count := range []int{0, 1, 2, -1} {
 		out := map[string]any{"id": "i"}
-		r.capture([]byte(fmt.Sprintf(`{"extensions":{"riidoPlanning":{"id":"i","action":"REVIEW_UNLINK","review_unlinked":%d}}}`, count)), "i")
+		r.capture(fmt.Appendf(nil, `{"extensions":{"riidoPlanning":{"id":"i","action":"REVIEW_UNLINK","review_unlinked":%d}}}`, count), "i")
 		r.AddTo(out, q)
 		if count == 0 || count == 1 {
 			if out["review_unlinked"] != count || out["item_preserved"] != true || out["review_id"] != "r" || out["intake_id"] != "i" {
@@ -33,11 +33,12 @@ func TestPlanningReceiptUnlink(t *testing.T) {
 		}
 	}
 }
+
 func TestPlanningReceiptConversion(t *testing.T) {
 	for _, stage := range []struct{ action, stage, field string }{{"TO_BACKLOG", "backlog", "backlogId"}, {"TO_INTAKE", "intake", "intakeId"}} {
 		q := BacklogChange{Action: stage.action, BacklogID: "c"}
 		_, r := WithPlanningReceipt(t.Context(), q)
-		r.capture([]byte(fmt.Sprintf(`{"extensions":{"riidoPlanning":{"id":"c","action":"%s","title":"saved"}}}`, q.Action)), "c")
+		r.capture(fmt.Appendf(nil, `{"extensions":{"riidoPlanning":{"id":"c","action":"%s","title":"saved"}}}`, q.Action), "c")
 		out := map[string]any{"id": "c", "idempotencyKey": "key"}
 		r.AddTo(out, q)
 		if out["component_id"] != "c" || out[stage.field] != "c" || out["stage"] != stage.stage || out["title"] != "saved" || out["idempotencyKey"] != "key" {
@@ -45,6 +46,7 @@ func TestPlanningReceiptConversion(t *testing.T) {
 		}
 	}
 }
+
 func TestPlanningReceiptLabelOrder(t *testing.T) {
 	q := BacklogChange{Action: "LABELS", BacklogID: "c", RemoveLabelIDs: []string{"r", "missing"}, AddLabelIDs: []string{"a"}}
 	_, r := WithPlanningReceipt(t.Context(), q)
@@ -73,7 +75,7 @@ func TestPlanningReceiptUpdates(t *testing.T) {
 		{IntakeChange{Action: "UPDATE", IntakeID: "a"}, "intake_id"},
 	} {
 		_, r := WithPlanningReceipt(t.Context(), tc.q)
-		r.capture([]byte(fmt.Sprintf(`{"extensions":{"riidoPlanning":{"id":"a","action":"%s","status_code":200}}}`, planningAction(tc.q))), "a")
+		r.capture(fmt.Appendf(nil, `{"extensions":{"riidoPlanning":{"id":"a","action":"%s","status_code":200}}}`, planningAction(tc.q)), "a")
 		out := map[string]any{"id": "a"}
 		r.AddTo(out, tc.q)
 		if out[tc.field] != "a" || out["success"] != true || out["status_code"] != 200 {
