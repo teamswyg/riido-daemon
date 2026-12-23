@@ -71,6 +71,14 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 			}
 			fmt.Fprint(w, `{"data":{"getMyAccountInfo":{"id":"user-one"}}}`)
 		case strings.Contains(req.Query, "resolveCLIWorkReference"):
+			if req.Variables.Reference == "task-one" {
+				if !strings.Contains(req.Query, "isTemplate") {
+					fmt.Fprint(w, `{"data":{"resolveCLIWorkReference":null}}`)
+					return
+				}
+				fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-one","id":"task-one","key":null,"keyNumber":null,"componentType":"task","updatedAt":%q,"isTemplate":true}}}`, version)
+				return
+			}
 			if req.Variables.Reference == "RD-24" && req.Variables.TeamID == "team-two" {
 				fmt.Fprintf(w, `{"data":{"resolveCLIWorkReference":{"schemaVersion":"riido-work-reference.v2","workspaceId":"workspace-one","teamId":"team-two","id":"task-two","key":"RD-24","keyNumber":"24","componentType":"task","updatedAt":%q}}}`, version)
 				return
@@ -214,5 +222,31 @@ func TestChangeWorkUsesTheReadRevisionAndExistingWorkspaceApproval(t *testing.T)
 	moved = userauth.ProjectChange{}
 	if got, err := service.ChangeProject(t.Context(), bodyEdit); err != nil || got != projectID || moved.Description == nil || *moved.Description != markdown || moved.ExpectedBodyRevision != bodyVersion || moved.ParentGrantID != "parent-login" {
 		t.Fatalf("project editor update: %q %v %+v", got, err, moved)
+	}
+
+	template := userapi.WorkReferenceRequest{Reference: "task-one"}
+	for _, action := range []string{"UPDATE", "ARCHIVE", "RESTORE", "TRASH", "START", "DONE"} {
+		before := len(saves)
+		fields := userauth.WorkFields{}
+		store.scope = userauth.WorkManageScope
+		switch action {
+		case "UPDATE":
+			text := "template title"
+			fields.Title = &text
+			store.scope = userauth.WorkWriteScope
+		case "START", "DONE":
+			store.scope = userauth.WorkWriteScope
+		}
+		store.write.credential.Scope = store.scope
+		got, err := service.ChangeWork(t.Context(), action, "workspace-one", "team-one", "template-"+action, template, none, fields)
+		if action != "UPDATE" && action != "TRASH" {
+			if err == nil || len(saves) != before {
+				t.Errorf("template action accepted for %s", action)
+			}
+			continue
+		}
+		if err != nil || got != "task-one" || len(saves) != before+1 || saves[before].ExpectedUpdatedAt != version || saves[before].Action != action {
+			t.Errorf("template %s: got %q, err %v", action, got, err)
+		}
 	}
 }
