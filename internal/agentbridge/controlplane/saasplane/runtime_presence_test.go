@@ -35,7 +35,7 @@ func TestNegotiatedPresenceIdleAndRollback(t *testing.T) {
 			w.WriteHeader(int(status.Load()))
 		default:
 			t.Error("unexpected path")
-			w.WriteHeader(404)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer server.Close()

@@ -49,7 +49,7 @@ func (p *Plane) refreshRegisteredRuntimeSnapshot(ctx context.Context, hb control
 		// Recover a failed pulse before the server expires the observation.
 		// A sibling worker must never reset the cadence of a newer report.
 		_ = p.withState(context.WithoutCancel(ctx), func(s *planeState) {
-			if s.lastRuntimeSnapshotSync == now {
+			if s.lastRuntimeSnapshotSync.Equal(now) {
 				s.lastRuntimeSnapshotSync = now.Add(-10 * time.Second)
 			}
 		})
