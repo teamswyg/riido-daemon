@@ -1063,3 +1063,26 @@ riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --
 ## 상태와 상위 작업
 
 `work create --status-id`에 상태 하나를 지정합니다. 생략하면 서버가 초기 상태를 정합니다. 목록의 `--status-ids`는 조회 조건입니다. 하위 작업 위치는 상위 작업과 서버 정렬 규칙에 따라 정해집니다. `milestone edit --project-id`는 기존 목표를 다른 프로젝트로 이동합니다.
+
+## 작업 템플릿의 상대 마감일과 참여자
+
+팀의 작업·하위 작업 템플릿을 ID로 지정하세요. 아래 명령은 적용일로부터 5일 뒤를 마감일로 지정하고, 템플릿을 적용한 사람과 지정한 팀원을 참여자로 추가하는 예입니다.
+
+```sh
+riido work update <TASK-ID> --workspace <WORKSPACE-ID> --team-id <TEAM-ID> --attributes '{"dueOffsetDays":5,"templateParticipantPreset":"applying_member","templateParticipantIds":["<TEAM-MEMBER-ID>"]}' --dry-run --json
+riido work get <TASK-ID> --workspace <WORKSPACE-ID> --team-id <TEAM-ID> --locator-version 2 --view full --json
+```
+
+- 미리보기를 확인한 다음 `--dry-run`을 `--idempotency-key <KEY>`로 바꿔 저장하세요. 같은 요청을 다시 시도할 때는 같은 키를 사용하세요.
+- `dueOffsetDays`는 0~999일입니다. 0은 적용 당일이며 null로 해제합니다.
+- `templateParticipantPreset`은 적용자 `applying_member`, 프로젝트 생성자 `project_creator`, 동적 참여자 없음(null) 중에서 고르세요. `templateParticipantIds`에는 고정 참여자의 팀 멤버 ID를 배열로 전달하세요. 항상 두 필드를 함께 지정합니다.
+- 참여자 설정을 모두 해제하려면 `{"templateParticipantPreset":null,"templateParticipantIds":[]}`를 전달하세요. 생략한 설정은 유지됩니다. 본문과 일반 참여자·라벨·우선순위는 따로 변경하세요.
+
+## JSON으로 목록을 읽고 변경 결과 확인하기
+
+- `work options teams`의 `memberCount`와 `activeMemberCount`는 같은 디렉터리에서 집계한 전체 인원과 활성 인원입니다. `work options --kinds statuses,labels,members,priorities`의 `data.counts`는 종류별 개수입니다. 라벨 그룹은 한 번만 세고, `data.labels`의 그룹에는 현재 페이지의 라벨만 담습니다.
+- `work browse --type hierarchy`의 `page_info.complete`가 true이면 마지막 페이지입니다. 다음 페이지 정보가 없으면 null입니다. `--view full`로 서버가 허용한 전체 행을 읽을 수 있습니다.
+- `work search`에서 같은 키가 여러 건이면 `exact_key_matches`와 `ambiguity_note`를 확인하고 팀과 ID로 구분하세요.
+- `document get --representation readonly_markdown`은 `readonly_content`, `editable`, `edit_note`와 원본 길이 `source_html_chars`를 제공합니다. 미팅의 `content_same_as_HTMLContent`는 온전한 두 본문을 비교할 수 있을 때만 표시합니다. 댓글·답글에서 `author.type`으로 팀과 워크스페이스 작성자를 구분하세요.
+- 참여자·라벨 변경의 `results`에는 서버에서 확인한 ID별 결과를 담습니다. 일괄 수정은 작업별 `items[].results`를 확인하세요. 이미 저장된 요청의 키만 확인한 경우 결과를 다시 만들지 않습니다.
+- 대기 승인과 미팅 보드 전환 시 생성된 항목의 ID와 제목, 해당하는 경우 작업 키와 브랜치 이름을 확인할 수 있습니다. `agents start --via-comment`는 실행 요청에 사용한 댓글의 ID와 저장 상태를 반환합니다.
