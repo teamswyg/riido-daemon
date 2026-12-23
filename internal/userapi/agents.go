@@ -58,6 +58,12 @@ func (r AgentReader) Show(ctx context.Context, workspace, task, id string) (*Age
 	if err != nil {
 		return nil, err
 	}
+	// Agent detail is a singleton. Unlike the developer read envelope,
+	// the CLI endpoint omits its fixed zero-based page.
+	if detail.Cursor != nil && *detail.Cursor != "0" {
+		return nil, ErrInvalidResponse
+	}
+	detail.Cursor = new("0")
 	detail.agentReadScope = directoryScope(workspace, task)
 	return &detail, nil
 }
