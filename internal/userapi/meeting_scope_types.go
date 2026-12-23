@@ -15,6 +15,7 @@ func (q MeetingReadRequest) Valid() bool {
 }
 
 type MeetingDocument struct {
+	ContentSameAsHTMLContent bool `json:"content_same_as_HTMLContent,omitempty"`
 	*omittedMeetingContent
 	ID               string  `json:"id"`
 	TiptapDocumentID *string `json:"tiptapDocumentId"`

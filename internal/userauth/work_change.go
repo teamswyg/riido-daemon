@@ -19,6 +19,8 @@ func ValidWorkRevision(value string) bool {
 // Pointers preserve omitted fields, including the distinction between inheriting
 // the web default assignee and explicitly creating an unassigned task.
 type WorkFields struct {
+	Attributes *map[string]any `json:"attributes,omitempty"`
+
 	MetadataDescription      *string   `json:"metadataDescription,omitempty"`
 	ClearMetadataDescription bool      `json:"clearMetadataDescription,omitempty"`
 	CancellationReason       *string   `json:"cancellationReason,omitempty"`
@@ -107,12 +109,17 @@ func (change WorkChange) Scopes() []string {
 		if parent {
 			scopes = append(scopes, WorkHierarchyScope)
 		}
-		if change.Description != nil || change.MetadataDescription != nil || change.ClearMetadataDescription || change.CancellationReason != nil || change.HasAssignments() || change.PriorityID != nil {
+		var deadline, participants bool
+		if change.Attributes != nil {
+			_, deadline = (*change.Attributes)["dueOffsetDays"]
+			_, participants = (*change.Attributes)["templateParticipantIds"]
+		}
+		if participants || change.Description != nil || change.MetadataDescription != nil || change.ClearMetadataDescription || change.CancellationReason != nil || change.HasAssignments() || change.PriorityID != nil {
 			scopes = append(scopes, WorkManageScope)
-		} else if change.Title != nil || change.StatusID != nil || change.ComponentOrder != nil || change.BoardOrder != nil || !parent && !change.HasDates() && !change.HasPlanning() {
+		} else if change.Title != nil || change.StatusID != nil || change.ComponentOrder != nil || change.BoardOrder != nil || !parent && !deadline && !change.HasDates() && !change.HasPlanning() {
 			scopes = append(scopes, WorkWriteScope)
 		}
-		if change.HasDates() {
+		if deadline || change.HasDates() {
 			scopes = append(scopes, WorkDatesScope)
 		}
 		if change.HasPlanning() {
@@ -155,6 +162,7 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 	receipt, limit := requestDocumentReceipt(ctx, input, payload)
 	component := requestComponentReceipt(ctx, input, payload)
 	planning := requestPlanningReceipt(ctx, input, payload)
+	comment := requestAgentCommentReceipt(ctx, field, payload)
 	if planning != nil {
 		limit = max(limit, 64<<10)
 		if q, ok := input.(BacklogChange); ok && q.Action == "LABELS" {
@@ -162,7 +170,8 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 		}
 	}
 	if component != nil {
-		limit = max(limit, 64<<10)
+		// A project delta may include up to 256 IDs in each of four groups.
+		limit = max(limit, 512<<10)
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -172,6 +181,9 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 	id, err := changeResult(raw, status, err, field, expectedID)
 	if err == nil && receipt != nil {
 		receipt.capture(raw, input, id)
+	}
+	if err == nil && comment != nil {
+		comment.captureAgentComment(raw, id)
 	}
 	if err == nil && planning != nil {
 		planning.capture(raw, id)

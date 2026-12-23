@@ -10,6 +10,7 @@ type planningReceiptKey struct{}
 // PlanningReceipt carries a transaction's projection alongside the legacy ID.
 // Never fill missing data from a later read, which may reflect another edit.
 type PlanningReceipt struct {
+	ConversionType string  `json:"conversionType"`
 	ID             string  `json:"id"`
 	Action         string  `json:"action"`
 	TeamKey        string  `json:"teamKey"`
@@ -28,8 +29,12 @@ func planningAction(input any) string {
 		case "CREATE", "CONVERT", "TO_BACKLOG", "TO_INTAKE", "LABELS", "UPDATE", "SECTION_RENAME", "SECTION_MOVE":
 			return q.Action
 		}
+	case MeetingChange:
+		if q.Action == "CONVERT_CARD" {
+			return q.Action
+		}
 	case IntakeChange:
-		if q.Action == "REVIEW_UNLINK" || q.Action == "UPDATE" {
+		if q.Action == "APPROVE" || q.Action == "REVIEW_UNLINK" || q.Action == "UPDATE" {
 			return q.Action
 		}
 	}
@@ -73,12 +78,19 @@ func (r *PlanningReceipt) AddTo(out map[string]any, input any) {
 	if r == nil {
 		return
 	}
-	if r.ID == "" || r.ID != out["id"] || r.Action != planningAction(input) || !r.addConfirmed(out, input) {
+	id := out["id"]
+	if _, ok := input.(MeetingChange); ok {
+		id = out["work_id"]
+	}
+	if r.ID == "" || r.ID != id || r.Action != planningAction(input) || !r.addConfirmed(out, input) {
 		out["planningDataWarning"] = "변경은 저장됐지만 해당 요청의 저장 시점 정보를 확인할 수 없습니다."
 	}
 }
 
 func (r *PlanningReceipt) addConfirmed(out map[string]any, input any) bool {
+	if r.Action == "APPROVE" || r.Action == "CONVERT_CARD" {
+		return r.addConversion(out, input)
+	}
 	if r.Action == "UPDATE" || r.Action == "SECTION_RENAME" || r.Action == "SECTION_MOVE" {
 		if r.Status < 200 || r.Status > 299 {
 			return false
@@ -129,6 +141,34 @@ func (r *PlanningReceipt) addConfirmed(out map[string]any, input any) bool {
 		return false
 	}
 	out["success"] = true
+	return true
+}
+
+func (r *PlanningReceipt) addConversion(out map[string]any, input any) bool {
+	if r.Title == nil || r.Status != 200 {
+		return false
+	}
+	switch q := input.(type) {
+	case IntakeChange:
+		switch {
+		case q.Destination == "backlog" && r.ConversionType == "backlog":
+			out["backlogId"], out["componentId"] = r.ID, nil
+		case q.Destination == "task" && r.ConversionType == "component":
+			out["componentId"], out["backlogId"] = r.ID, nil
+		default:
+			return false
+		}
+		out["intake_id"], out["team_id"] = q.IntakeID, q.TeamID
+	case MeetingChange:
+		if r.ConversionType != "component" {
+			return false
+		}
+		out["componentId"], out["team_id"] = r.ID, q.TeamID
+	default:
+		return false
+	}
+	out["success"], out["status_code"], out["conversionType"] = true, r.Status, r.ConversionType
+	out["title"], out["keyNumber"], out["branchName"] = *r.Title, r.KeyNumber, r.BranchName
 	return true
 }
 

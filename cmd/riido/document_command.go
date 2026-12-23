@@ -109,7 +109,16 @@ func runDocument(c contextIO, raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
-		return c.succeed(args.JSON, contextcli.NewEnvelope(id, body), func(w io.Writer, _ any) {
+		var data any = body
+		if representation == "readonly_markdown" {
+			data = struct {
+				userapi.DocumentBody
+				ReadonlyContent string `json:"readonly_content"`
+				Editable        bool   `json:"editable"`
+				EditNote        string `json:"edit_note"`
+			}{body, *body.Content, false, "읽기 전용 마크다운입니다. 편집 전에 document get --representation html로 원문과 리비전을 다시 확인하세요."}
+		}
+		return c.succeed(args.JSON, contextcli.NewEnvelope(id, data), func(w io.Writer, _ any) {
 			fmt.Fprintf(w, "문서 %s\n수정 버전 %s\n%s\n", body.DocumentID, body.Revision, oneLine(*body.Content))
 		})
 	}

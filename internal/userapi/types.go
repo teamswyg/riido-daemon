@@ -53,6 +53,10 @@ type WorkParent struct {
 	KeyNumber     *string      `json:"keyNumber"`
 }
 type Work struct {
+	DueOffsetDays             *int      `json:"dueOffsetDays"`
+	TemplateParticipantPreset *string   `json:"templateParticipantPreset"`
+	TemplateParticipantIDs    *[]string `json:"templateParticipantIds,omitempty"`
+
 	IsTemplate             *bool           `json:"isTemplate,omitempty"`
 	IsPublished            *bool           `json:"isPublished,omitempty"`
 	DoneDate               *string         `json:"doneDate"`

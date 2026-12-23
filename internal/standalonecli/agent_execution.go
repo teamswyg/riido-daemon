@@ -8,15 +8,23 @@ import (
 )
 
 type AgentExecutionResult struct {
-	CommentID      string               `json:"comment_id,omitempty"`
-	ViaComment     bool                 `json:"via_comment,omitempty"`
-	AgentName      string               `json:"agent_name,omitempty"`
-	PreviewOffline bool                 `json:"-"`
-	WorkspaceID    string               `json:"workspace_id"`
-	TeamID         string               `json:"team_id"`
-	Action         string               `json:"action"`
-	DryRun         bool                 `json:"dry_run"`
-	Execution      userauth.AgentResult `json:"execution"`
+	*userauth.CommentReceipt
+	Success            bool                 `json:"success,omitempty"`
+	StatusCode         int                  `json:"status_code,omitempty"`
+	ComponentID        string               `json:"component_id,omitempty"`
+	AgentID            string               `json:"agent_id,omitempty"`
+	Message            string               `json:"message,omitempty"`
+	Data               map[string]string    `json:"data,omitempty"`
+	CommentDataWarning string               `json:"commentDataWarning,omitempty"`
+	CommentID          string               `json:"comment_id,omitempty"`
+	ViaComment         bool                 `json:"via_comment,omitempty"`
+	AgentName          string               `json:"agent_name,omitempty"`
+	PreviewOffline     bool                 `json:"-"`
+	WorkspaceID        string               `json:"workspace_id"`
+	TeamID             string               `json:"team_id"`
+	Action             string               `json:"action"`
+	DryRun             bool                 `json:"dry_run"`
+	Execution          userauth.AgentResult `json:"execution"`
 }
 
 func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, dry bool) (AgentExecutionResult, error) {
@@ -80,8 +88,11 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 	}
 	err = s.withWriteApproval(ctx, userauth.AgentExecuteScope, result.WorkspaceID, parent, func(c *userauth.Client, g userauth.Credential) error {
 		if in.ViaComment {
+			ctx, receipt := userauth.WithAgentCommentReceipt(ctx)
 			id, e := c.RequestAgentMention(ctx, g, in, actor, parent)
-			result.CommentID = id
+			if e == nil {
+				result.setCommentResult(id, receipt)
+			}
 			return e
 		}
 		v, e := c.ExecuteAgent(ctx, g, in, actor, parent)
@@ -89,6 +100,19 @@ func (s *Service) ExecuteAgent(ctx context.Context, in userauth.AgentExecution, 
 		return e
 	})
 	return result, err
+}
+
+func (r *AgentExecutionResult) setCommentResult(id string, receipt *userauth.CommentReceipt) {
+	r.CommentID = id
+	if id == "" || receipt == nil || receipt.ID != id || receipt.Status != 201 || receipt.ParentCommentID != nil {
+		r.CommentDataWarning = "댓글 ID를 받았지만 저장 시점의 상태를 확인할 수 없습니다."
+		return
+	}
+	r.CommentReceipt = receipt
+	r.Success, r.StatusCode = true, receipt.Status
+	r.ComponentID, r.AgentID = r.Execution.TaskID, r.Execution.AgentID
+	r.Data = map[string]string{"commentId": id}
+	r.Message = "작업 댓글로 에이전트에게 요청했습니다."
 }
 
 // Validate against the same task history used for the preview, before acquiring

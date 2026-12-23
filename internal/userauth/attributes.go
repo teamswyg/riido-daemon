@@ -7,6 +7,7 @@ import (
 )
 
 var allowedCLIAttributes = map[string][]string{
+	"work.update":      strings.Fields("dueOffsetDays templateParticipantPreset templateParticipantIds"),
 	"backlog.create":   strings.Fields("content body editorTemplateId memberIds labelIds importances urgents endDate"),
 	"backlog.update":   strings.Fields("description startDate expectedStartingDate endDate estimate importance urgent assigneeId backlogOrder"),
 	"backlog.convert":  strings.Fields("componentType parentId"),
@@ -54,13 +55,16 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 			return false
 		}
 		members, ok := ids.([]any)
-		if !ok || len(members) > 256 {
+		if !ok || operation != "work.update" && len(members) > 256 {
 			return false
 		}
+		seen := make(map[string]bool, len(members))
 		for _, v := range members {
-			if id, ok := v.(string); !ok || strings.TrimSpace(id) == "" {
+			id, ok := v.(string)
+			if !ok || strings.TrimSpace(id) == "" || strings.TrimSpace(id) != id || strings.ContainsRune(id, 0) || seen[id] {
 				return false
 			}
+			seen[id] = true
 		}
 	}
 	if v, present := fields["componentOrder"]; present {

@@ -54,8 +54,11 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 		if err != nil {
 			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
-		if args.Value("--view") == "compact" {
-			page.Items = compactComments(page.Items)
+		if args.JSON {
+			page.Items, err = projectedComments(page.Items, args.Value("--view") == "compact")
+			if err != nil {
+				return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
+			}
 		}
 		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
 		if page.ContentPage != nil {
@@ -67,8 +70,11 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 	if err != nil {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	if args.Value("--view") == "compact" {
-		page.Items = compactComments(page.Items)
+	if args.JSON {
+		page.Items, err = projectedComments(page.Items, args.Value("--view") == "compact")
+		if err != nil {
+			return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
+		}
 	}
 	env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
 	if page.ContentPage != nil {
@@ -135,25 +141,80 @@ func scopeCommentArguments(sub workCommand, args contextcli.Args) (userapi.ReadS
 	return q, nil
 }
 
-func compactComments(items any) []json.RawMessage {
+// Project the two authorized author selections before compact view removes
+// workspaceAuthor. Keep the original team-only model for non-JSON consumers.
+func projectedComments(items any, compact bool) ([]json.RawMessage, error) {
 	raw, err := json.Marshal(items)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var rows []map[string]json.RawMessage
-	if json.Unmarshal(raw, &rows) != nil {
-		return nil
+	if err = json.Unmarshal(raw, &rows); err != nil {
+		return nil, err
 	}
 	out := make([]json.RawMessage, 0, len(rows))
 	for _, row := range rows {
-		for _, k := range []string{"workspaceAuthor", "reactions", "slackMessageUrl", "discordMessageUrl", "lastUpdatedBy"} {
-			delete(row, k)
+		if err = projectCommentAuthor(row); err != nil {
+			return nil, err
+		}
+		if compact {
+			for _, k := range []string{"workspaceAuthor", "reactions", "slackMessageUrl", "discordMessageUrl", "lastUpdatedBy"} {
+				delete(row, k)
+			}
 		}
 		b, err := json.Marshal(row)
 		if err != nil {
-			return nil
+			return nil, err
 		}
 		out = append(out, b)
 	}
-	return out
+	return out, nil
+}
+
+// An unavailable author (e.g. a deleted account) has no reliable type.
+func hasCommentAuthorID(author map[string]json.RawMessage) bool {
+	var id string
+	return json.Unmarshal(author["id"], &id) == nil && id != ""
+}
+
+func projectCommentAuthor(row map[string]json.RawMessage) error {
+	var author map[string]json.RawMessage
+	if raw := row["author"]; len(raw) > 0 {
+		if err := json.Unmarshal(raw, &author); err != nil {
+			return err
+		}
+	}
+	if author != nil {
+		if !hasCommentAuthorID(author) {
+			return nil
+		}
+		author["type"] = json.RawMessage(`"teamMember"`)
+		var profile struct {
+			Nickname json.RawMessage `json:"nickname"`
+		}
+		if json.Unmarshal(author["workspaceProfile"], &profile) == nil && len(profile.Nickname) > 0 {
+			author["nickname"] = profile.Nickname
+		}
+	} else {
+		var workspace map[string]json.RawMessage
+		if data := row["workspaceAuthor"]; len(data) > 0 {
+			if err := json.Unmarshal(data, &workspace); err != nil {
+				return err
+			}
+		}
+		if !hasCommentAuthorID(workspace) {
+			return nil
+		}
+		author = map[string]json.RawMessage{"type": json.RawMessage(`"workspaceMember"`)}
+		for _, k := range []string{"id", "status", "nickname"} {
+			if value, ok := workspace[k]; ok {
+				author[k] = value
+			}
+		}
+	}
+	b, err := json.Marshal(author)
+	if err == nil {
+		row["author"] = b
+	}
+	return err
 }

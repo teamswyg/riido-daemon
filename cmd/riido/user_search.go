@@ -74,10 +74,18 @@ func (c contextIO) runUserSearch(raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
-	found := prioritizeSearchKey(result.Items, q.NormalizedQuery())
+	matches := prioritizeSearchKey(result.Items, q.NormalizedQuery())
 	data := map[string]any{"mode": "user", "live": true, "search": result}
+	const ambiguity = "같은 작업 번호가 여러 건입니다. 임의로 선택하지 말고 팀과 작업 ID를 확인하세요."
+	if len(matches) > 1 {
+		data["search"] = struct {
+			*userapi.WorkSearchPage
+			ExactKeyMatches []*userapi.WorkSearchItem `json:"exact_key_matches"`
+			AmbiguityNote   string                    `json:"ambiguity_note"`
+		}{result, matches, ambiguity}
+	}
 	var exact string
-	if q.Options == nil && !found && !result.Complete && q.Cursor == "" {
+	if q.Options == nil && len(matches) == 0 && !result.Complete && q.Cursor == "" {
 		// A match beyond the scan window must not displace a paged item.
 		if ref, e := contextcli.ParseWorkRef(strings.ToUpper(q.NormalizedQuery())); e == nil && ref.Kind == contextcli.WorkRefKey {
 			match, lookupErr := session.ExactWorkKey(ctx, userapi.WorkReferenceRequest{WorkspaceID: q.WorkspaceID, Reference: ref.Value, LocatorVersion: q.LocatorVersion})
@@ -97,6 +105,9 @@ func (c contextIO) runUserSearch(raw []string) error {
 		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "SEARCH_INCOMPLETE", Message: "시간 제한 또는 후속 조회 실패로 일부만 검색했습니다. 같은 조건에 --cursor를 추가해 이어 읽으세요."})
 	}
 	err = c.succeed(args.JSON, env, func(w io.Writer, _ any) {
+		if len(matches) > 1 {
+			fmt.Fprintln(w, ambiguity)
+		}
 		if exact != "" {
 			fmt.Fprintln(w, "번호 일치 · "+exact)
 		}
@@ -135,13 +146,20 @@ func (c contextIO) runUserSearch(raw []string) error {
 }
 
 // Reorder the validated display page only. The cursor still belongs to the server.
-func prioritizeSearchKey(items []*userapi.WorkSearchItem, query string) bool {
+func prioritizeSearchKey(items []*userapi.WorkSearchItem, query string) []*userapi.WorkSearchItem {
+	var matches []*userapi.WorkSearchItem
+	first := -1
 	for i, item := range items {
 		if item.Key != nil && strings.EqualFold(*item.Key, query) || item.KeyNumber != nil && strings.EqualFold(*item.KeyNumber, query) {
-			copy(items[1:i+1], items[:i])
-			items[0] = item
-			return true
+			if first < 0 {
+				first = i
+			}
+			matches = append(matches, item)
 		}
 	}
-	return false
+	if first > 0 {
+		copy(items[1:first+1], items[:first])
+		items[0] = matches[0]
+	}
+	return matches
 }

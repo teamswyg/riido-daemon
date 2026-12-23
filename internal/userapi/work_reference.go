@@ -13,8 +13,10 @@ import (
 const workReferenceQuery = `query RiidoCLIWorkReference($reference:String!,$workspaceId:String,$teamId:String){resolveCLIWorkReference(reference:$reference,workspaceId:$workspaceId,teamId:$teamId){schemaVersion workspaceId teamId id key keyNumber componentType}}`
 
 const (
-	workReferenceV2Fields = `query RiidoCLIWorkReference($reference:String!,$workspaceId:String,$teamId:String){resolveCLIWorkReference(reference:$reference,workspaceId:$workspaceId,teamId:$teamId,locatorVersion:2){schemaVersion workspaceId teamId id key keyNumber componentType`
-	workReferenceV2Query  = workReferenceV2Fields + "}}"
+	workReferenceV2Fields        = `query RiidoCLIWorkReference($reference:String!,$workspaceId:String,$teamId:String){resolveCLIWorkReference(reference:$reference,workspaceId:$workspaceId,teamId:$teamId,locatorVersion:2){schemaVersion workspaceId teamId id key keyNumber componentType`
+	workReferenceV2Query         = workReferenceV2Fields + "}}"
+	templateReferenceV2Query     = workReferenceV2Fields + " isTemplate}}"
+	templateEditReferenceV2Query = workReferenceV2Fields + " updatedAt isTemplate}}"
 )
 
 var ErrAmbiguousWorkReference = errors.New("multiple readable works match this key; specify the work ID and team")
@@ -22,12 +24,13 @@ var ErrAmbiguousWorkReference = errors.New("multiple readable works match this k
 var resolvedWorkIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
 type WorkReferenceRequest struct {
-	Reference      string              `json:"reference"`
-	WorkspaceID    string              `json:"workspaceId,omitempty"`
-	TeamID         string              `json:"teamId,omitempty"`
-	IncludeVersion bool                `json:"-"`
-	LocatorVersion int                 `json:"-"`
-	WorkURL        *contextcli.WorkURL `json:"-"`
+	IncludeTaskTemplate bool                `json:"-"`
+	Reference           string              `json:"reference"`
+	WorkspaceID         string              `json:"workspaceId,omitempty"`
+	TeamID              string              `json:"teamId,omitempty"`
+	IncludeVersion      bool                `json:"-"`
+	LocatorVersion      int                 `json:"-"`
+	WorkURL             *contextcli.WorkURL `json:"-"`
 }
 
 func (q WorkReferenceRequest) Valid() bool {
@@ -55,6 +58,7 @@ func (q WorkReferenceRequest) parsed() (contextcli.WorkRef, *contextcli.CLIError
 }
 
 type ResolvedWorkReference struct {
+	IsTemplate    bool    `json:"isTemplate,omitempty"`
 	SchemaVersion string  `json:"schemaVersion"`
 	WorkspaceID   string  `json:"workspaceId"`
 	TeamID        *string `json:"teamId"`
@@ -74,9 +78,15 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 	}
 	query := workReferenceQuery
 	if q.LocatorVersion == 2 {
-		query = workReferenceV2Query
-		if q.IncludeVersion {
+		switch {
+		case q.IncludeTaskTemplate && q.IncludeVersion:
+			query = templateEditReferenceV2Query
+		case q.IncludeTaskTemplate:
+			query = templateReferenceV2Query
+		case q.IncludeVersion:
 			query = workReferenceV2Fields + " updatedAt}}"
+		default:
+			query = workReferenceV2Query
 		}
 	}
 	if err := r.read(ctx, query, q, &data); err != nil {
@@ -100,6 +110,12 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 		}
 	}
 	ref, _ := q.parsed()
+	if w.IsTemplate {
+		if !q.IncludeTaskTemplate || q.LocatorVersion != 2 || ref.Kind != contextcli.WorkRefID || w.ID != q.Reference || (w.ComponentType != "task" && w.ComponentType != "subtask") || !validReferenceKeyFields(data.Work, true) {
+			return ResolvedWorkReference{}, ErrInvalidResponse
+		}
+		return w, nil
+	}
 	central := w.ComponentType == "project" || w.ComponentType == "milestone"
 	// A legacy alias still resolves an ID after workspace keys are retired.
 	// Only an explicitly null pair represents that response on the v1 wire.

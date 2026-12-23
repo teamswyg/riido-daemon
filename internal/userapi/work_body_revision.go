@@ -17,17 +17,18 @@ func (r Reader) WorkBodyRevision(ctx context.Context, team, task string) (string
 }
 
 type DocumentBody struct {
-	Markdown   json.RawMessage `json:"markdown,omitempty"`
-	Empty      *bool           `json:"isEmpty,omitempty"`
-	Warnings   []string        `json:"warnings,omitempty"`
-	Format     string          `json:"format,omitempty"`
-	Success    bool            `json:"success"`
-	Team       string          `json:"team_id"`
-	Resource   string          `json:"resource_id"`
-	Kind       string          `json:"resource_type"`
-	Revision   string          `json:"revision"`
-	DocumentID string          `json:"document_id"`
-	Content    *string         `json:"content"`
+	SourceHTMLChars *int            `json:"source_html_chars,omitempty"`
+	Markdown        json.RawMessage `json:"markdown,omitempty"`
+	Empty           *bool           `json:"isEmpty,omitempty"`
+	Warnings        []string        `json:"warnings,omitempty"`
+	Format          string          `json:"format,omitempty"`
+	Success         bool            `json:"success"`
+	Team            string          `json:"team_id"`
+	Resource        string          `json:"resource_id"`
+	Kind            string          `json:"resource_type"`
+	Revision        string          `json:"revision"`
+	DocumentID      string          `json:"document_id"`
+	Content         *string         `json:"content"`
 }
 
 func (r Reader) DocumentBody(ctx context.Context, team, kind, resource string, representation ...string) (DocumentBody, error) {
@@ -85,8 +86,11 @@ func (r Reader) readDocument(ctx context.Context, team, kind, task string, repre
 	if err != nil || len(data) > docReadLimit || json.Unmarshal(data, &body) != nil || !body.Success || body.Team != team || body.Resource != task || body.Kind != kind || len(body.Revision) != 64 {
 		return DocumentBody{}, ErrInvalidResponse
 	}
-	if md && body.Format != "readonly_markdown" {
+	if md && (body.Format != "readonly_markdown" || body.SourceHTMLChars != nil && *body.SourceHTMLChars < 0) {
 		return DocumentBody{}, ErrInvalidResponse
+	}
+	if !md {
+		body.SourceHTMLChars = nil
 	}
 	if _, err = hex.DecodeString(body.Revision); err != nil || strings.ToLower(body.Revision) != body.Revision {
 		return DocumentBody{}, ErrInvalidResponse

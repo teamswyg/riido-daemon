@@ -53,6 +53,9 @@ func (c contextIO) submitWorkEditParts(id string, a contextcli.Args, plan workCh
 		saved, e := session.ChangeWork(stepCtx, "UPDATE", plan.WorkspaceID, plan.TeamID, step.Key, target, plan.parentRequest, step.Changes)
 		if e != nil {
 			step.Status = "unconfirmed"
+			if component != nil {
+				collectWorkRelationResults(data, steps)
+			}
 			if !a.JSON {
 				printSteps(c.stdout, data)
 				return c.finishWorkChange(id, a, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, step.Key, "", e)
@@ -79,5 +82,41 @@ func (c contextIO) submitWorkEditParts(id string, a contextcli.Args, plan workCh
 		target.WorkspaceID = plan.WorkspaceID
 		target.TeamID = plan.TeamID
 	}
+	if a.Value("--return-component-data") != "false" {
+		collectWorkRelationResults(data, steps)
+	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, data), printSteps)
+}
+
+// Keep retry order and per-step states. Only a confirmed receipt can identify a
+// resolved member or label, since the CLI also accepts names as selectors.
+func collectWorkRelationResults(out map[string]any, steps []workEditStep) {
+	var rows []map[string]any
+	success := true
+	incomplete := false
+	for _, step := range steps {
+		if step.Status != "saved" {
+			success = false
+			continue
+		}
+		items, ok := step.Result["results"].([]map[string]any)
+		if !ok || len(items) == 0 {
+			incomplete = true
+			continue
+		}
+		rows = append(rows, items...)
+		for _, name := range []string{"component_id", "workspace_id", "team_id"} {
+			out[name] = step.Result[name]
+		}
+		success = success && step.Result["success"] == true
+	}
+	if len(rows) > 0 {
+		out["results"] = rows
+	}
+	if incomplete {
+		out["relationDataWarning"] = "일부 단계에서 참여자 또는 라벨의 저장 결과를 확인할 수 없습니다."
+	}
+	if !success || (!incomplete && len(rows) > 0) {
+		out["success"] = success
+	}
 }
