@@ -35,8 +35,8 @@ func TestCircuitWaitDoesNotSpendProviderAttempt(t *testing.T) {
 func TestCircuitWaitKeepsElapsedDeadline(t *testing.T) {
 	_, reporter, _, p, _ := startContendedRecovery(t, 1)
 	result := expectTaskResult(t, reporter, "circuit wait ignored elapsed deadline")
-	if p.count() != 0 || result.RecoveryContext == nil || result.RecoveryContext.Reason != "deadline_exceeded" || result.RecoveryContext.Attempt != 0 {
-		t.Fatalf("wait spent attempts or lost deadline: starts=%d recovery=%+v", p.count(), result.RecoveryContext)
+	if result.Status != agentbridge.ResultTimeout || p.count() != 0 || result.RecoveryContext == nil || result.RecoveryContext.Reason != "deadline_exceeded" || result.RecoveryContext.Attempt != 0 {
+		t.Fatalf("wait spent attempts or lost timeout outcome: status=%s starts=%d recovery=%+v", result.Status, p.count(), result.RecoveryContext)
 	}
 }
 

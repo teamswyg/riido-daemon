@@ -1,5 +1,11 @@
 # Provider verification and bounded recovery · RIID-5822/5823
 
+RIID-9533 and RIID-9555 are verified together: blocked intermediate tool reports
+must not delay local completion, and circuit-only waiting consumes elapsed time
+without spending provider attempts. Recovery deadline expiry produces the terminal
+`timeout` outcome as well as `deadline_exceeded` recovery metadata; an observed
+cancellation retains precedence and never dispatches a waiting provider.
+
 RIID-8920 restores the existing read-only resume path after daemon restart.
 Only an authenticated `PollActive` Running claim with the same durable native
 session can use its private claim admission instead of first-start Ready.
