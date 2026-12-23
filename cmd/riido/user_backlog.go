@@ -71,7 +71,7 @@ func runBacklog(c contextIO, raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 		}
-		return c.succeed(args.JSON, contextcli.NewEnvelope(id, raw), func(w io.Writer, _ any) {
+		return c.succeed(args.JSON, contextcli.NewEnvelope(id, countedPage(raw, "sections")), func(w io.Writer, _ any) {
 			var p struct{ Sections []userapi.BacklogSection }
 			if json.Unmarshal(raw, &p) == nil {
 				for _, v := range p.Sections {

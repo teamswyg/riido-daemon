@@ -81,6 +81,7 @@ func runWorkspace(c contextIO, raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
+	page.Count = len(page.Items)
 	env := contextcli.NewEnvelope(requestID, map[string]any{"mode": "user", "live": true, "workspaces": page})
 	return c.succeed(args.JSON, env, func(w io.Writer, _ any) { renderWorkspaces(w, args, page) })
 }

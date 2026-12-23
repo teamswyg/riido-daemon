@@ -130,9 +130,30 @@ func (c contextIO) runInspect(kind string, raw []string) error {
 		}
 		return c.selectedRead(contextcli.NewEnvelope(id, map[string]any{}), "backlog", data.Backlog, sel)
 	}
+	if kind == "priorities" {
+		result = countedPage(result, "priorities")
+	} else if kind == "browse" && q.Archived {
+		result = countedPage(result, "items")
+	}
 	return c.succeed(a.JSON, contextcli.NewEnvelope(id, result), func(w io.Writer, _ any) {
 		var b bytes.Buffer
 		_ = json.Indent(&b, result, "", "  ")
 		fmt.Fprintln(w, b.String())
 	})
+}
+
+// Count returned rows without rewriting IDs or rounding large numbers in
+// opaque GraphQL results. The service's total refers to all matching rows.
+func countedPage(raw json.RawMessage, key string) json.RawMessage {
+	var page map[string]json.RawMessage
+	var rows []json.RawMessage
+	if json.Unmarshal(raw, &page) != nil || json.Unmarshal(page[key], &rows) != nil || rows == nil {
+		return raw
+	}
+	page["count"], _ = json.Marshal(len(rows))
+	out, err := json.Marshal(page)
+	if err != nil {
+		return raw
+	}
+	return out
 }

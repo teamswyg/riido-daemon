@@ -13,6 +13,7 @@ type componentReceiptKey struct{}
 // ComponentReceipt is opt-in for one command. An older server still returns
 // the confirmed ID even if the additional projection is unavailable.
 type ComponentReceipt struct {
+	action    string
 	relations relationRequest
 	fields    map[string]any
 }
@@ -39,7 +40,8 @@ func requestComponentReceipt(ctx context.Context, input any, payload map[string]
 	case ProjectChange:
 		action = q.Action
 	}
-	if action != "CREATE" && action != "UPDATE" {
+	r.action = action
+	if action != "CREATE" && action != "UPDATE" && action != "ARCHIVE" && action != "RESTORE" {
 		return nil
 	}
 	ext, _ := payload["extensions"].(map[string]string)
@@ -59,13 +61,16 @@ func (r *ComponentReceipt) capture(raw []byte, id string) {
 	var resp struct {
 		Extensions struct {
 			RiidoComponent struct {
-				ComponentID   string           `json:"componentId"`
-				Kind          string           `json:"componentType"`
-				Title         *string          `json:"title"`
-				KeyNumber     *string          `json:"keyNumber"`
-				BranchName    *string          `json:"branchName"`
-				UpdatedFields []string         `json:"updated_fields"`
-				Results       []relationResult `json:"results"`
+				ComponentPriorityID string           `json:"component_priority_id"`
+				Score               *float64         `json:"score"`
+				Archived            *bool            `json:"archived"`
+				ComponentID         string           `json:"componentId"`
+				Kind                string           `json:"componentType"`
+				Title               *string          `json:"title"`
+				KeyNumber           *string          `json:"keyNumber"`
+				BranchName          *string          `json:"branchName"`
+				UpdatedFields       []string         `json:"updated_fields"`
+				Results             []relationResult `json:"results"`
 			}
 		}
 	}
@@ -73,6 +78,12 @@ func (r *ComponentReceipt) capture(raw []byte, id string) {
 		return
 	}
 	item := resp.Extensions.RiidoComponent
+	if r.action == "ARCHIVE" || r.action == "RESTORE" {
+		if item.ComponentID == id && (item.Kind == "task" || item.Kind == "subtask") && item.Archived != nil && *item.Archived == (r.action == "ARCHIVE") {
+			r.fields = map[string]any{"component_id": id, "component_type": item.Kind, "archived": *item.Archived}
+		}
+		return
+	}
 	if item.ComponentID != id || item.Title == nil || item.UpdatedFields == nil {
 		return
 	}
@@ -93,6 +104,9 @@ func (r *ComponentReceipt) capture(raw []byte, id string) {
 	}
 	if r.relations.requested() && !r.relations.addConfirmed(values, item.Results, id) {
 		values["relationDataWarning"] = relationDataWarning
+	}
+	if item.Score != nil && *item.Score >= 0 && *item.Score <= 5 && item.ComponentPriorityID != "" && len(item.ComponentPriorityID) <= 128 && !strings.ContainsAny(item.ComponentPriorityID, " \t\r\n") {
+		values["component_priority_id"], values["score"] = item.ComponentPriorityID, *item.Score
 	}
 	r.fields = values
 }

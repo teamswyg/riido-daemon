@@ -2,6 +2,7 @@ package standalonecli
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -36,6 +37,20 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 				return err
 			}
 			change.ComponentID, change.ExpectedUpdatedAt = target.ID, target.UpdatedAt
+		}
+		if change.PriorityIsRow {
+			if action != "UPDATE" || change.PriorityID == nil {
+				return userapi.ErrInvalidRequest
+			}
+			raw, err := reader.Inspect(ctx, userapi.InspectRequest{Kind: "priorities", WorkspaceID: workspace, TeamID: team, ID: change.ComponentID})
+			if err != nil {
+				return err
+			}
+			definition, err := priorityDefinition(raw, change.ComponentID, *change.PriorityID)
+			if err != nil {
+				return err
+			}
+			change.PriorityID, change.PriorityIsRow = &definition, false
 		}
 		if err := resolveWorkSelections(ctx, reader, workspace, team, &change.WorkFields); err != nil {
 			return err
@@ -93,4 +108,37 @@ func resolveWorkChangeTarget(ctx context.Context, reader userapi.Reader, ref use
 		}
 	}
 	return item, nil
+}
+
+// A score row belongs to one component. Only resolve an unambiguous binding
+// under the same read grant and target revision as the eventual mutation.
+func priorityDefinition(raw json.RawMessage, component, row string) (string, error) {
+	var result struct {
+		ComponentID string
+		Priorities  []struct {
+			ID       string
+			Priority struct{ ID string }
+		}
+	}
+	if json.Unmarshal(raw, &result) != nil || result.ComponentID != component || !userapi.ValidThreadReadID(row) {
+		return "", userapi.ErrInvalidRequest
+	}
+	var id string
+	for _, p := range result.Priorities {
+		if p.ID == row {
+			if id != "" || !userapi.ValidThreadReadID(p.Priority.ID) {
+				return "", userapi.ErrInvalidRequest
+			}
+			id = p.Priority.ID
+		}
+	}
+	if id == "" {
+		return "", userapi.ErrInvalidRequest
+	}
+	for _, p := range result.Priorities {
+		if p.ID != row && p.Priority.ID == id {
+			return "", userapi.ErrInvalidRequest
+		}
+	}
+	return id, nil
 }

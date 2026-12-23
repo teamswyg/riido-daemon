@@ -30,7 +30,7 @@ var workChangeUsage = map[workCommand]string{
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandCreate:  "riido work create --title <TEXT> [--return-component-data true|false] --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run] (초기 상태는 --status-id 하나로 지정하며 하위 작업 순서는 서버에서 결정합니다)",
-	workCommandUpdate:  "riido work update <KEY|ID> [--attributes JSON] [--project-id ID | --milestone-id ID | --clear-project | --clear-milestone] [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandUpdate:  "riido work update <KEY|ID> [--attributes JSON] [--project-id ID | --milestone-id ID | --clear-project | --clear-milestone] [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [(--priority-id <ID> | --component-priority-id <ROW-ID>) --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -62,7 +62,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	if create || edit {
 		fields = append(fields, "--project-id", "--milestone-id", "--input-format", "--board-order", "--return-component-data")
 		if edit {
-			fields = append(fields, "--attributes", "--component-order", "--return-content", "--metadata-description", "--cancellation-reason")
+			fields = append(fields, "--component-priority-id", "--attributes", "--component-order", "--return-content", "--metadata-description", "--cancellation-reason")
 		}
 		fields = append(fields, "--parent", "--title", "--description", "--description-file", "--start-date", "--end-date", "--timezone", "--member-ids", "--label-ids", "--priority-id", "--priority-score")
 	}
@@ -376,7 +376,7 @@ func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workCh
 	if plan.Action == workCommandUpdate && plan.Changes.Description != nil {
 		ctx, receipt = userauth.WithDocumentReceipt(ctx, args.Value("--return-content") == "true")
 	}
-	ctx, component := userauth.WithComponentReceipt(ctx, (plan.Action == workCommandCreate || plan.Action == workCommandUpdate) && args.Value("--return-component-data") != "false")
+	ctx, component := userauth.WithComponentReceipt(ctx, plan.Action == workCommandArchive || plan.Action == workCommandRestore || (plan.Action == workCommandCreate || plan.Action == workCommandUpdate) && args.Value("--return-component-data") != "false")
 	workID, err := service.ChangeWork(ctx, strings.ToUpper(string(plan.Action)), plan.WorkspaceID, plan.TeamID, key, plan.targetRequest, plan.parentRequest, plan.Changes)
 	return c.finishWorkChangeWithReceipt(id, args, workChangeUsage[plan.Action], plan.WorkspaceID, plan.TeamID, key, workID, receipt, component, err)
 }
@@ -419,8 +419,15 @@ func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, 
 }
 
 func readWorkAttributes(args contextcli.Args, fields *userauth.WorkFields) error {
-	if args.HasValue("--priority-id") || args.HasValue("--priority-score") {
+	if args.HasValue("--priority-id") || args.HasValue("--component-priority-id") || args.HasValue("--priority-score") {
 		priorityID := args.Value("--priority-id")
+		if args.HasValue("--component-priority-id") {
+			if args.HasValue("--priority-id") {
+				return fmt.Errorf("팀 우선순위와 작업 점수 행 ID 중 하나만 지정하세요")
+			}
+			fields.PriorityIsRow = true
+			priorityID = args.Value("--component-priority-id")
+		}
 		score, err := strconv.ParseFloat(args.Value("--priority-score"), 64)
 		if !workChangeID.MatchString(priorityID) || err != nil || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score > 5 {
 			return fmt.Errorf("우선순위 ID와 0~5 사이의 점수를 함께 지정하세요")

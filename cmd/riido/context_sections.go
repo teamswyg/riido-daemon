@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -12,6 +13,9 @@ import (
 func (s readSelection) boundedContext(data, out map[string]any, truncated bool) map[string]any {
 	out["mode"], out["live"] = "user", true
 	keys := []string{"detail", "body", "relations", "comments"}
+	if slices.Contains(s.include, "repositories") && !s.includes("relations") {
+		keys = append(keys, "repositories")
+	}
 	selected := []string{}
 	for _, k := range keys {
 		if s.includes(k) {
