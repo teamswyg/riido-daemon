@@ -32,19 +32,18 @@ func (s *Service) ChangeDocument(ctx context.Context, q userauth.DocumentChange)
 // requires a readable team in the resolved workspace as a routing hint.
 func (s *Service) WorkspaceDocumentBody(ctx context.Context, workspace, id, representation string) (userapi.DocumentBody, error) {
 	var empty userapi.DocumentBody
-	target, err := s.reader.ResolveWorkReference(ctx, userapi.WorkReferenceRequest{WorkspaceID: workspace, Reference: id, LocatorVersion: 2, IncludeTaskTemplate: true})
-	if err != nil {
-		return empty, err
-	}
-	if target.WorkspaceID != workspace || target.ID != id || (target.ComponentType != "project" && target.ComponentType != "milestone") {
-		return empty, userapi.ErrInvalidRequest
-	}
-	teams, err := s.reader.WorkOptions(ctx, userapi.WorkOptionsRequest{WorkspaceID: workspace, Kind: "teams", Page: 1, Limit: 1})
-	if err != nil {
-		return empty, err
-	}
-	if teams == nil || teams.WorkspaceID != workspace || len(teams.Items) == 0 || !userapi.ValidThreadReadID(teams.Items[0].ID) {
-		return empty, userapi.ErrInvalidRequest
-	}
-	return s.reader.DocumentBody(ctx, teams.Items[0].ID, "component", id, representation)
+	q := userapi.WorkReferenceRequest{WorkspaceID: workspace, Reference: id, LocatorVersion: 2, IncludeTaskTemplate: true}
+	return readWorkspaceLocator(ctx, s, q, func(r userapi.Reader, target userapi.WorkLocator) (userapi.DocumentBody, error) {
+		if target.WorkspaceID != workspace || target.ID != id || (target.ComponentType != "project" && target.ComponentType != "milestone") {
+			return empty, userapi.ErrInvalidRequest
+		}
+		teams, err := r.WorkOptions(ctx, userapi.WorkOptionsRequest{WorkspaceID: workspace, Kind: "teams", Page: 1, Limit: 1})
+		if err != nil {
+			return empty, err
+		}
+		if teams == nil || teams.WorkspaceID != workspace || len(teams.Items) == 0 || !userapi.ValidThreadReadID(teams.Items[0].ID) {
+			return empty, userapi.ErrInvalidRequest
+		}
+		return r.DocumentBody(ctx, teams.Items[0].ID, "component", id, representation)
+	})
 }
