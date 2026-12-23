@@ -2,14 +2,16 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/teamswyg/riido-daemon/internal/userapi"
 	"strings"
 	"testing"
+
+	"github.com/teamswyg/riido-daemon/internal/userapi"
 )
 
 func TestPageCountsPreserveFields(t *testing.T) {
 	for _, p := range []struct{ key, rows, n string }{
-		{"sections", "[]", "0"}, {"items", "[{},{}]", "2"},
+		{"sections", "[]", "0"},
+		{"items", "[{},{}]", "2"},
 		{"priorities", `[{"id":"row","score":0,"priority":{"id":"def","priorityName":"a","allocationRatio":0.5,"priorityOrder":0}}]`, "1"},
 	} {
 		raw := []byte(`{"total":9007199254740993,"` + p.key + `":` + p.rows + `}`)
@@ -19,6 +21,7 @@ func TestPageCountsPreserveFields(t *testing.T) {
 		}
 	}
 }
+
 func TestScopedContextParents(t *testing.T) {
 	raw := json.RawMessage(`{"id":"t","updatedAt":"a","milestone":{"id":"m"},"title":"keep"}`)
 	w := userapi.Work{ID: "t", UpdatedAt: "b", Milestone: &userapi.WorkParent{ID: "m", Project: &userapi.WorkParent{ID: "p"}}}
@@ -31,6 +34,7 @@ func TestScopedContextParents(t *testing.T) {
 		t.Fatal(string(raw))
 	}
 }
+
 func TestScopedContextRepositories(t *testing.T) {
 	s := readSelection{include: []string{"repositories"}}
 	item := map[string]any{"id": "t", "repositories": []any{"repo"}, "body": "private", "details": "other", "partsStatus": []any{map[string]any{"name": "repositories", "complete": false}}}

@@ -67,7 +67,8 @@ func runDocument(c contextIO, raw []string) error {
 	bad := func() error {
 		return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "문서 유형과 대상 ID, 팀, 버전 또는 페이지 범위를 확인하세요.", usage))
 	}
-	if len(args.Positionals) != 1 || !userapi.ValidThreadReadID(args.Positionals[0]) || !userapi.ValidThreadReadID(args.Value("--team-id")) && !(cmd == "get" && args.Value("--kind") == "component" && args.HasValue("--workspace") && !args.HasValue("--team-id") && userapi.ValidThreadReadID(args.Workspace)) {
+	central := cmd == "get" && args.Value("--kind") == "component" && args.HasValue("--workspace") && !args.HasValue("--team-id") && userapi.ValidThreadReadID(args.Workspace)
+	if len(args.Positionals) != 1 || !userapi.ValidThreadReadID(args.Positionals[0]) || !central && !userapi.ValidThreadReadID(args.Value("--team-id")) {
 		return bad()
 	}
 	q := userapi.DocumentHistoryRequest{Workspace: args.Workspace, Team: args.Value("--team-id"), Document: args.Positionals[0], Page: 1, Limit: 20}

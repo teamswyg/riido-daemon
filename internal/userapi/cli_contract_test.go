@@ -23,6 +23,7 @@ func TestParentSelectedNullOnly(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
 func TestLinkedMeetingAndRetainedThread(t *testing.T) {
 	const linked = `{"projects":[{"id":"p","componentType":"project","keyNumber":"T-1","title":"a"}],"milestones":[{"id":"m","componentType":"milestone","keyNumber":"T-2","title":"b"}]}`
 	var m ReadMeeting
