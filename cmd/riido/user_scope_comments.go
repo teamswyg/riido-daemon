@@ -60,7 +60,7 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 				return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
 			}
 		}
-		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
+		env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page, "count": len(page.Items)})
 		if page.ContentPage != nil {
 			env.Warnings = append(env.Warnings, deferredContentWarning())
 		}
@@ -76,7 +76,7 @@ func (c contextIO) readUserScopeComments(id string, args contextcli.Args, q user
 			return c.fail(args.JSON, id, userAuthErrorFor(args, userapi.ErrInvalidResponse))
 		}
 	}
-	env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page})
+	env := contextcli.NewEnvelope(id, map[string]any{"mode": "user", "live": true, "comment_page": page, "count": len(page.Items)})
 	if page.ContentPage != nil {
 		env.Warnings = append(env.Warnings, deferredContentWarning())
 	}
