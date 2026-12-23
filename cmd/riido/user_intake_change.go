@@ -173,6 +173,9 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 		kind = "intake"
 	}
 	result := map[string]any{"id": saved, "kind": kind, "idempotencyKey": change.Key}
+	if action, ok := map[string]string{"cancel": "cancel", "restore": "revert_cancel", "reject": "reject"}[cmd.name]; ok {
+		result["action"], result["intake_id"], result["team_id"] = action, saved, change.TeamID
+	}
 	addPlanningFields(result, change)
 	receipt.AddTo(result, change)
 	return c.succeed(args.JSON, intakeChangeEnvelope(id, cmd.name, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "%s  %s\n", kind, cliui.Safe(saved)) })

@@ -74,6 +74,7 @@ func (c contextIO) runUserSearch(raw []string) error {
 	if err != nil {
 		return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 	}
+	result.Count = len(result.Items)
 	matches := prioritizeSearchKey(result.Items, q.NormalizedQuery())
 	data := map[string]any{"mode": "user", "live": true, "search": result}
 	const ambiguity = "같은 작업 번호가 여러 건입니다. 임의로 선택하지 말고 팀과 작업 ID를 확인하세요."

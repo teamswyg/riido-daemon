@@ -88,6 +88,7 @@ func runSprint(c contextIO, raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
+		p.Count = len(p.Sprints)
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
 			for _, item := range p.Sprints {
 				fmt.Fprintf(w, "%s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.State), cliui.Safe(item.Title))

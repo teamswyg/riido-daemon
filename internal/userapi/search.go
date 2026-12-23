@@ -83,6 +83,7 @@ type WorkSearchItem struct {
 	MatchedFields []string `json:"matchedFields"`
 }
 type WorkSearchPage struct {
+	Count           int               `json:"count"`
 	ResultMode      *string           `json:"resultMode,omitempty"`
 	HasMoreMatches  *bool             `json:"hasMoreMatches,omitempty"`
 	RankingComplete *bool             `json:"rankingComplete,omitempty"`

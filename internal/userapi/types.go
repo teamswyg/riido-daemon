@@ -40,19 +40,22 @@ type Identity struct {
 	LastViewedWorkspaceID string `json:"lastViewedWorkspaceId,omitempty"`
 }
 type WorkParent struct {
-	Title         *string      `json:"title,omitempty"`
-	DeletedAt     *string      `json:"deletedAt,omitempty"`
-	ComponentType string       `json:"componentType,omitempty"`
-	IsPublished   *bool        `json:"isPublished,omitempty"`
-	IsDone        *bool        `json:"isDone,omitempty"`
-	Project       *WorkParent  `json:"project,omitempty"`
-	Status        *WorkStatus  `json:"status,omitempty"`
-	Members       []WorkMember `json:"componentMembers,omitempty"`
-	Labels        []WorkLabel  `json:"componentLabels,omitempty"`
-	ID            string       `json:"id"`
-	KeyNumber     *string      `json:"keyNumber"`
+	deletedNull, publishedNull, projectNull bool
+	Title                                   *string      `json:"title,omitempty"`
+	DeletedAt                               *string      `json:"deletedAt,omitempty"`
+	ComponentType                           string       `json:"componentType,omitempty"`
+	IsPublished                             *bool        `json:"isPublished,omitempty"`
+	IsDone                                  *bool        `json:"isDone,omitempty"`
+	Project                                 *WorkParent  `json:"project,omitempty"`
+	Status                                  *WorkStatus  `json:"status,omitempty"`
+	Members                                 []WorkMember `json:"componentMembers,omitempty"`
+	Labels                                  []WorkLabel  `json:"componentLabels,omitempty"`
+	ID                                      string       `json:"id"`
+	KeyNumber                               *string      `json:"keyNumber"`
 }
 type Work struct {
+	// Backlog is a task status. There is no separate backlog entity on a task.
+	Backlog                   *struct{} `json:"backlog"`
 	DueOffsetDays             *int      `json:"dueOffsetDays"`
 	TemplateParticipantPreset *string   `json:"templateParticipantPreset"`
 	TemplateParticipantIDs    *[]string `json:"templateParticipantIds,omitempty"`

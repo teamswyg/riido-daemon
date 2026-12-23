@@ -40,6 +40,7 @@ func (s Sprint) valid() bool {
 }
 
 type SprintPage struct {
+	Count   int         `json:"count"`
 	Sprints []Sprint    `json:"sprints"`
 	Meta    *OffsetMeta `json:"meta"`
 }

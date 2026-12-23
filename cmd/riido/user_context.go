@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 
 	"github.com/teamswyg/riido-daemon/internal/contextcli"
 	"github.com/teamswyg/riido-daemon/internal/userapi"
@@ -61,6 +63,14 @@ func (c contextIO) runUserContext(raw []string) error {
 		payload := map[string]any{"mode": "user", "live": true, "context": scope}
 		for _, root := range scope.Works {
 			if root.ID == scope.RootID {
+				if slices.Contains(sel.include, "detail") {
+					if err := contextParents(&root.Details, root.ID, func() (userapi.Work, error) {
+						v, e := session.WorkV2(ctx, userV2Reference(args, root.ID, team))
+						return v.Work, e
+					}); err != nil {
+						return c.fail(args.JSON, requestID, workReadError(args, err))
+					}
+				}
 				sel.attachRoot(args, payload, scope.WorkspaceID, root.ID, root.Details)
 				break
 			}
@@ -99,6 +109,11 @@ func (c contextIO) runUserContext(raw []string) error {
 	payload := map[string]any{"mode": "user", "live": true, "context": scope}
 	for _, root := range scope.Works {
 		if root.ID == scope.RootID {
+			if slices.Contains(sel.include, "detail") {
+				if err := contextParents(&root.Details, root.ID, func() (userapi.Work, error) { return session.Work(ctx, root.ID, team, args.Workspace) }); err != nil {
+					return c.fail(args.JSON, requestID, workReadError(args, err))
+				}
+			}
 			sel.attachRoot(args, payload, args.Workspace, root.ID, root.Details)
 			break
 		}
@@ -130,4 +145,54 @@ func (s readSelection) contextCommentsRequest(page userapi.ReadScopeCommentPage)
 		return userapi.ReadScopeCommentsRequest{}, false
 	}
 	return userapi.ReadScopeCommentsRequest{ResourceID: page.ResourceID, ResourceKind: page.ResourceKind, Version: page.Version, Page: 1, Limit: s.comments}, true
+}
+
+// The context schema only carries shallow parent references. Enrich the
+// root from a scoped work read and never combine different revisions.
+func contextParents(details *json.RawMessage, id string, fetch func() (userapi.Work, error)) error {
+	var target struct {
+		ID, UpdatedAt            string
+		Milestone, Project, Task *userapi.WorkParent
+	}
+	if len(*details) == 0 || string(*details) == "null" {
+		return nil
+	}
+	if err := json.Unmarshal(*details, &target); err != nil {
+		return userapi.ErrInvalidResponse
+	}
+	if target.Milestone == nil && target.Project == nil && target.Task == nil {
+		return nil
+	}
+	if target.ID != id || target.UpdatedAt == "" {
+		return userapi.ErrInvalidResponse
+	}
+	w, err := fetch()
+	if err != nil {
+		return err
+	}
+	if w.ID != id || w.UpdatedAt != target.UpdatedAt {
+		return userapi.ErrInvalidResponse
+	}
+	var out map[string]json.RawMessage
+	if err = json.Unmarshal(*details, &out); err != nil {
+		return userapi.ErrInvalidResponse
+	}
+	for _, p := range []struct {
+		key            string
+		original, full *userapi.WorkParent
+	}{
+		{"milestone", target.Milestone, w.Milestone}, {"project", target.Project, w.Project}, {"task", target.Task, w.Task},
+	} {
+		if p.original == nil {
+			continue
+		}
+		if p.full == nil || p.original.ID == "" || p.original.ID != p.full.ID {
+			return userapi.ErrInvalidResponse
+		}
+		if out[p.key], err = json.Marshal(p.full); err != nil {
+			return err
+		}
+	}
+	*details, err = json.Marshal(out)
+	return err
 }

@@ -135,6 +135,12 @@ func (c contextIO) runMeetingChange(command string, raw []string) error {
 		kind = "work_id"
 	}
 	data := map[string]any{"mode": "user", "completed": true, "meeting_id": q.MeetingID, "action": action, kind: saved}
+	if action == "ADD_LINK" && q.URL != nil {
+		data["url"] = *q.URL
+	}
+	if kind == "link_id" {
+		data["web_link_id"] = saved
+	}
 	receipt.AddTo(data, q)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, data), func(w io.Writer, _ any) {
 		if command == "card-convert" {

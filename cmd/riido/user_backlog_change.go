@@ -266,6 +266,9 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	out := map[string]any{"id": saved, "idempotencyKey": ch.Key}
+	if ch.Action == "CANCEL" || ch.Action == "RESTORE" {
+		out["cancelled"], out["backlog_id"], out["team_id"] = ch.Action == "CANCEL", saved, ch.TeamID
+	}
 	addPlanningFields(out, ch)
 	receipt.AddTo(out, ch)
 	addPlanningLink(args, out, receipt)
