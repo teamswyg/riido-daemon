@@ -1087,3 +1087,19 @@ riido work get "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" -
 - `document get --representation readonly_markdown`은 `readonly_content`, `editable`, `edit_note`와 원본 길이 `source_html_chars`를 제공합니다. 미팅의 `content_same_as_HTMLContent`는 온전한 두 본문을 비교할 수 있을 때만 표시합니다. 댓글·답글에서 `author.type`으로 팀과 워크스페이스 작성자를 구분하세요.
 - 참여자·라벨 변경의 `results`에는 서버에서 확인한 ID별 결과를 담습니다. 일괄 수정은 작업별 `items[].results`를 확인하세요. 이미 저장된 요청의 키만 확인한 경우 결과를 다시 만들지 않습니다.
 - 대기 승인과 미팅 보드 전환 시 생성된 항목의 ID와 제목, 해당하는 경우 작업 키와 브랜치 이름을 확인할 수 있습니다. `agents start --via-comment`는 실행 요청에 사용한 댓글의 ID와 저장 상태를 반환합니다.
+
+## 프로젝트·목표의 보드 순서와 템플릿 참여자
+
+project create와 milestone create에서 --attributes '{"boardOrder":15}'로 보드 순서를 지정할 수 있습니다. 정수와 null을 구분합니다. 목표 템플릿은 참여자 수 256명 제한 없이 요청 크기와 멤버 권한을 검증합니다. 프로젝트 담당자는 한 명입니다.
+
+## 작업 점수와 변경 결과 확인
+
+work update에서는 --component-priority-id로 작업 점수 행을 지정하거나 --priority-id로 팀 기준을 지정합니다. 두 옵션은 함께 쓰지 않습니다. --priority-score를 함께 지정하세요. 저장 응답에서 component_priority_id와 score를 확인할 수 있습니다. 일괄 변경에는 팀 기준을 사용합니다.
+
+## 저장 응답과 현재 값 구분
+
+보관과 해제의 archived, 백로그 취소와 복구의 cancelled, 대기 검토의 action, 미팅 링크 추가의 url은 성공한 요청의 동작과 입력을 나타냅니다. 이후 상태는 다시 조회하세요. 목록의 count는 현재 페이지에 반환한 항목 수입니다. 전체 건수와 구분하고 부분 검색은 경고와 다음 커서를 확인하세요.
+
+## 조회 범위 지정
+
+프로젝트와 목표는 document get <ID> --kind component --workspace <ID>로 본문을 조회합니다. 미팅은 --view compact에서도 팀과 워크스페이스를 함께 지정할 수 있습니다. context get --include detail,repositories로 상세와 저장소를 선택합니다.

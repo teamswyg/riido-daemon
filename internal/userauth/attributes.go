@@ -14,9 +14,9 @@ var allowedCLIAttributes = map[string][]string{
 	"intake.create":    strings.Fields("body endDate assigneeId memberIds editorTemplateId"),
 	"intake.update":    strings.Fields("startDate endDate estimate importance urgent assigneeId"),
 	"intake.approve":   strings.Fields("title content endDate memberIds parentId componentType"),
-	"project.create":   strings.Fields("body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId"),
+	"project.create":   strings.Fields("body content startDate endDate memberIds labelIds teamIds leadMemberId editorTemplateId boardOrder"),
 	"project.update":   strings.Fields("teamIds leadMemberId memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds"),
-	"milestone.create": strings.Fields("body content endDate memberIds labelIds editorTemplateId isTemplate"),
+	"milestone.create": strings.Fields("body content endDate memberIds labelIds editorTemplateId isTemplate boardOrder"),
 	"milestone.update": strings.Fields("memberIds labelIds addMemberIds removeMemberIds addLabelIds removeLabelIds componentOrder dueOffsetDays templateParticipantPreset templateParticipantIds"),
 }
 
@@ -55,7 +55,7 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 			return false
 		}
 		members, ok := ids.([]any)
-		if !ok || operation != "work.update" && len(members) > 256 {
+		if !ok || operation == "project.update" && (len(members) > 1 || preset != nil && len(members) != 0) {
 			return false
 		}
 		seen := make(map[string]bool, len(members))
@@ -65,6 +65,13 @@ func ValidCLIAttributes(operation string, fields map[string]any) bool {
 				return false
 			}
 			seen[id] = true
+		}
+	}
+	if v, present := fields["boardOrder"]; present && v != nil {
+		raw, err := json.Marshal(v)
+		var order int32
+		if err != nil || string(raw) == "null" || json.Unmarshal(raw, &order) != nil {
+			return false
 		}
 	}
 	if v, present := fields["componentOrder"]; present {

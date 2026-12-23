@@ -111,7 +111,8 @@ func (r Reader) ResolveWorkReference(ctx context.Context, q WorkReferenceRequest
 	}
 	ref, _ := q.parsed()
 	if w.IsTemplate {
-		if !q.IncludeTaskTemplate || q.LocatorVersion != 2 || ref.Kind != contextcli.WorkRefID || w.ID != q.Reference || (w.ComponentType != "task" && w.ComponentType != "subtask") || !validReferenceKeyFields(data.Work, true) {
+		centralTemplate := (w.ComponentType == "project" || w.ComponentType == "milestone") && q.TeamID == "" && w.TeamID == nil && !q.IncludeVersion
+		if !q.IncludeTaskTemplate || q.LocatorVersion != 2 || ref.Kind != contextcli.WorkRefID || w.ID != q.Reference || !centralTemplate && w.ComponentType != "task" && w.ComponentType != "subtask" || !validReferenceKeyFields(data.Work, true) {
 			return ResolvedWorkReference{}, ErrInvalidResponse
 		}
 		return w, nil

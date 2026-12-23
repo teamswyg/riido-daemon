@@ -40,7 +40,7 @@ func readSelectionArgs(a contextcli.Args) (readSelection, bool) {
 	}
 	if a.HasValue("--include") {
 		for item := range strings.SplitSeq(a.Value("--include"), ",") {
-			if !slices.Contains([]string{"detail", "body", "relations", "comments"}, item) || slices.Contains(s.include, item) {
+			if !slices.Contains([]string{"detail", "body", "relations", "comments", "repositories"}, item) || slices.Contains(s.include, item) {
 				return s, false
 			}
 			s.include = append(s.include, item)
@@ -99,7 +99,11 @@ func (s readSelection) selectContext(data map[string]any) bool {
 					if !s.includes("comments") {
 						delete(item, k)
 					}
-				case "reasons", "links", "github", "repositories", "figma", "origin":
+				case "repositories":
+					if !s.includes("relations") && !s.includes("repositories") {
+						delete(item, k)
+					}
+				case "reasons", "links", "github", "figma", "origin":
 					if !s.includes("relations") {
 						delete(item, k)
 					}
@@ -136,7 +140,8 @@ func (s readSelection) selectContext(data map[string]any) bool {
 			for _, raw := range parts {
 				part, _ := raw.(map[string]any)
 				name, _ := part["name"].(string)
-				if !s.includes(contextPartSection(name)) {
+				keepRepository := name == "repositories" && s.includes("repositories")
+				if !s.includes(contextPartSection(name)) && !keepRepository {
 					continue
 				}
 				if name == "comments" && page != nil {

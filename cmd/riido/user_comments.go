@@ -53,6 +53,7 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		}
 		// userCommentArguments validated the positive 32-bit limit used for this page.
 		limit, _ := strconv.Atoi(pagination.Limit)
+		data["count"] = len(page.Comments)
 		data["comments"], data["meta"] = page.Comments, struct {
 			*userapi.OffsetMeta
 			Limit int `json:"limit"`
@@ -63,6 +64,7 @@ func (c contextIO) runUserComments(sub workCommand, raw []string) error {
 		if err != nil {
 			return c.fail(args.JSON, requestID, userAuthErrorFor(args, err))
 		}
+		data["count"] = len(replies)
 		data["replies"], data["parentCommentId"] = replies, parent
 		render = repliesView(c.stdout, replies)
 	}

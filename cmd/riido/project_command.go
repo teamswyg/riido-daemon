@@ -299,6 +299,9 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 		return c.fail(args.JSON, id, projectChangeError(args, err, usage))
 	}
 	result := map[string]any{"mode": "user", "completed": true, "kind": kind, "id": saved}
+	if q.Action == "ARCHIVE" || q.Action == "RESTORE" {
+		result["archived"], result["component_type"], result["component_id"] = q.Action == "ARCHIVE", kind, saved
+	}
 	receipt.AddTo(result)
 	component.AddTo(result)
 	attachSavedLink(args, result)

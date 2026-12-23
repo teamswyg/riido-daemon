@@ -31,6 +31,7 @@ func validWorkspaceCursor(cursor string) bool {
 }
 
 type WorkspaceList struct {
+	Count         int             `json:"count"`
 	SchemaVersion string          `json:"schemaVersion"`
 	UserID        string          `json:"userId"`
 	Limit         int             `json:"limit"`

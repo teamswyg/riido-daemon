@@ -62,6 +62,7 @@ type IntakeDetail struct {
 }
 
 type IntakePage struct {
+	Count   int             `json:"count"`
 	Intakes []IntakeSummary `json:"intakes"`
 	Meta    *OffsetMeta     `json:"meta"`
 }

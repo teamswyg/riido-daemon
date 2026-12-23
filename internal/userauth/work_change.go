@@ -44,6 +44,7 @@ type WorkFields struct {
 	ClearEndDate             bool      `json:"clearEndDate,omitempty"`
 	Estimate                 *int      `json:"estimate,omitempty"`
 	ClearEstimate            bool      `json:"clearEstimate,omitempty"`
+	PriorityIsRow            bool      `json:"priorityIsRow,omitempty"`
 	PriorityID               *string   `json:"priorityId,omitempty"`
 	PriorityScore            *float64  `json:"priorityScore,omitempty"`
 	Title                    *string   `json:"title,omitempty"`
@@ -135,6 +136,9 @@ func (change WorkChange) Scopes() []string {
 }
 
 func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange, additional ...Credential) (string, error) {
+	if input.PriorityIsRow {
+		return "", failure("UNSAFE_REQUEST")
+	}
 	scopes := input.Scopes()
 	if len(additional) != len(scopes)-1 {
 		return "", failure("UNSAFE_REQUEST")
