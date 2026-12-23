@@ -62,6 +62,7 @@ type ReadMeetingReference struct {
 }
 
 type ReadScopeCommentPage struct {
+	Total           *int              `json:"total,omitempty"`
 	ContentPage     *ReadBodyPage     `json:"contentPage,omitempty"`
 	ResourceID      string            `json:"resourceId"`
 	ResourceKind    string            `json:"resourceKind"`

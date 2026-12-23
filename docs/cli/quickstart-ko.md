@@ -333,7 +333,7 @@ riido work options members --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --pr
 
 ## 개발 빌드 · 하위 작업 만들기와 상위 작업 변경
 
---parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 상위 작업만 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
+--parent에 같은 팀의 상위 작업 키, 웹 주소 또는 ID를 입력하세요. 기존 작업을 옮길 때는 제목과 일정도 함께 변경할 수 있습니다. 상위 작업에 따라 프로젝트와 목표도 바뀝니다. 처음 저장할 때 해당 워크스페이스에서 하위 작업을 만들고 옮길 권한에 동의하세요.
 
 ```sh
 riido work create --title "설치 안내 검토" --parent RIID-123 --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
@@ -810,7 +810,7 @@ auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 �
 
 편집하기 전에 riido document get <작업-ID> --kind component --team-id <팀-ID> --json으로 본문과 revision을 함께 읽으세요. 본문을 저장할 때는 읽어 둔 값을 work update의 --expected-revision에 넣습니다. 직접 입력, 파일과 표준 입력, 빈 본문에도 필요합니다. 충돌하면 새 본문을 읽고 변경을 합쳐서 저장하세요. 버전만 최신 값으로 바꾸면 다른 사람의 수정이 사라질 수 있습니다.
 
-제목·상태와 일정·추정치는 work update 한 번으로 요청할 수 있습니다. 저장 결과는 단계별로 확인하세요. 상위 작업 변경이나 해제는 따로 요청하세요. 프로젝트를 해제하면 목표와 상위 작업 연결이 풀릴 수 있으니 work tree로 관계를 먼저 확인하세요.
+제목·상태와 일정·추정치, 상위 작업 변경이나 해제는 work update 한 번으로 함께 저장할 수 있습니다. 필요한 권한이 없거나 변경값이 올바르지 않으면 해당 요청은 전체가 취소됩니다. 프로젝트를 해제하면 목표와 상위 작업 연결이 풀릴 수 있으니 work tree로 관계를 먼저 확인하세요.
 
 ## 자동화에서 결과를 다시 확인하기
 
@@ -832,7 +832,7 @@ work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 �
 
 현재 스프린트의 진행률은 같은 스프린트 상세에서 확인합니다. sprint create --dry-run에서 예정 기간을 확인하세요. work list --sprint-id로 연결된 작업을, --archived로 보관한 작업만 조회합니다. work options에서 teams, projects, milestones를 조회할 때는 --team-id를 빼세요. members, statuses, labels, priorities, estimates는 팀 ID가 필요합니다. --query로 작업 번호 또는 제목을 검색합니다. 다음 페이지에서도 같은 필터를 유지하세요.
 
-work update에서 --urgent와 --importance로 긴급도와 중요도를 변경합니다. --add-label 또는 --remove-label을 반복해 라벨을 여러 개 선택할 수 있습니다. 제목·기간·추정치를 함께 요청하면 권한별로 나누어 저장합니다. 일부만 성공하면 각 단계의 상태와 키로 저장 결과를 확인하세요. 본문은 읽었던 버전으로 따로 저장하세요.
+work update에서 --urgent와 --importance로 긴급도와 중요도를 변경합니다. --add-label 또는 --remove-label을 반복해 라벨을 여러 개 선택할 수 있습니다. 제목·기간·추정치와 프로젝트 또는 목표를 함께 변경하면 필요한 권한을 모두 확인한 뒤 한 번에 저장합니다. --project-id 또는 --milestone-id로 옮길 곳을 지정하세요. --clear-milestone은 목표만 해제하고 --clear-project는 프로젝트와 목표를 함께 해제합니다. 상위 작업을 지정하거나 해제하려면 --parent 또는 --clear-parent를 사용하세요. 제목과 일정도 함께 변경할 수 있습니다. 참여자나 라벨의 추가·삭제 옵션을 반복한 경우에는 단계별 저장 결과와 키를 확인하세요. 본문은 읽었던 버전으로 따로 저장하세요.
 
 자동화에서는 AUTH_REQUIRED 오류와 함께 warnings의 코드를 확인하세요. LOGIN_REQUIRED는 로그인, REAUTH_REQUIRED는 재인증, WRITE_CONSENT_REQUIRED는 현재 워크스페이스의 쓰기 승인, DEVICE_CONFIRMATION_REQUIRED는 기기 확인이 필요합니다. 일반 조회에서 대기 시간이 없는 502·503·504 응답은 남은 시간이 충분하면 한 차례만 다시 조회합니다. 쓰기 요청은 자동으로 반복하지 않습니다.
 

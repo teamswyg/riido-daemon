@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const teamWorkListQuery = `query RiidoCLITeamWork($workspaceId:String!,$teamId:String!,$mine:Boolean!,$memberId:String,$statusId:String,$labelId:String,$limit:Int!,$cursor:String){
@@ -49,7 +50,7 @@ type TeamWorkListRequest struct {
 }
 
 func (q TeamWorkListRequest) Valid() bool {
-	if len(q.Query) > 512 || !teamWorkID.MatchString(q.WorkspaceID) || !teamWorkID.MatchString(q.TeamID) || q.Limit < 1 || q.Limit > 100 {
+	if !utf8.ValidString(q.Query) || strings.IndexByte(q.Query, 0) >= 0 || !teamWorkID.MatchString(q.WorkspaceID) || !teamWorkID.MatchString(q.TeamID) || q.Limit < 1 || q.Limit > 100 {
 		return false
 	}
 	for _, value := range []string{q.MemberID, q.StatusID, q.LabelID, q.ProjectID, q.SprintID} {

@@ -75,7 +75,7 @@ type Work struct {
 	Title                  string          `json:"title"`
 	ComponentType          string          `json:"componentType,omitempty"`
 	KeyNumber              string          `json:"keyNumber,omitempty"`
-	Description            string          `json:"description,omitempty"`
+	Description            *string         `json:"description,omitempty"`
 	CreatedAt              string          `json:"createdAt,omitempty"`
 	UpdatedAt              string          `json:"updatedAt,omitempty"`
 	Document               *Document       `json:"document,omitempty"`

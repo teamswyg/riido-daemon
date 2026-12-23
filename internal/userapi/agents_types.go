@@ -51,7 +51,7 @@ type agentPagePayload struct {
 	Agents        []PublicAgent `json:"agents"`
 	Total         int           `json:"total"`
 	Cursor        string        `json:"cursor"`
-	NextCursor    string        `json:"next_cursor,omitempty"`
+	NextCursor    string        `json:"next_cursor"`
 	FetchedAt     time.Time     `json:"fetched_at"`
 	PolicyChecked bool          `json:"policy_checked"`
 }
@@ -62,6 +62,7 @@ type AgentDetail struct {
 }
 
 type agentDetailPayload struct {
+	Cursor        *string     `json:"cursor,omitempty"`
 	Agent         PublicAgent `json:"agent"`
 	FetchedAt     time.Time   `json:"fetched_at"`
 	PolicyChecked bool        `json:"policy_checked"`

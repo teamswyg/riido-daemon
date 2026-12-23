@@ -150,6 +150,7 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	ctx, receipt := userauth.WithPlanningReceipt(ctx, change)
 	saved, err := service.ChangeIntake(ctx, change)
 	if err != nil {
 		var e *userauth.Error
@@ -171,7 +172,9 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 	if kind == "" {
 		kind = "intake"
 	}
-	result := map[string]string{"id": saved, "kind": kind, "idempotencyKey": change.Key}
+	result := map[string]any{"id": saved, "kind": kind, "idempotencyKey": change.Key}
+	addPlanningFields(result, change)
+	receipt.AddTo(result, change)
 	return c.succeed(args.JSON, intakeChangeEnvelope(id, cmd.name, result), func(w io.Writer, _ any) { fmt.Fprintf(w, "%s  %s\n", kind, cliui.Safe(saved)) })
 }
 

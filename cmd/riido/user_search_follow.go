@@ -23,11 +23,24 @@ func followWorkSearch(ctx context.Context, search workSearchFunc, q userapi.Work
 	if err != nil {
 		return nil, err
 	}
+	// A ranked page only orders the candidates examined in its own scan.
+	// Concatenating two ranked pages could misrepresent their global order.
+	if q.Options != nil && q.Options.Mode == "find" {
+		return page, nil
+	}
+	cursors := map[string]bool{q.Cursor: true}
 	seen := map[string]bool{}
 	for _, item := range page.Items {
 		seen[item.Kind+":"+item.ID] = true
 	}
-	for !page.Complete && len(page.Items) < page.Limit {
+	for !page.Complete {
+		if page.NextCursor == nil || *page.NextCursor == "" || cursors[*page.NextCursor] {
+			return nil, userapi.ErrInvalidResponse
+		}
+		cursors[*page.NextCursor] = true
+		if len(page.Items) >= page.Limit {
+			break
+		}
 		if firstMatches && len(page.Items) > 0 {
 			break
 		}
@@ -46,6 +59,7 @@ func followWorkSearch(ctx context.Context, search workSearchFunc, q userapi.Work
 		}
 		page.Items = append(page.Items, more.Items...)
 		page.Complete, page.NextCursor = more.Complete, more.NextCursor
+		page.HasMoreMatches, page.RankingComplete, page.ResultMode = more.HasMoreMatches, more.RankingComplete, more.ResultMode
 	}
 	return page, nil
 }

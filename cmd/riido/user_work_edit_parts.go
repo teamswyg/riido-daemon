@@ -20,25 +20,7 @@ type workEditStep struct {
 	Result  map[string]any      `json:"result,omitempty"`
 }
 
-// Each update still requires its own grant. Never send dates or planning
-// fields under the title scope. A retry uses the same key for each step.
-func splitWorkEdit(v userauth.WorkFields) []workEditStep {
-	var steps []workEditStep
-	add := func(name string, fields userauth.WorkFields) {
-		steps = append(steps, workEditStep{Name: name, Changes: fields, Status: "not_attempted"})
-	}
-	if v.HasDates() {
-		add("dates", userauth.WorkFields{StartDate: v.StartDate, EndDate: v.EndDate, ClearStartDate: v.ClearStartDate, ClearEndDate: v.ClearEndDate})
-	}
-	if v.HasPlanning() {
-		add("planning", userauth.WorkFields{Estimate: v.Estimate, ClearEstimate: v.ClearEstimate, Urgent: v.Urgent, Importance: v.Importance})
-	}
-	if v.Title != nil || v.StatusID != nil || v.MetadataDescription != nil || v.ClearMetadataDescription || v.ComponentOrder != nil || v.BoardOrder != nil {
-		add("title_status", userauth.WorkFields{Title: v.Title, StatusID: v.StatusID, MetadataDescription: v.MetadataDescription, ClearMetadataDescription: v.ClearMetadataDescription, CancellationReason: v.CancellationReason, ComponentOrder: v.ComponentOrder, BoardOrder: v.BoardOrder})
-	}
-	return steps
-}
-
+// Only repeated member or label deltas use the legacy per-step retry keys.
 func (c contextIO) submitWorkEditParts(id string, a contextcli.Args, plan workChangePreview, key string, steps []workEditStep) error {
 	for i := range steps {
 		steps[i].Key = fmt.Sprintf("%x", sha256.Sum256([]byte("riido-edit-v1/"+key+"/"+steps[i].Name)))

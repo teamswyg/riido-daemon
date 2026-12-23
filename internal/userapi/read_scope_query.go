@@ -6,7 +6,7 @@ const readScopeQuery = `query RiidoCLIReadScope($componentId:String!,$teamId:Str
  getComponentReadScope(componentId:$componentId,teamId:$teamId){
   schemaVersion rootId teamId status selection{relatedWorkLimit relatedMeetingLimit childrenLimit}
   works{id kind teamId summary{id kind title updatedAt keyNumber componentType branchName} contentPage{` + readBodyFields + `} reasons{kind relation source}
-   details{id componentType title keyNumber branchName startDate endDate estimate totalPriorityScore
+   details{id document{id tiptapDocumentId} componentType title keyNumber branchName startDate endDate estimate totalPriorityScore
     isTemplate isPublished isDone doneDate cancelledAt cancellationReason isArchived archivedDate
     isOnboardingComponent createdAt updatedAt deletedAt notificationSubscribed estimateMethod
     createdBy{id status workspaceProfile{nickname status avatar{fileLocation}}}

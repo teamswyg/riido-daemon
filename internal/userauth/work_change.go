@@ -24,6 +24,8 @@ type WorkFields struct {
 	CancellationReason       *string   `json:"cancellationReason,omitempty"`
 	ProjectID                *string   `json:"projectId,omitempty"`
 	MilestoneID              *string   `json:"milestoneId,omitempty"`
+	ClearProject             bool      `json:"clearProject,omitempty"`
+	ClearMilestone           bool      `json:"clearMilestone,omitempty"`
 	AtOnce                   bool      `json:"atOnce,omitempty"`
 	IsTemplate               bool      `json:"isTemplate,omitempty"`
 	BoardOrder               *int      `json:"boardOrder,omitempty"`
@@ -54,6 +56,10 @@ type WorkFields struct {
 	LabelIDs                 *[]string `json:"labelIds,omitempty"`
 }
 
+func (fields WorkFields) HasProjectChange() bool {
+	return fields.ProjectID != nil || fields.MilestoneID != nil || fields.ClearProject || fields.ClearMilestone
+}
+
 func (fields WorkFields) HasAssignments() bool {
 	return fields.MemberIDs != nil || fields.LabelIDs != nil || fields.AddMember != nil || fields.RemoveMember != nil || fields.AddLabel != nil || fields.RemoveLabel != nil
 }
@@ -81,44 +87,80 @@ type WorkChange struct {
 }
 
 func (change WorkChange) Scope() string {
-	if change.ParentTaskID != nil || change.ClearParent || change.ProjectID != nil || change.MilestoneID != nil || change.AtOnce {
-		return WorkHierarchyScope
-	}
-	if change.Action == "UPDATE" && change.HasPlanning() {
-		return PlanningManageScope
-	}
-	if change.Action == "UPDATE" && change.HasDates() {
-		return WorkDatesScope
-	}
-	if change.Action == "UPDATE" && (change.Description != nil || change.MetadataDescription != nil || change.ClearMetadataDescription || change.CancellationReason != nil || change.HasAssignments() || change.PriorityID != nil) {
-		return WorkManageScope
+	return change.Scopes()[0]
+}
+
+// The first grant authorizes applyCLIWorkChange. A move also requires the
+// project grant that a standalone work move would use. CREATE keeps its
+// original, dedicated hierarchy approval.
+func (change WorkChange) Scopes() []string {
+	move := change.HasProjectChange()
+	parent := change.ParentTaskID != nil || change.ClearParent
+	if change.AtOnce || change.Action == "CREATE" && (move || parent) {
+		return []string{WorkHierarchyScope}
 	}
 	switch change.Action {
 	case "ARCHIVE", "RESTORE", "TRASH":
-		return WorkManageScope
+		return []string{WorkManageScope}
+	case "UPDATE":
+		var scopes []string
+		if parent {
+			scopes = append(scopes, WorkHierarchyScope)
+		}
+		if change.Description != nil || change.MetadataDescription != nil || change.ClearMetadataDescription || change.CancellationReason != nil || change.HasAssignments() || change.PriorityID != nil {
+			scopes = append(scopes, WorkManageScope)
+		} else if change.Title != nil || change.StatusID != nil || change.ComponentOrder != nil || change.BoardOrder != nil || !parent && !change.HasDates() && !change.HasPlanning() {
+			scopes = append(scopes, WorkWriteScope)
+		}
+		if change.HasDates() {
+			scopes = append(scopes, WorkDatesScope)
+		}
+		if change.HasPlanning() {
+			scopes = append(scopes, PlanningManageScope)
+		}
+		if move {
+			scopes = append(scopes, ProjectManageScope)
+		}
+		return scopes
 	default:
-		return WorkWriteScope
+		return []string{WorkWriteScope}
 	}
 }
 
-func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange) (string, error) {
+func (c *Client) SubmitWorkChange(ctx context.Context, grant Credential, input WorkChange, additional ...Credential) (string, error) {
+	scopes := input.Scopes()
+	if len(additional) != len(scopes)-1 {
+		return "", failure("UNSAFE_REQUEST")
+	}
+	for i, g := range additional {
+		if g.Scope != scopes[i+1] || g.TokenType != "Bearer" || g.RefreshToken != "" || g.AccessToken == "" || strings.ContainsAny(g.AccessToken, ", \r\n\t") {
+			return "", failure("UNSAFE_REQUEST")
+		}
+	}
 	const op = "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}"
 	expected := &input.ComponentID
 	if input.Action == "CREATE" {
 		expected = nil
 	}
-	return c.submitPlanningOrWorkChange(ctx, grant, input.Scope(), op, "applyCLIWorkChange", input, expected)
+	return c.submitPlanningOrWorkChange(ctx, grant, scopes[0], op, "applyCLIWorkChange", input, expected, additional...)
 }
 
 // A nil expectedID is reserved for operations that return a newly assigned ID.
 // A mismatched response cannot confirm a write, even if it contains a valid ID.
-func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any, expectedID *string) (string, error) {
+func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credential, scope, operation, field string, input any, expectedID *string, additional ...Credential) (string, error) {
 	if !c.validChangeGrant(grant, scope) {
 		return "", failure("UNSAFE_REQUEST")
 	}
 	payload := map[string]any{"query": operation, "variables": map[string]any{"input": input}}
 	receipt, limit := requestDocumentReceipt(ctx, input, payload)
 	component := requestComponentReceipt(ctx, input, payload)
+	planning := requestPlanningReceipt(ctx, input, payload)
+	if planning != nil {
+		limit = max(limit, 64<<10)
+		if q, ok := input.(BacklogChange); ok && q.Action == "LABELS" {
+			limit = max(limit, 1024+6*int64(len(q.AddLabelIDs)+len(q.RemoveLabelIDs)))
+		}
+	}
 	if component != nil {
 		limit = max(limit, 64<<10)
 	}
@@ -126,10 +168,13 @@ func (c *Client) submitPlanningOrWorkChange(ctx context.Context, grant Credentia
 	if err != nil {
 		return "", err
 	}
-	raw, status, err := c.postSessionWriteLimited(ctx, c.config.Resource+"/graphql", grant.AccessToken, body, limit)
+	raw, status, err := c.postSessionWriteLimited(ctx, c.config.Resource+"/graphql", grant.AccessToken, body, limit, additional...)
 	id, err := changeResult(raw, status, err, field, expectedID)
 	if err == nil && receipt != nil {
 		receipt.capture(raw, input, id)
+	}
+	if err == nil && planning != nil {
+		planning.capture(raw, id)
 	}
 	if err == nil && component != nil {
 		component.capture(raw, id)

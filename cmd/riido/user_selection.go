@@ -127,6 +127,7 @@ func (s readSelection) selectContext(data map[string]any) bool {
 				page["limit"] = s.comments
 			}
 		}
+		addContextCommentMeta(page)
 		if page != nil && page["complete"] != true {
 			incomplete = true
 		}

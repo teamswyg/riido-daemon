@@ -25,7 +25,7 @@ type CommentReaction struct {
 
 type Comment struct {
 	NotificationSubscribed *bool                  `json:"notificationSubscribed,omitempty"`
-	Reactions              []CommentReaction      `json:"reactions,omitempty"`
+	Reactions              []CommentReaction      `json:"reactions,omitzero"`
 	WorkspaceAuthor        *NativeWorkspaceMember `json:"workspaceAuthor,omitempty"`
 	ID                     string                 `json:"id"`
 	Status                 string                 `json:"status"`

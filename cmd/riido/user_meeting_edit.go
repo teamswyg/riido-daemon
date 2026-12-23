@@ -112,6 +112,7 @@ func (c contextIO) runMeetingEdit(spec meetingEditCommand, raw []string) error {
 		data["meeting_id"] = q.MeetingID
 	}
 	data[spec.resultKey] = saved
+	addPlanningFields(data, q)
 	return c.succeed(args.JSON, contextcli.NewEnvelope(id, data), func(w io.Writer, _ any) { fmt.Fprintf(w, "미팅 변경 완료 · %s %s\n", spec.resultKey, saved) })
 }
 

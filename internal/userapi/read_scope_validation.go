@@ -32,6 +32,9 @@ func validScopeComments(page *ReadScopeCommentPage) bool {
 	if page == nil || page.Items == nil || page.Complete == nil || page.Page < 1 {
 		return false
 	}
+	if page.Total != nil && (*page.Total < len(page.Items) || (page.Status != "available" && page.Status != "partial" && page.Status != "empty" && page.Status != "deferred")) {
+		return false
+	}
 	if page.ContentPage != nil {
 		return validDeferredComments(page)
 	}

@@ -153,13 +153,11 @@ func TestBodyVersionMatchesEditedDraft(t *testing.T) {
 	}
 }
 
-func TestSeparatePermissionPreviews(t *testing.T) {
+func TestRepeatedLabelPreviews(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want int
 	}{
-		{[]string{"--title", "QA", "--start-date", "2026-12-14", "--end-date", "2026-12-15", "--estimate", "3"}, 3},
-		{[]string{"--clear-start-date", "--clear-end-date", "--clear-estimate"}, 2},
 		{[]string{"--add-label", "alpha", "--add-label", "beta"}, 2},
 	} {
 		h := newContextHarness(t, nil)
@@ -179,6 +177,54 @@ func TestSeparatePermissionPreviews(t *testing.T) {
 				t.Fatal(v)
 			}
 			seen[v.Key] = true
+		}
+	}
+}
+
+func TestAtomicWorkPreview(t *testing.T) {
+	for _, target := range []string{"", "--project-id", "--milestone-id"} {
+		h := newContextHarness(t, nil)
+		args := []string{"update", "RD-22", "--workspace", "ws", "--team-id", "team", "--title", "Review", "--importance", "0", "--estimate", "3", "--clear-start-date", "--end-date", "2026-12-31", "--dry-run", "--json", "--idempotency-key", "abc"}
+		if target != "" {
+			args = append(args, target, "dest")
+		}
+		if err := runWork(h.io, args); err != nil {
+			t.Fatal(err, h.stdout.String())
+		}
+		var out struct {
+			Data struct {
+				Atomic  bool
+				Steps   []workEditStep
+				Changes map[string]any
+			}
+		}
+		if err := json.Unmarshal(h.stdout.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		c := out.Data.Changes
+		if !out.Data.Atomic || len(out.Data.Steps) != 0 || c["title"] != "Review" || c["importance"] != float64(0) || c["estimate"] != float64(3) || c["clearStartDate"] != true || c["endDate"] == nil || target == "--project-id" && c["projectId"] != "dest" || target == "--milestone-id" && c["milestoneId"] != "dest" {
+			t.Fatal(h.stdout.String())
+		}
+	}
+	for _, bad := range [][]string{{"--project-id", "other"}, {"--milestone-id", "m"}, {"--clear-project"}, {"--clear-milestone"}, {"--clear-parent"}, {"--parent", "RD-23"}, {"--description", "D", "--expected-revision", strings.Repeat("a", 64)}} {
+		h := newContextHarness(t, nil)
+		if err := runWork(h.io, append([]string{"update", "RD-22", "--workspace", "ws", "--team-id", "team", "--project-id", "dest", "--dry-run", "--json"}, bad...)); err == nil {
+			t.Fatal("invalid parent combination", bad)
+		}
+	}
+}
+
+func TestAtomicWorkClearDestination(t *testing.T) {
+	for flag, field := range map[string]string{"--clear-project": "clearProject", "--clear-milestone": "clearMilestone", "--clear-parent": "clearParent"} {
+		h := newContextHarness(t, nil)
+		if err := runWork(h.io, []string{"update", "RD-22", "--workspace", "ws", "--team-id", "team", "--title", "clear", flag, "--dry-run", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+		var preview struct {
+			Data struct{ Changes map[string]any }
+		}
+		if err := json.Unmarshal(h.stdout.Bytes(), &preview); err != nil || preview.Data.Changes[field] != true || preview.Data.Changes["title"] != "clear" {
+			t.Fatal("missing clear option", h.stdout.String())
 		}
 	}
 }

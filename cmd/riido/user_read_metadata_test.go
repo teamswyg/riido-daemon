@@ -12,7 +12,7 @@ import (
 
 func TestOmittedDocument(t *testing.T) {
 	args := readSelection{compact: true, omitBody: true}
-	out, e := args.project("work", userapi.Work{Description: "kept"})
+	out, e := args.project("work", userapi.Work{Description: new("kept")})
 	if e != nil || out["work"].(map[string]any)["description"] != "kept" {
 		t.Fatal(e, out)
 	}

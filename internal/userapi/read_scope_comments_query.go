@@ -1,6 +1,6 @@
 package userapi
 
-const readScopeCommentFields = `contentPage{` + readBodyFields + `} resourceId resourceKind parentCommentId limit version status page nextPage complete items{id status createdAt updatedAt body replyCount
+const readScopeCommentFields = `contentPage{` + readBodyFields + `} resourceId resourceKind parentCommentId total limit version status page nextPage complete items{id status createdAt updatedAt body replyCount
  author{id status workspaceProfile{nickname status avatar{fileLocation}}}
  reactions{emoji count authorIds agentIds} isFromSlack slackMessageUrl isFromDiscord discordMessageUrl notificationSubscribed}`
 

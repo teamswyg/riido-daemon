@@ -54,10 +54,22 @@ func (s *Service) ChangeWork(ctx context.Context, action, workspace, team, key s
 	if err != nil {
 		return "", err
 	}
+	// Collect approvals separately. Never nest write-slot locks or send a
+	// mutation until the last required scope has been approved.
+	scopes := change.Scopes()
+	var additional []userauth.Credential
+	for _, scope := range scopes[1:] {
+		if err := s.withWriteApproval(ctx, scope, workspace, change.ParentGrantID, func(_ *userauth.Client, g userauth.Credential) error {
+			additional = append(additional, g)
+			return nil
+		}); err != nil {
+			return "", err
+		}
+	}
 	var savedID string
-	err = s.withWriteApproval(ctx, change.Scope(), workspace, change.ParentGrantID, func(writer *userauth.Client, grant userauth.Credential) error {
+	err = s.withWriteApproval(ctx, scopes[0], workspace, change.ParentGrantID, func(writer *userauth.Client, grant userauth.Credential) error {
 		var e error
-		savedID, e = writer.SubmitWorkChange(ctx, grant, change)
+		savedID, e = writer.SubmitWorkChange(ctx, grant, change, additional...)
 		return e
 	})
 	return savedID, err
