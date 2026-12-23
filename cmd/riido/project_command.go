@@ -27,8 +27,11 @@ func projectCreateUsage(kind string) string {
 
 func projectEditUsage(kind string) string {
 	start := ""
-	if kind == "project" {
+	switch kind {
+	case "project":
 		start = " [--start-date YYYY-MM-DD|--clear-start-date]"
+	case "milestone":
+		start = " [--project-id <ID>]"
 	}
 	return "riido " + kind + " edit <ID> [--add-member ID] [--remove-member ID] [--add-label ID] [--remove-label ID] --workspace <ID> --expected-updated-at <TIME> [--title <TEXT>] [(--description <MARKDOWN>|--description-file <PATH|->) --expected-body-revision <SHA256> [--input-format markdown|html] [--return-content true|false]]" + start + " [--end-date YYYY-MM-DD|--clear-end-date] [--timezone <ZONE>] [--dry-run|--confirm --idempotency-key <KEY>]"
 }

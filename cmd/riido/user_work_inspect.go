@@ -14,7 +14,7 @@ import (
 )
 
 var inspectUsage = map[string]string{
-	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog|hierarchy [--team-id ID] [--section-id ID] [--archived | --include-archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--urgent low,high] [--importance 0,1,2,3,4,5] [--order-by FIELD] [--order asc|desc] [--page N] [--limit N] [--view compact|full] [--known-digest DIGEST] [--json]",
+	"browse":            "riido work browse --workspace <ID> --type task|subtask|project|milestone|backlog|hierarchy [--team-id ID] [--section-id ID] [--archived | --include-archived] [--query TITLE] [--member-ids IDs] [--label-ids IDs] [--project-ids IDs] [--status-ids IDs] [--urgent low,high] [--importance 0,1,2,3,4,5] [--order-by FIELD (hierarchy: projectCompletionRate)] [--order asc|desc] [--page N] [--limit N] [--view compact|full] [--known-digest DIGEST] [--json]",
 	"priorities":        "riido work priorities <ID> --workspace <ID> [--team-id <ID>] [--json]",
 	"changes":           "riido work changes --workspace <ID> --team-id <ID> [--type deleted|period_changed] [--start-date DATE] [--end-date DATE] [--order asc|desc] [--page N] [--limit 1..100] [--json]",
 	"workspace-members": "riido work options workspace-members --workspace <ID> [--json]",

@@ -29,8 +29,8 @@ var workChangeUsage = map[workCommand]string{
 	workCommandTrash:   "riido work trash <KEY|ID> --workspace <ID> --team-id <ID> [--dry-run | --confirm --idempotency-key <KEY>] (하위 작업 포함)",
 	workCommandArchive: "riido work archive <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
 	workCommandRestore: "riido work restore <KEY|ID> --workspace <ID> --team-id <ID> [--idempotency-key <KEY>] [--dry-run]",
-	workCommandCreate:  "riido work create --title <TEXT> [--return-component-data true|false] --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
-	workCommandUpdate:  "riido work update <KEY|ID> [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
+	workCommandCreate:  "riido work create --title <TEXT> [--return-component-data true|false] --workspace <ID> --team-id <ID> [--description <TEXT> | --description-file <PATH|-> | --template-id <ID>] [--input-format markdown|html] [--board-order N] [--is-template] [--at-once | --project-id ID | --milestone-id ID] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--timezone <IANA>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run] (초기 상태는 --status-id 하나로 지정하며 하위 작업 순서는 서버에서 결정합니다)",
+	workCommandUpdate:  "riido work update <KEY|ID> [--project-id ID | --milestone-id ID | --clear-project | --clear-milestone] [--metadata-description <TEXT> | --clear-metadata-description] [--cancellation-reason <TEXT>] [--return-component-data true|false] [--clear-parent] [--component-order N] [--board-order N] [--input-format markdown|html] [--return-content true|false] --workspace <ID> --team-id <ID> [--title <TEXT>] [(--description <MARKDOWN> | --description-file <PATH|->) --expected-revision <SHA256>] [--prompt] [--parent <KEY|URL|ID>] [--start-date YYYY-MM-DD | --clear-start-date] [--end-date YYYY-MM-DD | --clear-end-date] [--timezone <IANA>] [--estimate <N> | --clear-estimate] [--urgent low|medium|high|critical|0] [--importance 0..32767] [--add-member <NAME>] [--remove-member <NAME>] [--add-label <NAME>] [--remove-label <NAME>] [--member-ids <IDs>] [--label-ids <IDs>] [--priority-id <ID> --priority-score <NUMBER>] [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandStart:   "riido work start <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 	workCommandDone:    "riido work done <KEY|ID> --workspace <ID> --team-id <ID> [--status-id <ID>] [--idempotency-key <KEY>] [--dry-run]",
 }
@@ -43,6 +43,7 @@ type workChangePreview struct {
 	Parent                       string              `json:"parent,omitempty"`
 	Reference                    string              `json:"reference,omitempty"`
 	Changes                      userauth.WorkFields `json:"changes"`
+	Atomic                       bool                `json:"atomic,omitempty"`
 	DryRun                       bool                `json:"dryRun"`
 }
 
@@ -56,10 +57,10 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	create := action == workCommandCreate
 	edit := action == workCommandUpdate
 	if create {
-		fields = append(fields, "--template-id", "--project-id", "--milestone-id")
+		fields = append(fields, "--template-id")
 	}
 	if create || edit {
-		fields = append(fields, "--input-format", "--board-order", "--return-component-data")
+		fields = append(fields, "--project-id", "--milestone-id", "--input-format", "--board-order", "--return-component-data")
 		if edit {
 			fields = append(fields, "--component-order", "--return-content", "--metadata-description", "--cancellation-reason")
 		}
@@ -77,9 +78,9 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if edit {
 		fields = append(fields, "--urgent", "--importance", "--expected-revision", "--estimate", "--add-member", "--remove-member", "--add-label", "--remove-label")
-		bools = append(bools, "--clear-metadata-description", "--clear-parent", "--clear-estimate", "--clear-start-date", "--clear-end-date")
+		bools = append(bools, "--clear-project", "--clear-milestone", "--clear-metadata-description", "--clear-parent", "--clear-estimate", "--clear-start-date", "--clear-end-date")
 	}
-	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, RepeatValues: []string{"--add-member", "--remove-member", "--add-label", "--remove-label"}, UniqueValues: []string{"--metadata-description", "--cancellation-reason", "--return-component-data", "--urgent", "--importance", "--expected-revision", "--template-id", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
+	args, cliErr := c.parseArgs(raw, contextcli.ArgSpec{UseWorkspace: true, MaxPositionals: 1, Values: fields, Bools: bools, RepeatValues: []string{"--add-member", "--remove-member", "--add-label", "--remove-label"}, UniqueValues: []string{"--project-id", "--milestone-id", "--metadata-description", "--cancellation-reason", "--return-component-data", "--urgent", "--importance", "--expected-revision", "--template-id", "--parent", "--description", "--description-file", "--start-date", "--end-date", "--timezone"}})
 	if cliErr != nil {
 		return c.fail(wantsJSON(raw), id, cliErr)
 	}
@@ -140,7 +141,15 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	plan.Changes.IsTemplate = args.Bool("--is-template")
 	plan.Changes.AtOnce = args.Bool("--at-once")
+	plan.Changes.ClearProject = args.Bool("--clear-project")
+	plan.Changes.ClearMilestone = args.Bool("--clear-milestone")
 	parents := 0
+	if plan.Changes.ClearProject {
+		parents++
+	}
+	if plan.Changes.ClearMilestone {
+		parents++
+	}
 	for flag, dst := range map[string]**string{"--project-id": &plan.Changes.ProjectID, "--milestone-id": &plan.Changes.MilestoneID} {
 		if args.HasValue(flag) {
 			v := args.Value(flag)
@@ -254,19 +263,22 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 		plan.Changes.StatusID = &status
 	}
+	if edit && plan.Changes.HasProjectChange() && plan.Changes.Description != nil {
+		return fail("본문은 소속 변경과 따로 요청하세요")
+	}
 	if edit && plan.Changes.HasDates() && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
 		return fail("날짜 변경은 다른 항목과 별도로 요청하세요")
 	}
-	if args.Bool("--clear-parent") {
-		if args.HasValue("--parent") || plan.Changes != (userauth.WorkFields{}) {
-			return fail("상위 작업 해제는 다른 항목과 따로 요청하세요")
+	plan.Changes.ClearParent = args.Bool("--clear-parent")
+	if edit && (args.HasValue("--parent") || plan.Changes.ClearParent) {
+		if args.HasValue("--parent") && plan.Changes.ClearParent || plan.Changes.HasProjectChange() {
+			return fail("상위 작업, 프로젝트, 목표 중 변경할 소속을 하나만 지정하세요")
 		}
-		plan.Changes.ClearParent = true
+		if plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil {
+			return fail("상위 작업 변경과 본문·참여자·라벨·우선순위 변경은 따로 요청하세요")
+		}
 	}
 	if args.HasValue("--parent") {
-		if edit && plan.Changes != (userauth.WorkFields{}) {
-			return fail("상위 작업은 다른 항목과 별도로 변경하세요")
-		}
 		parent, err := workChangeReference(args, args.Value("--parent"))
 		if err != nil {
 			return c.fail(args.JSON, id, err)
@@ -329,9 +341,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		}
 		return c.submitWorkEditParts(id, args, plan, key, steps)
 	}
-	if edit && len(splitWorkEdit(plan.Changes)) > 1 {
-		return c.submitWorkEditParts(id, args, plan, key, splitWorkEdit(plan.Changes))
-	}
+	plan.Atomic = edit
 	if !args.Bool("--dry-run") {
 		return c.submitWorkChange(id, args, plan, key)
 	}
@@ -396,6 +406,9 @@ func (c contextIO) finishWorkChangeWithReceipt(id string, args contextcli.Args, 
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
 	result := map[string]any{"workId": workID, "idempotencyKey": key}
+	if usage == workChangeUsage[workCommandUpdate] {
+		result["atomic"] = true
+	}
 	receipt.AddTo(result)
 	component.AddTo(result)
 	attachSavedLink(args, result)

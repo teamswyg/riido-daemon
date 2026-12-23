@@ -3,7 +3,7 @@ package userapi
 // Fixed v2 selections are opt-in; v1 query bytes remain unchanged.
 const readBodyV2Fields = `schemaVersion workspaceId teamId resourceKind ` + readBodyFields
 
-const readScopeCommentsV2Fields = `schemaVersion workspaceId teamId contentPage{` + readBodyV2Fields + `} resourceId resourceKind parentCommentId limit version status page nextPage complete items{id status createdAt updatedAt body replyCount
+const readScopeCommentsV2Fields = `schemaVersion workspaceId teamId contentPage{` + readBodyV2Fields + `} resourceId resourceKind parentCommentId total limit version status page nextPage complete items{id status createdAt updatedAt body replyCount
  author{id status workspaceProfile{nickname status avatar{fileLocation}}} workspaceAuthor{id nickname status}
  reactions{emoji count authorIds agentIds} isFromSlack slackMessageUrl isFromDiscord discordMessageUrl notificationSubscribed}`
 
@@ -11,7 +11,7 @@ const readScopeV2Query = `query RiidoCLIReadScope($componentId:String!,$teamId:S
  getComponentReadScope(componentId:$componentId,teamId:$teamId,workspaceId:$workspaceId,locatorVersion:2){
   schemaVersion workspaceId rootId teamId status selection{relatedWorkLimit relatedMeetingLimit childrenLimit}
   works{id kind workspaceId teamId summary{id kind title updatedAt keyNumber componentType branchName} contentPage{` + readBodyV2Fields + `} reasons{kind relation source}
-   details{id componentType title keyNumber branchName leadMemberId teamIds taskTeamIds startDate endDate estimate totalPriorityScore
+   details{id document{id tiptapDocumentId} componentType title keyNumber branchName leadMemberId teamIds taskTeamIds startDate endDate estimate totalPriorityScore
     isTemplate isPublished isDone doneDate cancelledAt cancellationReason isArchived archivedDate
     isOnboardingComponent createdAt updatedAt deletedAt notificationSubscribed estimateMethod
     createdBy{id status workspaceProfile{nickname status avatar{fileLocation}}}

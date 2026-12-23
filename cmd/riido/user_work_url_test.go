@@ -131,7 +131,9 @@ func TestWorkChangeParentPreview(t *testing.T) {
 		{"different workspace", []string{"update", "RD-20", "--parent", strings.Replace(link, "workspace-one", "workspace-two", 1)}, ""},
 		{"different environment", []string{"update", "RD-20", "--parent", strings.Replace(link, "app.riido.io", "staging.v2.app.riido.io", 1)}, ""},
 		{"project URL", []string{"update", "RD-20", "--parent", "https://app.riido.io/workspace-one/projects/parent-one"}, ""},
-		{"additional change", []string{"update", "RD-20", "--parent", "RD-22", "--title", "Other"}, ""},
+		{"additional change", []string{"update", "RD-20", "--parent", "RD-22", "--title", "Other", "--clear-start-date", "--estimate", "3", "--importance", "2"}, "RD-22"},
+		{"conflicting parent", []string{"update", "RD-20", "--parent", "RD-22", "--clear-parent", "--title", "Other"}, ""},
+		{"conflicting clear", []string{"update", "RD-20", "--clear-parent", "--clear-project", "--title", "Other"}, ""},
 		{"duplicate parents", []string{"update", "RD-20", "--parent", "RD-22", "--parent", "RD-23"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

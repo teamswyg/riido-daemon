@@ -107,7 +107,7 @@ func renderWorkDetailView(w io.Writer, term cliui.Terminal, work userapi.Work, w
 			fmt.Fprintf(w, "  %s  %s\n", term.Dim("수정 시각 확인"), projectOptionsLookup(work.ComponentType))
 		}
 	}
-	shown := writeViewSection(w, term, "설명", cliui.HTMLText(work.Description))
+	shown := work.Description != nil && writeViewSection(w, term, "설명", cliui.HTMLText(*work.Description))
 	if work.Document != nil && writeViewSection(w, term, "문서", cliui.HTMLText(work.Document.HTMLContent)) {
 		shown = true
 	}

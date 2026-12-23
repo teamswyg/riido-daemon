@@ -129,12 +129,19 @@ func (c *Client) postSessionWrite(ctx context.Context, endpoint, token string, b
 	return c.postSessionWriteLimited(ctx, endpoint, token, body, 16<<10)
 }
 
-func (c *Client) postSessionWriteLimited(ctx context.Context, endpoint, token string, body []byte, limit int64) ([]byte, int, error) {
+func (c *Client) postSessionWriteLimited(ctx context.Context, endpoint, token string, body []byte, limit int64, additional ...Credential) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, 0, failure("UNSAFE_REQUEST")
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	if len(additional) > 0 {
+		tokens := make([]string, len(additional))
+		for i, g := range additional {
+			tokens[i] = g.AccessToken
+		}
+		req.Header.Set("X-Riido-Work-Authorization", strings.Join(tokens, ","))
+	}
 	req.Header.Set("Content-Type", "application/json")
 	return c.doSessionWrite(req, limit, c.http.Timeout)
 }

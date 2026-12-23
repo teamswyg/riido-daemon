@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -92,6 +93,65 @@ func TestPlanLimitRequiresExplicitReason(t *testing.T) {
 			if !errors.As(err, &e) || e.Code != tc.want {
 				t.Errorf("%s %+v got %v", field, tc, err)
 			}
+		}
+	}
+}
+
+func TestAtomicWorkRequestRequiresAllGrants(t *testing.T) {
+	const origin = "https://monolith.riido.io"
+	attempts := 0
+	client := &Client{config: Config{Resource: origin, Scopes: []string{WorkWriteScope}}, http: &http.Client{Transport: sessionRoundTrip(func(r *http.Request) (*http.Response, error) {
+		attempts++
+		if r.Header.Get("Authorization") != "Bearer primary" || r.Header.Get("X-Riido-Work-Authorization") != "dates-token,planning-token,move-token" {
+			t.Fatal("missing approvals")
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil || strings.Contains(string(body), "-token") {
+			t.Fatal("approval leaked in change input")
+		}
+		var req struct{ Variables struct{ Input WorkChange } }
+		if err = json.Unmarshal(body, &req); err != nil {
+			t.Fatal(err)
+		}
+		v := req.Variables.Input
+		if v.Title == nil || v.Estimate == nil || v.ProjectID == nil || !v.ClearStartDate || v.Key != "request" {
+			t.Fatal("partial input")
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":{"applyCLIWorkChange":"task"}}`))}, nil
+	})}}
+	title, project, estimate := "review", "project", 3
+	change := WorkChange{Action: "UPDATE", ComponentID: "task", Key: "request", WorkFields: WorkFields{Title: &title, ProjectID: &project, Estimate: &estimate, ClearStartDate: true}}
+	makeGrant := func(scope, token string) Credential {
+		return Credential{Scope: scope, AccessToken: token, TokenType: "Bearer"}
+	}
+	primary := makeGrant(WorkWriteScope, "primary")
+	dates, planning, move := makeGrant(WorkDatesScope, "dates-token"), makeGrant(PlanningManageScope, "planning-token"), makeGrant(ProjectManageScope, "move-token")
+	bad := move
+	bad.RefreshToken = "not-an-access-token"
+	for _, extras := range [][]Credential{nil, {planning, move}, {planning, dates, move}, {dates, planning, planning}, {dates, planning, bad}} {
+		if _, err := client.SubmitWorkChange(t.Context(), primary, change, extras...); err == nil || attempts != 0 {
+			t.Fatal("invalid approval set submitted")
+		}
+	}
+	if id, err := client.SubmitWorkChange(t.Context(), primary, change, dates, planning, move); err != nil || id != "task" || attempts != 1 {
+		t.Fatal(id, err, attempts)
+	}
+}
+
+func TestAtomicWorkParentScopes(t *testing.T) {
+	parent, title, estimate := "parent", "title", 3
+	for _, tc := range []struct {
+		q    WorkChange
+		want []string
+	}{
+		{WorkChange{Action: "CREATE", ParentTaskID: &parent, WorkFields: WorkFields{Title: &title}}, []string{WorkHierarchyScope}},
+		{WorkChange{Action: "UPDATE", ParentTaskID: &parent}, []string{WorkHierarchyScope}},
+		{WorkChange{Action: "UPDATE", WorkFields: WorkFields{ClearParent: true}}, []string{WorkHierarchyScope}},
+		{WorkChange{Action: "UPDATE", ParentTaskID: &parent, WorkFields: WorkFields{Title: &title, Estimate: &estimate, ClearEndDate: true}}, []string{WorkHierarchyScope, WorkWriteScope, WorkDatesScope, PlanningManageScope}},
+		{WorkChange{Action: "UPDATE", WorkFields: WorkFields{Title: &title, ClearParent: true, MetadataDescription: &title, ClearEstimate: true}}, []string{WorkHierarchyScope, WorkManageScope, PlanningManageScope}},
+	} {
+		if got := tc.q.Scopes(); !slices.Equal(got, tc.want) {
+			t.Fatalf("got %v want %v", got, tc.want)
 		}
 	}
 }

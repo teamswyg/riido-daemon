@@ -146,7 +146,7 @@ func TestWhoamiAndWorkViews(t *testing.T) {
 		ID: "work-1", Title: viewEvil, KeyNumber: "RIID-12", ComponentType: "task", UpdatedAt: viewAgo(3 * time.Hour),
 		Status: &userapi.WorkStatus{StatusName: "진행 중", StatusType: "inProgress"}, StartDate: &start, EndDate: &end, Estimate: &estimate,
 		ComponentMembers: []userapi.WorkMember{member, {}}, ComponentLabels: []userapi.WorkLabel{{Label: &userapi.WorkLabelInfo{LabelName: "버그"}}},
-		Description: "<p>설명 <b>굵게</b></p>",
+		Description: new("<p>설명 <b>굵게</b></p>"),
 		Document:    &userapi.Document{HTMLContent: "<p>" + strings.Repeat("아주 긴 문서 문장입니다 ", 20) + "</p>"},
 	}
 	checkViews(t, []viewCase{

@@ -15,7 +15,7 @@ type ThreadReadClient interface {
 type ThreadReader struct{ Client ThreadReadClient }
 
 type ThreadMessage struct {
-	Reactions         []ThreadReaction `json:"reactions,omitempty"`
+	Reactions         []ThreadReaction `json:"reactions,omitzero"`
 	DisplayMessage    string           `json:"display_message,omitempty"`
 	MessageID         string           `json:"message_id"`
 	Role              string           `json:"role"`
@@ -99,8 +99,8 @@ type RetainedHistory struct {
 	Total              int       `json:"total"`
 	FetchedAt          time.Time `json:"fetched_at"`
 	Cursor             string    `json:"cursor"`
-	NextPageCursor     string    `json:"next_cursor,omitempty"`
-	NextCursor         string    `json:"nextCursor,omitempty"`
+	NextPageCursor     string    `json:"next_cursor"`
+	NextCursor         string    `json:"nextCursor"`
 	SchemaVersion      string    `json:"schema_version"`
 	WorkspaceID        string    `json:"workspace_id"`
 	TaskID             string    `json:"task_id"`

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -140,7 +139,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 					continue
 				}
 				for v := range strings.SplitSeq(args.Value(flag), ",") {
-					if !workChangeID.MatchString(v) || seen[v] || len(seen) >= 256 {
+					if !workChangeID.MatchString(v) || seen[v] {
 						return fail("라벨 ID와 중복을 확인하세요")
 					}
 					seen[v] = true
@@ -157,10 +156,12 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 			}
 			ids := []string{}
 			if args.Value("--label-ids") != "" {
+				seen := map[string]bool{}
 				for label := range strings.SplitSeq(args.Value("--label-ids"), ",") {
-					if !workChangeID.MatchString(label) || slices.Contains(ids, label) {
+					if !workChangeID.MatchString(label) || seen[label] {
 						return fail("라벨 ID와 중복 여부를 확인하세요")
 					}
+					seen[label] = true
 					ids = append(ids, label)
 				}
 			}
@@ -246,6 +247,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
+	ctx, receipt := userauth.WithPlanningReceipt(ctx, ch)
 	saved, err := session.ChangeBacklog(ctx, ch)
 	if err != nil {
 		var e *userauth.Error
@@ -263,5 +265,9 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 		}
 		return c.fail(args.JSON, id, userAuthErrorFor(args, err))
 	}
-	return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]string{"id": saved, "idempotencyKey": ch.Key}), func(w io.Writer, _ any) { fmt.Fprintln(w, cliui.Safe(saved)) })
+	out := map[string]any{"id": saved, "idempotencyKey": ch.Key}
+	addPlanningFields(out, ch)
+	receipt.AddTo(out, ch)
+	addPlanningLink(args, out, receipt)
+	return c.succeed(args.JSON, contextcli.NewEnvelope(id, out), func(w io.Writer, _ any) { fmt.Fprintln(w, cliui.Safe(saved)) })
 }

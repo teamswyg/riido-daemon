@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type InspectRequest struct {
@@ -121,7 +122,7 @@ func (q InspectRequest) validBrowse() bool {
 		}
 	}
 
-	if !teamWorkID.MatchString(q.WorkspaceID) || q.Limit < 1 || q.Page < 1 || q.Page > 2147483647/q.Limit || len(q.Query) > 512 || strings.IndexByte(q.Query, 0) >= 0 || (q.Order != "ASC" && q.Order != "DESC") {
+	if !teamWorkID.MatchString(q.WorkspaceID) || q.Limit < 1 || q.Page < 1 || q.Page > 2147483647/q.Limit || !utf8.ValidString(q.Query) || strings.IndexByte(q.Query, 0) >= 0 || (q.Order != "ASC" && q.Order != "DESC") {
 		return false
 	}
 	if len(q.Urgents) > 4 || len(q.Importances) > 6 || len(q.Urgents)+len(q.Importances) > 0 && q.ChangeType != "backlog" {
@@ -138,19 +139,19 @@ func (q InspectRequest) validBrowse() bool {
 		}
 	}
 	for _, ids := range [][]string{q.MemberIDs, q.LabelIDs, q.StatusIDs, q.ProjectIDs} {
-		if len(ids) > 100 {
-			return false
-		}
-		for i, id := range ids {
-			if !teamWorkID.MatchString(id) || slices.Contains(ids[:i], id) {
+		seen := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			if !teamWorkID.MatchString(id) || seen[id] {
 				return false
 			}
+			seen[id] = true
 		}
 	}
 	if q.ChangeType == "backlog" {
 		return teamWorkID.MatchString(q.TeamID) && teamWorkID.MatchString(q.Section) && !q.Archived && len(q.StatusIDs)+len(q.ProjectIDs) == 0 && slices.Contains([]string{"", "backlogOrder", "assignee", "votes", "urgent", "createdAt", "title", "importance", "expectedStartingDate", "startDate"}, q.OrderBy)
 	}
-	if q.Section != "" || !slices.Contains([]string{"", "endDate", "totalPriorityScore", "status", "membersCount"}, q.OrderBy) {
+	completion := q.ChangeType == "hierarchy" && !q.Archived && q.OrderBy == "projectCompletionRate"
+	if q.Section != "" || !completion && !slices.Contains([]string{"", "endDate", "totalPriorityScore", "status", "membersCount"}, q.OrderBy) {
 		return false
 	}
 	switch q.ChangeType {
