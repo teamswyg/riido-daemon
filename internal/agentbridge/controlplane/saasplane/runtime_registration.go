@@ -2,37 +2,56 @@ package saasplane
 
 import (
 	"context"
+	"errors"
 
 	"github.com/teamswyg/riido-daemon/internal/agentbridge/controlplane"
 )
 
 func (p *Plane) RegisterRuntime(ctx context.Context, rt controlplane.RuntimeRegistration) error {
+	return p.registerRuntimes(ctx, []controlplane.RuntimeRegistration{rt}, false)
+}
+
+func (p *Plane) RegisterRuntimeBatch(ctx context.Context, registrations []controlplane.RuntimeRegistration) error {
+	return p.registerRuntimes(ctx, registrations, true)
+}
+
+func (p *Plane) registerRuntimes(ctx context.Context, registrations []controlplane.RuntimeRegistration, startup bool) error {
 	if !p.dynamicBindingsEnabled() {
 		return nil
 	}
-	snapshot, deviceName, ok := runtimeSnapshotFromRegistration(rt)
-	if !ok {
-		return nil
-	}
-	runtimes, postDeviceName, err := p.recordRuntimeSnapshot(ctx, snapshot, deviceName)
-	if err != nil {
+	var runtimes []RuntimeSnapshotRecord
+	var deviceName string
+	err := p.withState(ctx, func(s *planeState) {
+		changed := false
+		for _, rt := range registrations {
+			snapshot, name, ok := runtimeSnapshotFromRegistration(rt)
+			if !ok {
+				continue
+			}
+			s.registeredRuntimes[snapshot.RuntimeID] = snapshot
+			if name != "" {
+				s.registeredDeviceName = name
+			}
+			changed = true
+		}
+		if changed {
+			deviceName = s.registeredDeviceName
+			runtimes = sortedRuntimeSnapshots(s.registeredRuntimes)
+		}
+	})
+	if err != nil || len(runtimes) == 0 {
 		return err
 	}
-	return p.postRuntimeSnapshot(ctx, runtimes, postDeviceName)
-}
-
-func (p *Plane) recordRuntimeSnapshot(ctx context.Context, snapshot RuntimeSnapshotRecord, deviceName string) ([]RuntimeSnapshotRecord, string, error) {
-	var runtimes []RuntimeSnapshotRecord
-	var postDeviceName string
-	err := p.withState(ctx, func(s *planeState) {
-		s.registeredRuntimes[snapshot.RuntimeID] = snapshot
-		if deviceName != "" {
-			s.registeredDeviceName = deviceName
+	err = p.postRuntimeSnapshot(ctx, runtimes, deviceName)
+	// The transport shares one deadline across its normal attempts. On startup
+	// let a single slow request recover without restarting all provider actors.
+	if startup && errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		if waitErr := waitJSONRetry(ctx, 1); waitErr != nil {
+			return waitErr
 		}
-		postDeviceName = s.registeredDeviceName
-		runtimes = sortedRuntimeSnapshots(s.registeredRuntimes)
-	})
-	return runtimes, postDeviceName, err
+		return p.postRuntimeSnapshot(ctx, runtimes, deviceName)
+	}
+	return err
 }
 
 func (p *Plane) DeregisterRuntime(context.Context, string) error {
