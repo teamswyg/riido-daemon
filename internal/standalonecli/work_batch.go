@@ -24,10 +24,15 @@ type WorkBatchRequest struct {
 }
 
 type WorkBatchItem struct {
-	Results             []map[string]any     `json:"results,omitempty"`
-	Success             *bool                `json:"success,omitempty"`
-	RelationDataWarning string               `json:"relationDataWarning,omitempty"`
-	Effective           *userauth.WorkFields `json:"effectiveChanges,omitempty"`
+	ComponentPriorityID  string               `json:"component_priority_id,omitempty"`
+	Score                *float64             `json:"score,omitempty"`
+	Archived             *bool                `json:"archived,omitempty"`
+	ComponentType        string               `json:"component_type,omitempty"`
+	ComponentDataWarning string               `json:"componentDataWarning,omitempty"`
+	Results              []map[string]any     `json:"results,omitempty"`
+	Success              *bool                `json:"success,omitempty"`
+	RelationDataWarning  string               `json:"relationDataWarning,omitempty"`
+	Effective            *userauth.WorkFields `json:"effectiveChanges,omitempty"`
 
 	Before     string `json:"before,omitempty"`
 	After      string `json:"after,omitempty"`
@@ -264,19 +269,14 @@ func (result *WorkBatchResult) apply(ctx context.Context, c *userauth.Client, g 
 		}
 		change.ComponentID, change.ExpectedUpdatedAt, change.Key = item.ID, item.UpdatedAt, item.RequestKey
 		write := item.effectiveChange(change)
-		writeCtx, receipt := userauth.WithComponentReceipt(ctx, write.Action == "UPDATE" && write.HasAssignments())
+		writeCtx, receipt := userauth.WithComponentReceipt(ctx, write.Action == "ARCHIVE" || write.Action == "RESTORE" || write.Action == "UPDATE" && (write.HasAssignments() || write.PriorityID != nil))
 		saved, err := c.SubmitWorkChange(writeCtx, g, write)
 		if err == nil && saved == item.ID {
 			item.Status = "saved"
 			if receipt != nil {
 				fields := map[string]any{}
 				receipt.AddTo(fields)
-				item.Results, _ = fields["results"].([]map[string]any)
-				if success, ok := fields["success"].(bool); ok {
-					item.Success = &success
-				} else {
-					item.RelationDataWarning = "변경은 저장됐지만 참여자 또는 라벨의 ID별 결과를 확인할 수 없습니다."
-				}
+				item.addSavedFields(write, fields)
 			}
 			continue
 		}
@@ -334,5 +334,34 @@ func previewBatchItem(item *WorkBatchItem, w userapi.Work) {
 	}
 	if item.Before == item.After && (item.Action != "DONE" || w.IsDone) {
 		item.Status = "unchanged"
+	}
+}
+
+// This projection is available only when a new write returned its receipt.
+// A previous-key lookup confirms the ID alone, never infer past values.
+func (item *WorkBatchItem) addSavedFields(write userauth.WorkChange, fields map[string]any) {
+	if write.HasAssignments() {
+		item.Results, _ = fields["results"].([]map[string]any)
+		if success, ok := fields["success"].(bool); ok {
+			item.Success = &success
+		} else {
+			item.RelationDataWarning = "변경은 저장됐지만 참여자 또는 라벨의 ID별 결과를 확인할 수 없습니다."
+		}
+	}
+	if write.PriorityID != nil {
+		id, _ := fields["component_priority_id"].(string)
+		if value, ok := fields["score"].(float64); ok && id != "" {
+			item.Score, item.ComponentPriorityID = &value, id
+		} else {
+			item.ComponentDataWarning = "저장 시점의 점수 행과 점수를 확인할 수 없습니다."
+		}
+	}
+	if write.Action == "ARCHIVE" || write.Action == "RESTORE" {
+		kind, _ := fields["component_type"].(string)
+		if value, ok := fields["archived"].(bool); ok && kind != "" {
+			item.Archived, item.ComponentType = &value, kind
+		} else {
+			item.ComponentDataWarning = "저장 시점의 보관 여부를 확인할 수 없습니다."
+		}
 	}
 }
