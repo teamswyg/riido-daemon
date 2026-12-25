@@ -25,7 +25,7 @@ func TestInstallRiidoDaemonInstallsHelperPackageBesideBinary(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(installDir, "CLI_AUTH_HELPER.json")); err != nil {
 		t.Fatalf("helper manifest missing: %v", err)
 	}
-	for _, want := range []string{"riido auth login", "PATH에 추가하세요", ".zshrc"} {
+	for _, want := range []string{"riido auth login", "먼저 아래 명령을 실행해야 riido를 쓸 수 있어요", ".zshrc"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("output missing %q:\n%s", want, out)
 		}
@@ -171,7 +171,7 @@ func TestInstallRiidoDaemonWarnsWhenAnotherRiidoShadowsInstall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("install failed: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "먼저 찾는 riido는 "+filepath.Join(shadowDir, "riido")) || strings.Contains(out, "PATH에 추가하세요") {
+	if !strings.Contains(out, "먼저 찾는 riido는 "+filepath.Join(shadowDir, "riido")) || strings.Contains(out, "먼저 아래 명령을 실행해야 riido를 쓸 수 있어요") {
 		t.Fatalf("shadow warning missing:\n%s", out)
 	}
 }
@@ -259,5 +259,58 @@ func TestInstallerPreservesActiveRecoveryDirectory(t *testing.T) {
 	}
 	if got := mustRead(t, filepath.Join(lock, "VERSION")); got != "backup" {
 		t.Fatalf("backup changed to %q", got)
+	}
+}
+
+// The printed steps alone must make a new terminal find the command.
+func TestInstallRiidoDaemonPathGuidanceWorksForEachShell(t *testing.T) {
+	for _, channel := range []string{"latest", "staging"} {
+		command, folder := "riido", ".riido"
+		if channel == "staging" {
+			command, folder = "riido-staging", ".riido-staging"
+		}
+		for shell, profile := range map[string]string{"zsh": ".zshrc", "bash": ".bash_profile", "fish": "", "sh": ".profile"} {
+			t.Run(channel+"/"+shell, func(t *testing.T) {
+				fixture := newInstallFixture(t)
+				entries := helperPackage("v-test")
+				entries[0].body = "#!/bin/sh\necho ran:$1\n"
+				writePackageAssets(t, fixture, entries)
+				home := t.TempDir()
+				out, err := runInstaller(t, fixture, "", "RIIDO_DAEMON_CHANNEL="+channel, "HOME="+home, "SHELL=/bin/"+shell)
+				if err != nil {
+					t.Fatalf("install failed: %v\n%s", err, out)
+				}
+				_, rest, found := strings.Cut(out, "먼저 아래 명령을 실행해야 "+command+"를 쓸 수 있어요:\n")
+				step, after, _ := strings.Cut(rest, "\n")
+				if !found || !strings.Contains(after, "그다음 같은 터미널에서 실행하세요:\n  "+command+" doctor") {
+					t.Fatalf("PATH is not the first step:\n%s", out)
+				}
+				dir := filepath.Join(home, folder, "bin")
+				if shell == "fish" {
+					if strings.TrimSpace(step) != "fish_add_path "+dir {
+						t.Fatalf("fish step = %q", step)
+					}
+					return
+				}
+				run := exec.Command("/bin/sh", "-c", step+"\n"+command+" doctor && "+command+" help")
+				run.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home}
+				if got, err := run.CombinedOutput(); err != nil || string(got) != "ran:doctor\nran:help\n" {
+					t.Fatalf("following the guidance: %v\n%s", err, got)
+				}
+				if saved := mustRead(t, filepath.Join(home, profile)); !strings.Contains(saved, dir) {
+					t.Fatalf("%s = %q", profile, saved)
+				}
+			})
+		}
+	}
+}
+
+func TestInstallRiidoDaemonSkipsPathGuidanceWhenPresent(t *testing.T) {
+	fixture := newInstallFixture(t)
+	installDir := t.TempDir()
+	path := installDir + string(os.PathListSeparator) + fixture.binDir + string(os.PathListSeparator) + os.Getenv("PATH")
+	out, err := runInstaller(t, fixture, installDir, "RIIDO_DAEMON_VERSION=v-test", "PATH="+path)
+	if err != nil || strings.Contains(out, "먼저") || strings.Contains(out, "PATH") || !strings.Contains(out, "다음 단계:\n  riido doctor") {
+		t.Fatalf("unneeded PATH guidance: %v\n%s", err, out)
 	}
 }
