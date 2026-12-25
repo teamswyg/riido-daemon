@@ -158,7 +158,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			q.Attributes = make(map[string]any)
 		}
 		if _, ok := q.Attributes[delta.key]; ok {
-			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "같은 참여자·라벨 옵션을 중복 지정할 수 없습니다.", usage))
+			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeUsage, "같은 참여자·태그 옵션을 중복 지정할 수 없습니다.", usage))
 		}
 		list := make([]any, len(values))
 		for j, v := range values {
@@ -250,7 +250,7 @@ func runProjectManagement(c contextIO, kind string, raw []string) error {
 			if q.Description != nil {
 				fmt.Fprintf(w, "바꿀 본문 (%d바이트)\n%s\n", len(*q.Description), *q.Description)
 			}
-			for name, v := range map[string]*string{"참여자 추가": q.AddMember, "참여자 제외": q.RemoveMember, "라벨 추가": q.AddLabel, "라벨 제거": q.RemoveLabel} {
+			for name, v := range map[string]*string{"참여자 추가": q.AddMember, "참여자 제외": q.RemoveMember, "태그 추가": q.AddLabel, "태그 제거": q.RemoveLabel} {
 				if v != nil {
 					fmt.Fprintln(w, name, oneLine(*v))
 				}

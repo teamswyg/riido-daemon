@@ -194,7 +194,7 @@ func (r *PlanningReceipt) addLabels(out map[string]any, q BacklogChange) bool {
 			if changed {
 				row["status_code"] = *status
 			} else if group.action == "remove" {
-				row["success"], row["error"] = false, "백로그에 연결되지 않은 라벨입니다."
+				row["success"], row["error"] = false, "백로그에 연결되지 않은 태그입니다."
 				success = false
 			}
 			rows = append(rows, row)

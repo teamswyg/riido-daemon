@@ -66,7 +66,7 @@ func renderMeetingView(w io.Writer, term cliui.Terminal, meeting userapi.ReadMee
 		{"일시", meetingTime(head)},
 		{"장소", deref(head.MeetingLocation)},
 		{"참석자", memberNames(head.Attendees)},
-		{"라벨", meetingLabels(meeting.Labels)},
+		{"태그", meetingLabels(meeting.Labels)},
 		{"만든 사람", creator},
 		{"ID", meeting.ID},
 		{"팀 ID", meeting.TeamID},

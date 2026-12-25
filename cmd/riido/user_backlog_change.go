@@ -131,7 +131,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	case "update":
 		if args.HasValue("--add-label-ids") || args.HasValue("--remove-label-ids") {
 			if args.HasValue("--label-ids") || ch.Title != nil || ch.SectionID != "" || ch.Attributes != nil {
-				return fail("라벨 추가와 제거는 별도로 실행하세요")
+				return fail("태그 추가와 제거는 별도로 실행하세요")
 			}
 			seen := map[string]bool{}
 			for flag, dest := range map[string]*[]string{"--add-label-ids": &ch.AddLabelIDs, "--remove-label-ids": &ch.RemoveLabelIDs} {
@@ -140,7 +140,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 				}
 				for v := range strings.SplitSeq(args.Value(flag), ",") {
 					if !workChangeID.MatchString(v) || seen[v] {
-						return fail("라벨 ID와 중복을 확인하세요")
+						return fail("태그 ID와 중복을 확인하세요")
 					}
 					seen[v] = true
 					*dest = append(*dest, v)
@@ -159,7 +159,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 				seen := map[string]bool{}
 				for label := range strings.SplitSeq(args.Value("--label-ids"), ",") {
 					if !workChangeID.MatchString(label) || seen[label] {
-						return fail("라벨 ID와 중복 여부를 확인하세요")
+						return fail("태그 ID와 중복 여부를 확인하세요")
 					}
 					seen[label] = true
 					ids = append(ids, label)
@@ -181,7 +181,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 				return c.submitWorkChange(id, args, plan, key)
 			}
 			return c.succeed(args.JSON, contextcli.NewEnvelope(id, plan), func(w io.Writer, _ any) {
-				fmt.Fprintf(w, "백로그 %s의 라벨을 %d개로 교체합니다.\n", cliui.Safe(ch.BacklogID), len(ids))
+				fmt.Fprintf(w, "백로그 %s의 태그를 %d개로 교체합니다.\n", cliui.Safe(ch.BacklogID), len(ids))
 			})
 		}
 		if ch.Title == nil && ch.SectionID == "" && ch.Attributes == nil {
@@ -219,7 +219,7 @@ func (cmd backlogCommand) run(c contextIO, raw []string) error {
 	if args.Bool("--dry-run") {
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch}), func(w io.Writer, _ any) {
 			if ch.LabelIDs != nil {
-				fmt.Fprintf(w, "교체할 라벨 %q\n", *ch.LabelIDs)
+				fmt.Fprintf(w, "교체할 태그 %q\n", *ch.LabelIDs)
 			}
 			if ch.Attributes != nil || ch.Action == "LABELS" || cmd.name == "convert-work" {
 				fmt.Fprintf(w, "%s %q +%q -%q\n", ch.Action, fmt.Sprint(ch.Attributes), ch.AddLabelIDs, ch.RemoveLabelIDs)

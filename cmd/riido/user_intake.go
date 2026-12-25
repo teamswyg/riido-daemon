@@ -92,7 +92,7 @@ func runIntake(c contextIO, raw []string) error {
 	from, fromOK := parse(filters.Start)
 	until, untilOK := parse(filters.End)
 	if !ok || !validReadView(args) || !fromOK || !untilOK || filters.End != "" && filters.Start != "" && from.After(until) {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 태그와 작성자 ID를 확인하세요", usage))
 	}
 	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && !slices.Contains(filters.Statuses, "open"))
 	session, err := c.openUserSession(args)
