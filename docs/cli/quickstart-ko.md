@@ -397,7 +397,7 @@ riido intake list --team-id "$TEAM_ID" --closed --page 1 --limit 20 --profile st
 riido intake get '목록의 요청 id' --team-id "$TEAM_ID" --body --profile staging
 ```
 
-대기함을 관리할 때는 처음 한 번 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 동의하세요. 같은 로그인에서 이 동의를 다시 사용합니다. --dry-run은 변경할 대상과 입력을 보여 줍니다. 응답을 받지 못한 경우 같은 --idempotency-key와 입력으로 재시도하세요.
+대기함을 관리할 때는 처음 한 번 해당 워크스페이스의 추정치·대기함·백로그·스프린트 관리에 동의하세요. 같은 로그인에서 이 동의를 다시 사용합니다. --dry-run은 변경할 대상과 입력을 보여 줍니다. 응답을 받지 못한 경우 같은 --idempotency-key와 입력으로 재시도하세요. `intake create`의 `--content`는 Markdown으로 작성합니다. 소제목, 굵게, 목록, 체크리스트가 웹에서도 같은 서식으로 보입니다.
 
 ```sh
 riido intake create --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --title "새 요청" --idempotency-key intake-demo-1 --dry-run --profile staging
