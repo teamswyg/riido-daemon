@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/cliinstallation"
@@ -130,7 +131,7 @@ func (c contextIO) doctorPath() doctorCheck {
 	command := cliinstallation.CommandName(cliinstallation.InstalledChannel(exe))
 	found, err := c.lookPath(command)
 	if err != nil {
-		return doctorCheck{Name: "path", Status: doctorWarn, Detail: "터미널 PATH에서 " + command + "를 찾지 못했습니다. Riido Desktop 설정에서 터미널 연결을 켜세요"}
+		return doctorCheck{Name: "path", Status: doctorWarn, Detail: c.missingPathDetail(runtime.GOOS, exe, command)}
 	}
 	if executableErr == nil && sameFile(found, exe) {
 		return doctorCheck{Name: "path", Status: doctorOK, Detail: found}
