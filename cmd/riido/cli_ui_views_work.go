@@ -80,7 +80,7 @@ func renderWorkDetailView(w io.Writer, term cliui.Terminal, work userapi.Work, w
 	fmt.Fprintln(w)
 	fields := []viewField{
 		{"담당자", workMembers(work.ComponentMembers)},
-		{"라벨", workLabels(work.ComponentLabels)},
+		{"태그", workLabels(work.ComponentLabels)},
 		{"기간", viewPeriod(work.StartDate, work.EndDate)},
 		{"추정", intText(work.Estimate)},
 		{"우선순위 점수", intText(work.TotalPriorityScore)},
