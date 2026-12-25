@@ -18,7 +18,7 @@ The installer script:
 - verifies the checksum before installation
 - installs `riido` to `$HOME/.riido/bin` unless `RIIDO_DAEMON_INSTALL_DIR` is set
 - installs the adjacent `VERSION`, and on macOS the signed `RiidoCLIAuthHelper.app` with `CLI_AUTH_HELPER.json`; a package without the helper removes an older helper, and a package with only one of the pair is rejected before the existing binary is touched
-- prints the PATH line for the current shell, or warns when another `riido` is found first on PATH
+- prints the PATH command for the current shell before the next steps when the command is not on PATH, or warns when another `riido` is found first on PATH
 
 Use a specific version with:
 
