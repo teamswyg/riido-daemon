@@ -94,7 +94,7 @@ func printResourceUsage(w io.Writer) {
 	fmt.Fprintln(w, "  "+resourceDeleteUsage)
 	fmt.Fprintln(w, "  riido resource list --work <ID> --team-id <TEAM-ID> [--json]   (user stored links, attachments and Figma; no external content fetch)")
 	fmt.Fprintln(w, "  riido resource list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (configured scope defaults supported; both scopes intersect)")
-	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported, exit 8.")
+	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported.")
 }
 
 func renderResources(w io.Writer, r *userapi.Resources) {
