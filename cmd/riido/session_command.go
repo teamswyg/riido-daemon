@@ -122,6 +122,6 @@ func runExternalSession(c contextIO, raw []string) error {
 			fmt.Fprintf(w, "동기화 작업 %s · %s\n", out.Job.ID, out.Job.State)
 			return
 		}
-		fmt.Fprintf(w, "%s · 스레드 %s · lease %s · %s · 갱신 시각 한도 %s\n", action, out.ThreadID, out.Lease.LeaseID, out.Lease.State, out.Lease.ExpiresAt.Format(time.RFC3339))
+		fmt.Fprintf(w, "%s · 스레드 %s · lease %s · %s · 갱신 시각 한도 %s\n", action, out.ThreadID, out.Lease.LeaseID, out.Lease.State, localTime(out.Lease.ExpiresAt).Format(localStampLayout))
 	})
 }

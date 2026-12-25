@@ -137,7 +137,7 @@ func runDocument(c contextIO, raw []string) error {
 			fmt.Fprintln(w, "저장된 버전이 없습니다.")
 		}
 		for _, v := range page.Items {
-			fmt.Fprintf(w, "#%d  %s  %s\n", v.VersionNumber, v.ID, oneLine(v.CreatedAt))
+			fmt.Fprintf(w, "#%d  %s  %s\n", v.VersionNumber, v.ID, localStamp(v.CreatedAt))
 			if v.HTML != nil {
 				fmt.Fprintln(w, oneLine(*v.HTML))
 			}

@@ -111,7 +111,7 @@ func (c contextIO) readTeamMeetingList(id string, args contextcli.Args) error {
 		for _, m := range page.Items {
 			when := "일정 없음"
 			if m.StartTime != nil {
-				when = localTime(*m.StartTime).Format("2006-01-02 15:04 MST")
+				when = localTime(*m.StartTime).Format(localStampLayout)
 			}
 			fmt.Fprintf(w, "%s  %s  %s\n", oneLine(m.ID), when, oneLine(m.Title))
 		}

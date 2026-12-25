@@ -102,7 +102,7 @@ func runInbox(c contextIO, raw []string) error {
 			if n.IsRead {
 				state = "읽음"
 			}
-			fmt.Fprintf(w, "%s  %s  %s  %s  %s\n", n.ID, state, oneLine(n.CreatedAt), oneLine(n.Category), oneLine(n.Event))
+			fmt.Fprintf(w, "%s  %s  %s  %s  %s\n", n.ID, state, localStamp(n.CreatedAt), oneLine(n.Category), oneLine(n.Event))
 			if n.WorkPath != nil {
 				fmt.Fprintf(w, "  %s  %s\n", oneLine(*n.WorkTitle), *n.WorkPath)
 			}
