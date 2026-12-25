@@ -816,7 +816,7 @@ auth_required는 인증이 필요해 멈춘 명령, reauthenticated는 기존 �
 
 work search는 한 페이지 안에서 입력한 작업 번호와 일치하는 항목을 먼저 보여 줍니다. 다음 페이지는 page.next_cursor 또는 data.search.nextCursor로 이어 읽으세요. complete는 검색이 끝났는지를 나타냅니다. 개별 작업의 완료 여부는 isDone과 상태를 함께 확인하세요. 후속 조회가 중단되면 지금까지 읽은 결과와 종료 코드 9를 반환합니다. 불일치 경고가 뜨면 작업을 다시 실행하지 말고 팀에 상태를 확인하세요.
 
-work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 저장은 결과에 표시된 각 항목의 idempotencyKey를 사용하세요. 댓글·답글은 같은 대상·본문·키로만 재시도하세요. 서버가 본문 끝에 CLI 출처를 표시합니다. 에이전트 후속 대화에는 해당 실행의 thread_id, assignment_id, run_id가 필요합니다. 중지 결과를 못 받았다면 같은 실행의 ID와 처음 사용한 요청 키로 agents stop을 다시 요청하세요. 종료된 실행에 새 지시를 보낼 때는 새 요청 키로 agents start를 사용하세요.
+work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 저장은 결과에 표시된 각 항목의 idempotencyKey를 사용하세요. 댓글·답글은 같은 대상·본문·키로만 재시도하세요. 에이전트 후속 대화에는 해당 실행의 thread_id, assignment_id, run_id가 필요합니다. 중지 결과를 못 받았다면 같은 실행의 ID와 처음 사용한 요청 키로 agents stop을 다시 요청하세요. 종료된 실행에 새 지시를 보낼 때는 새 요청 키로 agents start를 사용하세요.
 
 권한 거절과 한도 초과는 재로그인으로 해결되지 않을 수 있습니다. PERMISSION_DENIED가 나오면 계정과 팀의 권한을 확인하세요. 작업을 저장할 때 RATE_LIMITED와 retryable=false가 함께 나오면 자동 재시도를 멈추고 워크스페이스 요금제와 사용량을 확인하세요. 응답을 받지 못했다면 먼저 저장 여부를 확인하세요. 429는 서버가 알려 준 대기 시간을 지키고, 503은 잠시 후 같은 입력과 키로만 재시도하세요. 마지막 실패의 종료 코드를 호출자에게 전달하세요.
 
@@ -836,7 +836,7 @@ work update에서 --urgent와 --importance로 긴급도와 중요도를 변경�
 
 자동화에서는 AUTH_REQUIRED 오류와 함께 warnings의 코드를 확인하세요. LOGIN_REQUIRED는 로그인, REAUTH_REQUIRED는 재인증, WRITE_CONSENT_REQUIRED는 현재 워크스페이스의 쓰기 승인, DEVICE_CONFIRMATION_REQUIRED는 기기 확인이 필요합니다. 일반 조회에서 대기 시간이 없는 502·503·504 응답은 남은 시간이 충분하면 한 차례만 다시 조회합니다. 쓰기 요청은 자동으로 반복하지 않습니다.
 
-일반 작업 댓글·답글의 body에는 저장된 HTML이 유지됩니다. 서버가 붙이는 CLI 표시 형식과 일치하면 inputText에 표시를 제외한 텍스트를, sourceLabel에 출처 문구를 제공합니다. 이 문구는 작성자나 사용 도구를 증명하지 않습니다.
+일반 작업 댓글·답글의 body에는 저장된 HTML이 유지됩니다. 예전에 CLI로 작성해 본문 끝에 출처 문구가 저장된 댓글은 inputText에 표시를 제외한 텍스트를, sourceLabel에 출처 문구를 제공합니다. 이 문구는 작성자나 사용 도구를 증명하지 않습니다.
 
 work search에서 정확한 작업 번호가 첫 페이지에 없고 다음 페이지가 남아 있으면 현재 권한으로 번호를 직접 확인합니다. 찾은 결과는 exactMatch에 별도로 표시합니다. search.items와 nextCursor는 기존 페이지 범위를 유지합니다. 일괄 저장 후에는 같은 작업 목록·동작·요청 키로 work batch --dry-run을 다시 실행해 작업별 저장 결과를 확인하세요.
 
@@ -982,7 +982,7 @@ riido work update "$TASK" --workspace "$WS" --team-id "$TEAM" --status-id "$CANC
 
 ## 댓글과 답글
 
-`comment add`와 `comment reply`는 `--input-format text`가 기본이다. `--input-format html`을 지정하면 서버가 허용하는 서식을 남기고 스크립트와 이벤트 속성은 제거한다. 이 경로는 멤버 또는 Agent 멘션을 거절한다. Agent 실행은 기존의 별도 승인이 필요한 `agents start --via-comment`로 요청한다. 일반 텍스트와 서식 있는 본문 모두 CLI 출처를 표시한다.
+`comment add`와 `comment reply`는 `--input-format text`가 기본이다. `--input-format html`을 지정하면 서버가 허용하는 서식을 남기고 스크립트와 이벤트 속성은 제거한다. 이 경로는 멤버 또는 Agent 멘션을 거절한다. Agent 실행은 기존의 별도 승인이 필요한 `agents start --via-comment`로 요청한다. 저장된 본문은 웹에서 작성한 댓글과 같다.
 
 `--request-id <ID>`는 `--idempotency-key <KEY>`와 같은 재시도 키다. 두 옵션의 값이 다르면 저장을 요청하지 않는다. 저장이 확인되면 JSON에 기존 `comment_id`와 API의 `id`, `status`, `parentCommentId`가 함께 표시된다. MCP에서 사용하는 `component_id`, `success`, `status_code`도 제공한다. 최상위 댓글의 `parentCommentId`는 `null`이다.
 

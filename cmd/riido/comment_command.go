@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	commentOrigin        = "프로젝트와 목표의 댓글·답글은 --locator-version 2 --workspace <ID>를 지정하세요. 작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다. 서버가 댓글과 답글에 CLI 출처를 자동으로 표시합니다."
+	commentOrigin        = "프로젝트와 목표의 댓글·답글은 --locator-version 2 --workspace <ID>를 지정하세요. 작업 ID에는 --team-id가 필요하며 --workspace도 함께 지정할 수 있습니다."
 	commentTarget        = " --work <KEY|ID> [--workspace <WORKSPACE-ID>] [--team-id <TEAM-ID>]"
 	commentOptions       = " --idempotency-key <KEY> [--dry-run] [--json]"
 	commentCreateOptions = " --body <TEXT> [--input-format text|html] [--once] (--idempotency-key <KEY>|--request-id <ID>) [--dry-run] [--json]"
@@ -123,9 +123,6 @@ func runComment(c contextIO, raw []string) error {
 		return fail(userAuthErrorFor(args, writeErr))
 	}
 	env := contextcli.NewEnvelope(requestID, result)
-	if dryRun && (action == "add" || action == "reply" || action == "update") {
-		env.Warnings = append(env.Warnings, contextcli.Warning{Code: "COMMENT_SOURCE", Message: "서버가 본문 끝에 CLI 출처를 자동으로 표시합니다."})
-	}
 	return c.succeed(args.JSON, env, func(w io.Writer, _ any) {
 		if result.Emoji != "" {
 			if result.DryRun {
