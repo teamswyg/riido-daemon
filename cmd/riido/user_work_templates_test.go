@@ -53,7 +53,7 @@ func TestPersonalWorkTemplates(t *testing.T) {
 		args     string
 		expected []string
 	}{
-		{"templates", []string{"t1", "t2", "개발", "운영", "서윤 (m1)", "지민 (m2)", "정보 없음", "리뷰", "2026-12-15T09:01:02.123456Z"}},
+		{"templates", []string{"t1", "t2", "개발", "운영", "서윤 (m1)", "지민 (m2)", "정보 없음", "리뷰", localStamp("2026-12-15T09:01:02.123456Z")}},
 		{"template get t2", []string{"[x] 검토 @서윤"}},
 		{"template get t2 --json", []string{"tiptap_json", "bold", "riidoMention", "taskItem", "categoryIsDefault", "documentId", "lastUpdatedById", "createdById"}},
 	} {

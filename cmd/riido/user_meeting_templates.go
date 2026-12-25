@@ -62,14 +62,14 @@ func (c contextIO) runMeetingTemplates(raw []string) error {
 					fmt.Fprintf(w, "  %s", oneLine(*item.Timezone))
 				}
 				if item.NextOccurrence != nil {
-					fmt.Fprintf(w, "  다음 %s", oneLine(*item.NextOccurrence))
+					fmt.Fprintf(w, "  다음 %s", localStamp(*item.NextOccurrence))
 				} else {
 					fmt.Fprint(w, "  다음 일정 확인 불가")
 				}
 			} else {
 				fmt.Fprint(w, "  반복 없음")
 			}
-			fmt.Fprintf(w, "  수정 시각 %s\n", oneLine(item.UpdatedAt))
+			fmt.Fprintf(w, "  수정 시각 %s\n", localStamp(item.UpdatedAt))
 		}
 		if page.NextPage != nil {
 			fmt.Fprintf(w, "다음 페이지: --page %d\n", *page.NextPage)

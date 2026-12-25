@@ -91,7 +91,7 @@ func runSprint(c contextIO, raw []string) error {
 		p.Count = len(p.Sprints)
 		return c.succeed(args.JSON, contextcli.NewEnvelope(requestID, p), func(w io.Writer, _ any) {
 			for _, item := range p.Sprints {
-				fmt.Fprintf(w, "%s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.State), cliui.Safe(item.Title))
+				fmt.Fprintf(w, "%s  %s  %s  %s\n", cliui.Safe(item.ID), cliui.Safe(item.State), cliui.Safe(item.Title), sprintPeriod(item.StartDate, item.EndDate))
 			}
 			if len(p.Sprints) == 0 {
 				fmt.Fprintln(w, "표시할 스프린트이 없습니다.")
@@ -114,7 +114,7 @@ func runSprint(c contextIO, raw []string) error {
 			fmt.Fprintln(w, "현재 진행 중인 스프린트가 없습니다.")
 			return
 		}
-		fmt.Fprintf(w, "%s  %s\n%s ~ %s\n", cliui.Safe(item.ID), cliui.Safe(item.Title), cliui.Safe(item.StartDate), cliui.Safe(item.EndDate))
+		fmt.Fprintf(w, "%s  %s\n%s\n", cliui.Safe(item.ID), cliui.Safe(item.Title), sprintPeriod(item.StartDate, item.EndDate))
 		if item.Description != "" {
 			fmt.Fprintln(w, cliui.Safe(item.Description))
 		}

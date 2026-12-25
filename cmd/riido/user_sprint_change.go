@@ -119,7 +119,7 @@ func (cmd sprintCommand) run(c contextIO, raw []string) error {
 			return c.fail(args.JSON, id, contextcli.Fail(contextcli.CodeConflict, "진행 중인 반복 일정이 없습니다", "팀에서 스프린트 반복 일정을 시작한 뒤 다시 미리보기 하세요"))
 		}
 		return c.succeed(args.JSON, contextcli.NewEnvelope(id, map[string]any{"dryRun": true, "change": ch, "schedule": plan}), func(w io.Writer, _ any) {
-			fmt.Fprintf(w, "반복 일정 기준 예상 기간 (UTC) · %s ~ %s (종료 시각 제외)\n", *plan.StartDate, *plan.EndDate)
+			fmt.Fprintf(w, "반복 일정 기준 예상 기간 · %s\n", sprintPeriod(*plan.StartDate, *plan.EndDate))
 		})
 	}
 	if args.Bool("--dry-run") {
