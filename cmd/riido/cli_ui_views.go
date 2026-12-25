@@ -146,6 +146,23 @@ func viewDate(ts string, withTime bool) string {
 	return localTime(at).Format(time.DateOnly)
 }
 
+const localStampLayout = "2006-01-02 15:04 MST"
+
+// localStamp shows an RFC 3339 instant with the reader's zone, as meeting
+// lists do. Plain-text output is still for people; --json keeps server values.
+func localStamp(ts string) string {
+	at, err := time.Parse(time.RFC3339Nano, ts)
+	if err != nil {
+		return oneLine(ts)
+	}
+	return localTime(at).Format(localStampLayout)
+}
+
+// sprintPeriod states that the end is exclusive: it is where the next sprint starts.
+func sprintPeriod(start, end string) string {
+	return localStamp(start) + " ~ " + localStamp(end) + " (종료 시각 제외)"
+}
+
 // localTime shows times in the reader's zone: these views are only for a
 // person at their own terminal.
 func localTime(at time.Time) time.Time {

@@ -93,7 +93,7 @@ func printBilling(w io.Writer, b standalonecli.BillingResult) {
 
 func printBillingDate(w io.Writer, label string, date *time.Time) {
 	if date != nil {
-		fmt.Fprintf(w, "%s  %s\n", label, date.Format(time.RFC3339))
+		fmt.Fprintf(w, "%s  %s\n", label, localTime(*date).Format(localStampLayout))
 	}
 }
 
