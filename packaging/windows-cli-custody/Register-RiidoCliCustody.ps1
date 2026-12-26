@@ -144,7 +144,7 @@ $source = Split-Path -Parent $PSScriptRoot
 # Validate both copied images there before replacing the active registration.
 $folder = Join-Path $programs ('Riido CLI Custody ' + [Guid]::NewGuid().ToString('N'))
 New-Item -Type Directory -Path $folder -ErrorAction Stop | Out-Null
-$published = $false
+$publicationStarted = $false
 try {
     $names = @{'riido.exe' = $CliSha256; 'riido-cli-auth-helper.exe' = $HelperSha256}
     foreach ($name in $names.Keys) {
@@ -171,11 +171,13 @@ try {
         if ($existing) {
             return $existing
         }
+        # The registry may already point at this directory if publication
+        # is interrupted before control returns. Never clean it up on doubt.
+        $publicationStarted = $true
         $key.SetValue('Directory',$record,[Microsoft.Win32.RegistryValueKind]::Binary)
-        $published = $true
         $key.Flush()
     } finally { $key.Dispose() }
 } finally {
-    if (-not $published) { Remove-Item -LiteralPath $folder -Recurse -Force }
+    if (-not $publicationStarted) { Remove-Item -LiteralPath $folder -Recurse -Force }
 }
 Write-Output (Join-Path $folder 'riido.exe')

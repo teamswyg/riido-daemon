@@ -70,6 +70,11 @@ For removal, an administrator removes the registration at
 `HKLM\SOFTWARE\Riido\CLI Custody\v1` and the registered program directory.
 Only the matching registered release can serve credentials. The installer verifies both copies in a fresh directory before publishing their path and both digests in one registry update. An interrupted registration before publication leaves the previous release active. Existing registrations are recognized until the next successful update.
 
+If registration stops during the registry write, the verified directory is
+retained because Windows may already be using it. Retry registration with
+the same verified package and pins. The installer reuses the selected pair
+if publication succeeded. Do not delete folders or reset user logins to retry.
+
 The public signing identity and a release signed with it must be supplied for
 distribution. The unsigned CI archive cannot be registered. Acceptance requires
 a physical interactive Windows account, native policy/denial/caching checks,

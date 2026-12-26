@@ -169,9 +169,17 @@ try {
             }
 
             Assert-UpgradeContinuity $continuityProbe rejected-rollback
-            $restored = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
+            $pins = @{ PublisherCertificateSha256=$pin; CliSha256=$cliHash; HelperSha256=$helperHash }
+            $interrupt = Join-Path $PSScriptRoot 'test-interrupted-registration.ps1'
+            & $interrupt copy $register $pins $registry
+            Assert-UpgradeContinuity $continuityProbe interrupted-copy
+            $restored = & $interrupt publish $register $pins $registry
             if ($updates -contains $restored -or $installed -eq $restored) { throw 'Rollback reused a retired directory.' }
             $updates += $restored
+            Assert-UpgradeContinuity $continuityProbe interrupted-publish
+            $retried = & $register @pins
+            if ($retried -cne $restored) { throw 'Retry replaced the already published pair.' }
+            Write-Host 'Retry after interrupted publication reused the working CLI path.'
             $restoredHelper = Join-Path (Split-Path -Parent $restored) 'riido-cli-auth-helper.exe'
             if ((Get-FileHash -LiteralPath $restored -Algorithm SHA256).Hash -ne $cliHash -or
                 (Get-FileHash -LiteralPath $restoredHelper -Algorithm SHA256).Hash -ne $helperHash) {
