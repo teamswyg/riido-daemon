@@ -37,7 +37,7 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	if err != nil || current.Uid != os.Getenv("RIIDO_TEST_STANDARD_SID") || !regexp.MustCompile("^riido[0-9a-f]{14}$").MatchString(filepath.Base(current.Username)) {
 		t.Fatal("expected the temporary standard account")
 	}
-	if phase != "first" && phase != "upgrade" && phase != "rollback" {
+	if phase != "first" && phase != "isolated" && phase != "upgrade" && phase != "rollback" {
 		t.Fatal("unknown installation phase")
 	}
 	stage = "image"
@@ -61,6 +61,12 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	var edit atomic.Pointer[standardTitleEdit]
 	var outage atomic.Bool
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if phase == "isolated" {
+			calls.Add(1)
+			t.Error("unexpected request from the second profile")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		if scenario := edit.Load(); scenario != nil {
 			scenario.serve(t, w, r)
 			return
@@ -115,6 +121,11 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			prefix = "riido-cli-desktop:"
 		}
 		key := fmt.Sprintf("%x", sha256.Sum256([]byte(prefix+resource)))
+		if phase == "isolated" {
+			stage = "isolation"
+			verifyStandardIsolation(t, cli, origin, key, standardWriteKey(t, resource, origin))
+			continue
+		}
 		for _, name := range []string{"grant-", "session-"} {
 			if _, e := readWindowsSlot(name + key); !errors.Is(e, ErrNotFound) {
 				t.Fatal("expected no protected login or renewal")
@@ -192,6 +203,9 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 		}
 	}
 	expected := int32(2)
+	if phase == "isolated" {
+		expected = 0
+	}
 	if phase == "upgrade" {
 		expected += 6
 	}
@@ -236,5 +250,41 @@ func verifyWindowsTaskRead(t *testing.T, cli, origin string, calls *atomic.Int32
 	}
 	if err != nil || json.Unmarshal(out, &result) != nil || result.Data.Work.ID != "task-one" || result.Data.Work.Title != "기존 작업 "+origin || calls.Load() != before+1 {
 		t.Fatalf("unexpected %s work read after upgrade", origin)
+	}
+}
+
+// Only inspect the current disposable user's HKCU. The original user already
+// has both grants for these selectors and exercises them again after this phase.
+func verifyStandardIsolation(t *testing.T, cli, origin, login, workspace string) {
+	t.Helper()
+	assertEmpty := func() {
+		t.Helper()
+		for _, key := range []string{login, workspace} {
+			for _, prefix := range []string{"grant-", "session-", "access-"} {
+				if _, err := readWindowsSlot(prefix + key); !errors.Is(err, ErrNotFound) {
+					t.Fatal("unexpected credential in the second profile")
+				}
+			}
+		}
+	}
+	assertEmpty()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	for _, args := range [][]string{
+		{"whoami"},
+		{"work", "update", "RD-22", "--workspace", "workspace-one", "--team-id", "team-one", "--title", "저장 차단", "--idempotency-key", "isolated-" + origin, "--return-component-data", "false"},
+	} {
+		args = append(args, "--profile", "local", "--auth-origin", origin, "--no-input", "--json")
+		out, err := exec.CommandContext(ctx, filepath.Clean(cli), args...).Output()
+		var exit *exec.ExitError
+		var result struct {
+			Data  *struct{}
+			Error struct{ Code string }
+		}
+		if ctx.Err() != nil || !errors.As(err, &exit) || exit.ExitCode() != 3 || json.Unmarshal(out, &result) != nil ||
+			result.Error.Code != "AUTH_REQUIRED" || result.Data != nil {
+			t.Fatal("expected authentication refusal without account or task data")
+		}
+		assertEmpty()
 	}
 }

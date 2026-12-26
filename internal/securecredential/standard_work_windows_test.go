@@ -101,13 +101,18 @@ func (s *standardTitleEdit) serve(t *testing.T, w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusForbidden)
 }
 
-func verifyStandardTitleEdit(t *testing.T, cli, resource, origin, phase string, active *atomic.Pointer[standardTitleEdit]) {
+func standardWriteKey(t *testing.T, resource, origin string) string {
 	t.Helper()
 	identity, err := json.Marshal([]string{"riido-cli-workspace-write.v1", resource, origin, "workspace-one", "parent-" + origin, "work:write"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := fmt.Sprintf("%x", sha256.Sum256(identity))
+	return fmt.Sprintf("%x", sha256.Sum256(identity))
+}
+
+func verifyStandardTitleEdit(t *testing.T, cli, resource, origin, phase string, active *atomic.Pointer[standardTitleEdit]) {
+	t.Helper()
+	key := standardWriteKey(t, resource, origin)
 	slot := "grant-" + key
 	// Status only checks existence. Never create a usable primary credential
 	// or invoke Windows Hello in the unattended standard-account fixture.

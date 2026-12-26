@@ -12,6 +12,8 @@ foreach ($file in 'Test-RiidoStandardUser.ps1','WindowsEvidence.ps1','test-stand
 }
 $probe = Get-Command "$PSScriptRoot/standard-account-check.ps1"
 if (-not $probe.Parameters.ContainsKey('Phase')) { throw 'Missing standard-user upgrade phase' }
+$phases = $probe.Parameters.Phase.Attributes | Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] }
+if (($phases.ValidValues -join ',') -cne 'first,isolated,upgrade,rollback') { throw 'Missing second-profile check after replacement.' }
 . "$PSScriptRoot/WindowsEvidence.ps1"
 function Expect-Rejected([scriptblock]$Action) {
     try { $null=& $Action } catch { return }

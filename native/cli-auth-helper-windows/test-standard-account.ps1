@@ -16,9 +16,32 @@ if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONME
 }
 # The disposable user is unrelated to any Riido account. Never put a password
 # on the command line, in the environment, in a file or in test output.
-$name = 'riido' + [Guid]::NewGuid().ToString('N').Substring(0,14)
-$password = [Security.SecureString]::new()
-$user = $null
+function New-StandardProfile {
+    $name = 'riido' + [Guid]::NewGuid().ToString('N').Substring(0,14)
+    $password = [Security.SecureString]::new()
+    $user = $null
+    try {
+        foreach ($pool in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789','!#%+-=') {
+            foreach ($i in 1..10) { $password.AppendChar($pool[[Security.Cryptography.RandomNumberGenerator]::GetInt32($pool.Length)]) }
+        }
+        $password.MakeReadOnly()
+        $user = New-LocalUser -Name $name -Password $password -AccountExpires (Get-Date).AddMinutes(15)
+        $users = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
+        if ((Get-LocalGroupMember -SID $users).SID.Value -notcontains $user.SID.Value) {
+            Add-LocalGroupMember -SID $users -Member $user
+        }
+        return [pscustomobject]@{ User=$user; Password=$password }
+    } catch {
+        $password.Dispose()
+        if ($user) { Remove-LocalUser -SID $user.SID }
+        throw
+    }
+}
+
+function Remove-StandardProfile($Account) {
+    $Account.Password.Dispose()
+    Remove-LocalUser -SID $Account.User.SID
+}
 
 function Assert-TestPair([string]$Cli,[hashtable]$Pins) {
     $dir = Split-Path -Parent $Cli
@@ -35,7 +58,7 @@ function Assert-TestPair([string]$Cli,[hashtable]$Pins) {
     }
 }
 
-function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
+function Test-StandardPhase($Account,[string]$Cli,[string]$Phase,[hashtable]$Pins) {
     Assert-TestPair $Cli $Pins
     $dir = Split-Path -Parent $Cli
     $child = $null
@@ -48,13 +71,13 @@ function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
         $start.FileName = Join-Path $PSHOME 'pwsh.exe'
         $start.UseShellExecute = $false
         $start.WorkingDirectory = $dir
-        $start.UserName = $name
+        $start.UserName = $Account.User.Name
         $start.Domain = '.'
-        $start.Password = $password
+        $start.Password = $Account.Password
         $start.LoadUserProfile = $true
         $start.RedirectStandardOutput = $true
         $start.RedirectStandardError = $true
-        foreach ($arg in '-NoLogo','-NoProfile','-NonInteractive','-File',$check,'-ExpectedSid',$user.SID.Value,'-Arch',$Arch,'-Phase',$Phase) {
+        foreach ($arg in '-NoLogo','-NoProfile','-NonInteractive','-File',$check,'-ExpectedSid',$Account.User.SID.Value,'-Arch',$Arch,'-Phase',$Phase) {
             $start.ArgumentList.Add($arg)
         }
         $child = [Diagnostics.Process]::Start($start)
@@ -66,7 +89,7 @@ function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
         }
         $message = $output.GetAwaiter().GetResult().Trim()
         if ($child.ExitCode -ne 0 -or $message -cne 'standard-user-ok' -or $errors.GetAwaiter().GetResult()) {
-            if ($message -cmatch '^failed-(identity|profile|registration|command|version|status-[12]|upgrade-probe(?:-(?:user|image|origin|listen|slots|seed|outage|work|save|request|cleanup|(?:browser|desktop)-(?:response|offline|auth|unavailable)))?)$') {
+            if ($message -cmatch '^failed-(identity|profile|registration|command|version|status-[12]|upgrade-probe(?:-(?:user|image|origin|listen|slots|isolation|seed|outage|work|save|request|cleanup|(?:browser|desktop)-(?:response|offline|auth|unavailable)))?)$') {
                 throw "$Phase $message"
             }
             throw "Standard account check failed with exit code $($child.ExitCode)."
@@ -81,35 +104,36 @@ function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
         Write-Host "Standard user on $Arch read the synthetic task under both upgraded identities."
         Write-Host "Standard user on $Arch preserved both access records through HTTP 503, retried once and recovered both identities."
     }
+    if ($Phase -eq 'isolated') {
+        Write-Host "Second standard user on $Arch had empty slots and four authentication refusals with zero loopback requests."
+        return
+    }
     if ($Phase -ne "upgrade") { Write-Host "Standard user on $Arch rejected writes without workspace consent during $Phase." }
     Write-Host "Standard user on $Arch passed $Phase with browser and Desktop identities without interactive input."
 }
 
+$original = $null
 $candidate = $null
 $restored = $null
 $passed = $false
 try {
     Assert-TestPair $Installed $RollbackPins
-    foreach ($pool in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789','!#%+-=') {
-        foreach ($i in 1..10) { $password.AppendChar($pool[[Security.Cryptography.RandomNumberGenerator]::GetInt32($pool.Length)]) }
-    }
-    $password.MakeReadOnly()
-    $user = New-LocalUser -Name $name -Password $password -AccountExpires (Get-Date).AddMinutes(15)
-    $users = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
-    if ((Get-LocalGroupMember -SID $users).SID.Value -notcontains $user.SID.Value) {
-        Add-LocalGroupMember -SID $users -Member $user
-    }
-    Test-StandardPhase $Installed 'first' $RollbackPins
+    $original = New-StandardProfile
+    Test-StandardPhase $original $Installed 'first' $RollbackPins
     $candidate = & $UpgradeScript @UpgradePins
-    Test-StandardPhase $candidate 'upgrade' $UpgradePins
+    $second = New-StandardProfile
+    try {
+        if ($original.User.SID.Value -eq $second.User.SID.Value) { throw 'Expected two distinct accounts.' }
+        Test-StandardPhase $second $candidate 'isolated' $UpgradePins
+    } finally { Remove-StandardProfile $second }
+    Test-StandardPhase $original $candidate 'upgrade' $UpgradePins
     $restored = & $RollbackScript @RollbackPins
-    Test-StandardPhase $restored 'rollback' $RollbackPins
+    Test-StandardPhase $original $restored 'rollback' $RollbackPins
     $passed = $true
 } finally {
-    $password.Dispose()
-    if ($user) { Remove-LocalUser -SID $user.SID }
+    if ($original) { Remove-StandardProfile $original }
     if ($candidate -and $candidate -ne $Installed) { Remove-Item -LiteralPath (Split-Path -Parent $candidate) -Recurse -Force }
     if ($restored -and -not $passed) { Remove-Item -LiteralPath (Split-Path -Parent $restored) -Recurse -Force }
 }
-Write-Host "Standard Windows user on $Arch verified the registered CLI version and two local status reads. Temporary user removed."
+Write-Host "Standard Windows user on $Arch verified the registered CLI version and two local status reads. Both temporary users removed."
 Write-Output $restored

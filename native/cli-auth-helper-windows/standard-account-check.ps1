@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][string]$ExpectedSid,
     [Parameter(Mandatory)][ValidateSet('amd64','arm64')][string]$Arch,
-    [Parameter(Mandatory)][ValidateSet('first','upgrade','rollback')][string]$Phase
+    [Parameter(Mandatory)][ValidateSet('first','isolated','upgrade','rollback')][string]$Phase
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -40,7 +40,7 @@ try {
         throw 'Wrong CLI selected'
     }
     $stage = 'version'
-    $expectedVersion = if ($Phase -eq 'upgrade') { 'riido-daemon v0.0.1-ci' } else { 'riido-daemon v0.0.0-ci' }
+    $expectedVersion = if ($Phase -in 'isolated','upgrade') { 'riido-daemon v0.0.1-ci' } else { 'riido-daemon v0.0.0-ci' }
     $version = & riido --version
     if ($LASTEXITCODE -ne 0 -or "$version".Trim() -cne $expectedVersion) { throw 'Unexpected version' }
     foreach ($attempt in 1,2) {
