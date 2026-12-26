@@ -173,7 +173,14 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			verifyWindowsTaskRead(t, cli, origin, &calls)
 		}
 		stage = "save"
+		login, err := readWindowsSlot("access-" + key)
+		if err != nil || len(login) == 0 {
+			t.Fatal("missing original login before title checks")
+		}
 		verifyStandardTitleEdit(t, cli, resource, origin, phase, &edit)
+		if current, err := readWindowsSlot("access-" + key); err != nil || !bytes.Equal(current, login) {
+			t.Fatal("title checks disturbed original login")
+		}
 		stage = "cleanup"
 		if phase == "rollback" {
 			if _, e = windowsCachedAccess(request{Key: key, Operation: "access-delete"}, nil); e != nil {

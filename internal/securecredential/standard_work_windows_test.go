@@ -29,6 +29,7 @@ func standardReadToken(origin string) string {
 type standardTitleEdit struct {
 	origin  string
 	allowed bool
+	outage  string // empty, before commit, or after commit
 	calls   atomic.Int32
 	saved   atomic.Pointer[string]
 }
@@ -39,6 +40,7 @@ func (s *standardTitleEdit) serve(t *testing.T, w http.ResponseWriter, r *http.R
 		Query     string
 		Variables struct {
 			WorkspaceID, TeamID, Reference, ComponentID string
+			WS, Team, Key                               string
 			Input                                       map[string]string
 		}
 	}
@@ -62,15 +64,37 @@ func (s *standardTitleEdit) serve(t *testing.T, w http.ResponseWriter, r *http.R
 	case n == 3 && s.allowed && bearer == "Bearer fixture-write-"+s.origin && body.Query == "mutation CLIWorkChange($input:CLIWorkChangeInput!){applyCLIWorkChange(input:$input)}":
 		in := v.Input
 		title := in["title"]
+		key, wantTitle := "title-"+s.origin, "저장 확인 "+s.origin
+		if s.outage != "" {
+			key += "-" + s.outage
+			wantTitle = "응답 확인 " + s.origin + " " + s.outage
+		}
 		if len(in) == 9 && in["action"] == "UPDATE" && in["workspaceId"] == "workspace-one" && in["teamId"] == "team-one" &&
 			in["componentId"] == "task-one" && in["expectedUserId"] == s.origin && in["parentGrantId"] == "parent-"+s.origin &&
-			in["expectedUpdatedAt"] == standardTaskRevision && in["idempotencyKey"] == "title-"+s.origin &&
-			title == "저장 확인 "+s.origin && s.saved.CompareAndSwap(nil, &title) {
+			in["expectedUpdatedAt"] == standardTaskRevision && in["idempotencyKey"] == key && title == wantTitle {
+			if s.outage != "before" {
+				s.saved.Store(&title)
+			}
+			if s.outage != "" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
 			_, _ = fmt.Fprint(w, `{"data":{"applyCLIWorkChange":"task-one"}}`)
 			return
 		}
-	case n == 4 && read && s.saved.Load() != nil && strings.Contains(body.Query, "getComponent(") && v.ComponentID == "task-one" && v.TeamID == "team-one":
-		_, _ = fmt.Fprintf(w, `{"data":{"getComponent":{"id":"task-one","workspaceId":"workspace-one","componentType":"task","title":%q,"componentMembers":[],"componentLabels":[]}}}`, *s.saved.Load())
+	case n == 4 && read && s.outage != "" && strings.HasPrefix(body.Query, "query CLIWorkReceipt(") && v.WS == "workspace-one" && v.Team == "team-one" && v.Key == "title-"+s.origin+"-"+s.outage:
+		if s.saved.Load() != nil {
+			_, _ = fmt.Fprint(w, `{"data":{"getCLIWorkReceipt":"task-one"}}`)
+		} else {
+			_, _ = fmt.Fprint(w, `{"data":{"getCLIWorkReceipt":null}}`)
+		}
+		return
+	case (n == 4 && s.outage == "" || n == 5 && s.outage != "") && read && strings.Contains(body.Query, "getComponent(") && v.ComponentID == "task-one" && v.TeamID == "team-one":
+		current := "기존 작업 " + s.origin
+		if title := s.saved.Load(); title != nil {
+			current = *title
+		}
+		_, _ = fmt.Fprintf(w, `{"data":{"getComponent":{"id":"task-one","workspaceId":"workspace-one","componentType":"task","title":%q,"componentMembers":[],"componentLabels":[]}}}`, current)
 		return
 	}
 	t.Error("unexpected title operation, grant or revision")
@@ -133,6 +157,15 @@ func verifyStandardTitleEdit(t *testing.T, cli, resource, origin, phase string, 
 		if err != nil || json.Unmarshal(out, &data) != nil || data.Data.Work.ID != "task-one" || data.Data.Work.Title != title || edit.calls.Load() != 4 {
 			t.Fatal("saved title not visible in fresh process")
 		}
+		for _, outage := range []string{"before", "after"} {
+			verifyStandardWriteRecovery(t, cli, origin, outage, active)
+			if now, e := readWindowsSlot("access-" + key); e != nil || !bytes.Equal(now, access) {
+				t.Fatal("unconfirmed write disturbed cached consent")
+			}
+			if now, e := readWindowsSlot(slot); e != nil || !bytes.Equal(now, marker) {
+				t.Fatal("unconfirmed write disturbed protected marker")
+			}
+		}
 		return
 	}
 	if err == nil || result.Error.Code != "AUTH_REQUIRED" || len(result.Warnings) != 1 || result.Warnings[0].Code != "WRITE_CONSENT_REQUIRED" || edit.calls.Load() != 2 || edit.saved.Load() != nil {
@@ -160,5 +193,58 @@ func verifyStandardTitleEdit(t *testing.T, cli, resource, origin, phase string, 
 		if _, e := readWindowsSlot(name); !errors.Is(e, ErrNotFound) {
 			t.Fatal("write fixture not removed")
 		}
+	}
+}
+
+func verifyStandardWriteRecovery(t *testing.T, cli, origin, outage string, active *atomic.Pointer[standardTitleEdit]) {
+	t.Helper()
+	edit := &standardTitleEdit{origin: origin, allowed: true, outage: outage}
+	active.Store(edit)
+	defer active.Store(nil)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	key := "title-" + origin + "-" + outage
+	title := "응답 확인 " + origin + " " + outage
+	selectors := []string{"--profile", "local", "--auth-origin", origin, "--no-input", "--json"}
+	run := func(args ...string) ([]byte, error) {
+		return exec.CommandContext(ctx, cli, append(args, selectors...)...).Output()
+	}
+	out, err := run("work", "update", "RD-22", "--workspace", "workspace-one", "--team-id", "team-one", "--title", title, "--idempotency-key", key, "--return-component-data", "false")
+	var result struct {
+		Error struct {
+			Code       string
+			Retryable  *bool
+			NextAction string `json:"next_action"`
+		}
+		Data *struct{}
+	}
+	// Check the exact safe command. Never run text from a response through a shell.
+	want := "riido work receipt --workspace workspace-one --team-id team-one --idempotency-key " + key + " --json --profile local --auth-origin " + origin + " --no-input"
+	if err == nil || ctx.Err() != nil || json.Unmarshal(out, &result) != nil || result.Error.Code != "UNAVAILABLE" || result.Data != nil ||
+		result.Error.Retryable == nil || *result.Error.Retryable || result.Error.NextAction != want || edit.calls.Load() != 3 {
+		t.Fatal("unconfirmed update must stop and point to the same read-only receipt")
+	}
+	out, err = exec.CommandContext(ctx, cli, strings.Fields(want)[1:]...).Output()
+	var receipt struct {
+		Data struct {
+			Found  *bool
+			WorkID string
+		}
+	}
+	committed := outage == "after"
+	wantID, wantTitle := "", "기존 작업 "+origin
+	if committed {
+		wantID, wantTitle = "task-one", title
+	}
+	if err != nil || json.Unmarshal(out, &receipt) != nil || receipt.Data.Found == nil || *receipt.Data.Found != committed ||
+		receipt.Data.WorkID != wantID || edit.calls.Load() != 4 {
+		t.Fatal("receipt did not match commit state")
+	}
+	out, err = run("work", "get", "task-one", "--team-id", "team-one")
+	var data struct {
+		Data struct{ Work struct{ ID, Title string } }
+	}
+	if err != nil || json.Unmarshal(out, &data) != nil || data.Data.Work.ID != "task-one" || data.Data.Work.Title != wantTitle || edit.calls.Load() != 5 {
+		t.Fatal("fresh read did not match receipt")
 	}
 }

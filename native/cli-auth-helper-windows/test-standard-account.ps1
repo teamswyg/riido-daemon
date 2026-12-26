@@ -77,6 +77,7 @@ function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
     }
     if ($Phase -eq 'upgrade') {
         Write-Host "Standard user on $Arch saved and reread one Korean title per identity with cached synthetic write access."
+        Write-Host "Standard user on $Arch checked receipts and fresh reads after HTTP 503 before and after commit for both identities without replay."
         Write-Host "Standard user on $Arch read the synthetic task under both upgraded identities."
         Write-Host "Standard user on $Arch preserved both access records through HTTP 503, retried once and recovered both identities."
     }
