@@ -61,9 +61,12 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	var outage atomic.Bool
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		var body struct{ Query string }
-		if r.Method != http.MethodPost || r.URL.Path != "/graphql" || json.NewDecoder(r.Body).Decode(&body) != nil || !strings.Contains(body.Query, "getMyAccountInfo") || strings.Contains(body.Query, "mutation") {
-			t.Error("only the synthetic identity read is allowed")
+		var body struct {
+			Query     string
+			Variables struct{ ComponentID, TeamID string }
+		}
+		if r.Method != http.MethodPost || r.URL.Path != "/graphql" || json.NewDecoder(r.Body).Decode(&body) != nil || strings.Contains(body.Query, "mutation") {
+			t.Error("only synthetic reads are allowed")
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -78,11 +81,20 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
+		w.Header().Set("Content-Type", "application/json")
+		if phase == "upgrade" && !outage.Load() && strings.Contains(body.Query, "getComponent(") && body.Variables.ComponentID == "task-one" && body.Variables.TeamID == "team-one" {
+			_, _ = fmt.Fprintf(w, `{"data":{"getComponent":{"id":"task-one","workspaceId":"workspace-one","componentType":"task","title":"기존 작업 %s","componentMembers":[],"componentLabels":[]}}}`, id)
+			return
+		}
+		if !strings.Contains(body.Query, "getMyAccountInfo") {
+			t.Error("unexpected read")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		if outage.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w, `{"data":{"getMyAccountInfo":{"id":"%s","username":"Fixture","email":"fixture@example.test"}}}`, id)
 	})}
 	go func() {
@@ -151,6 +163,10 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			}
 			t.Fatalf("%s: %s identity was not preserved", phase, origin)
 		}
+		if phase == "upgrade" {
+			stage = "work"
+			verifyWindowsTaskRead(t, cli, origin, &calls)
+		}
 		stage = "cleanup"
 		if phase == "rollback" {
 			if _, e = windowsCachedAccess(request{Key: key, Operation: "access-delete"}, nil); e != nil {
@@ -163,7 +179,7 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	}
 	expected := int32(2)
 	if phase == "upgrade" {
-		expected += 4
+		expected += 6
 	}
 	if calls.Load() != expected {
 		t.Fatal("unexpected requests")
@@ -192,5 +208,19 @@ func verifyWindowsAccessDuringOutage(t *testing.T, cli, origin, key string, call
 	}
 	if current, e := readWindowsSlot(slot); e != nil || !bytes.Equal(current, initial) {
 		t.Fatal("temporary outage disturbed the protected record")
+	}
+}
+
+func verifyWindowsTaskRead(t *testing.T, cli, origin string, calls *atomic.Int32) {
+	t.Helper()
+	before := calls.Load()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, filepath.Clean(cli), "work", "get", "task-one", "--team-id", "team-one", "--profile", "local", "--auth-origin", origin, "--no-input", "--json").Output()
+	var result struct {
+		Data struct{ Work struct{ ID, Title string } }
+	}
+	if err != nil || json.Unmarshal(out, &result) != nil || result.Data.Work.ID != "task-one" || result.Data.Work.Title != "기존 작업 "+origin || calls.Load() != before+1 {
+		t.Fatalf("unexpected %s work read after upgrade", origin)
 	}
 }

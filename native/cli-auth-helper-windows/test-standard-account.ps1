@@ -66,7 +66,7 @@ function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
         }
         $message = $output.GetAwaiter().GetResult().Trim()
         if ($child.ExitCode -ne 0 -or $message -cne 'standard-user-ok' -or $errors.GetAwaiter().GetResult()) {
-            if ($message -cmatch '^failed-(identity|profile|registration|command|version|status-[12]|upgrade-probe(?:-(?:user|image|origin|listen|slots|seed|outage|request|cleanup|(?:browser|desktop)-(?:response|offline|auth|unavailable)))?)$') {
+            if ($message -cmatch '^failed-(identity|profile|registration|command|version|status-[12]|upgrade-probe(?:-(?:user|image|origin|listen|slots|seed|outage|work|request|cleanup|(?:browser|desktop)-(?:response|offline|auth|unavailable)))?)$') {
                 throw "$Phase $message"
             }
             throw "Standard account check failed with exit code $($child.ExitCode)."
@@ -76,6 +76,7 @@ function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
         Remove-Item -LiteralPath $check,$test -Force
     }
     if ($Phase -eq 'upgrade') {
+        Write-Host "Standard user on $Arch read the synthetic task under both upgraded identities."
         Write-Host "Standard user on $Arch preserved both access records through HTTP 503, retried once and recovered both identities."
     }
     Write-Host "Standard user on $Arch passed $Phase with browser and Desktop identities without interactive input."
