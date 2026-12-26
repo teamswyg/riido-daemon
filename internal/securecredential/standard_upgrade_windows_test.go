@@ -1,6 +1,7 @@
 package securecredential
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -57,6 +58,7 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 		t.Fatal("cannot reserve the isolated API origin")
 	}
 	var calls atomic.Int32
+	var outage atomic.Bool
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		var body struct{ Query string }
@@ -74,6 +76,10 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 		default:
 			t.Error("unexpected synthetic access grant")
 			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if outage.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -114,6 +120,12 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 				t.Fatal("cannot seed the synthetic grant")
 			}
 		}
+		if phase == "upgrade" {
+			stage = "outage"
+			outage.Store(true)
+			verifyWindowsAccessDuringOutage(t, cli, origin, key, &calls)
+			outage.Store(false)
+		}
 		stage = "request"
 		before := calls.Load()
 		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
@@ -149,7 +161,36 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			}
 		}
 	}
-	if calls.Load() != 2 {
+	expected := int32(2)
+	if phase == "upgrade" {
+		expected += 4
+	}
+	if calls.Load() != expected {
 		t.Fatal("unexpected requests")
+	}
+}
+
+// The next normal read must use the same cached identity in a new process.
+// Neither the fixture nor the CLI should replace credentials on a gateway error.
+func verifyWindowsAccessDuringOutage(t *testing.T, cli, origin, key string, calls *atomic.Int32) {
+	t.Helper()
+	slot := "access-" + key
+	initial, err := readWindowsSlot(slot)
+	if err != nil || len(initial) == 0 {
+		t.Fatal("expected a warm protected access record")
+	}
+	before := calls.Load()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, filepath.Clean(cli), "whoami", "--profile", "local", "--auth-origin", origin, "--no-input", "--json").Output()
+	var result struct {
+		Error struct{ Code string }
+		Data  struct{ Identity struct{ ID string } }
+	}
+	if err == nil || ctx.Err() != nil || json.Unmarshal(output, &result) != nil || result.Error.Code != "UNAVAILABLE" || result.Data.Identity.ID != "" || calls.Load() != before+2 {
+		t.Fatal("expected one retry and temporary unavailability without an identity")
+	}
+	if current, e := readWindowsSlot(slot); e != nil || !bytes.Equal(current, initial) {
+		t.Fatal("temporary outage disturbed the protected record")
 	}
 }
