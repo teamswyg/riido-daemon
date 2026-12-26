@@ -58,8 +58,13 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 		t.Fatal("cannot reserve the isolated API origin")
 	}
 	var calls atomic.Int32
+	var edit atomic.Pointer[standardTitleEdit]
 	var outage atomic.Bool
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if scenario := edit.Load(); scenario != nil {
+			scenario.serve(t, w, r)
+			return
+		}
 		calls.Add(1)
 		var body struct {
 			Query     string
@@ -72,9 +77,9 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 		}
 		var id string
 		switch r.Header.Get("Authorization") {
-		case "Bearer upgrade-browser":
+		case "Bearer " + standardReadToken("browser"):
 			id = "browser"
-		case "Bearer upgrade-desktop":
+		case "Bearer " + standardReadToken("desktop"):
 			id = "desktop"
 		default:
 			t.Error("unexpected synthetic access grant")
@@ -121,7 +126,7 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			}
 			stage = "seed"
 			grant := map[string]any{
-				"session_id": "session-" + origin, "access_token": "upgrade-" + origin, "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(time.Hour),
+				"session_id": "session-" + origin, "access_token": standardReadToken(origin), "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(time.Hour),
 				"binding": map[string]string{"resource": resource, "client_id": "riido-cli", "account_id": origin, "key_fingerprint": strings.Repeat("a", 64), "auth_origin": origin},
 			}
 			raw, e := json.Marshal(map[string]any{"schema_version": "riido-cli-access.v1", "grant": grant})
@@ -167,6 +172,8 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			stage = "work"
 			verifyWindowsTaskRead(t, cli, origin, &calls)
 		}
+		stage = "save"
+		verifyStandardTitleEdit(t, cli, resource, origin, phase, &edit)
 		stage = "cleanup"
 		if phase == "rollback" {
 			if _, e = windowsCachedAccess(request{Key: key, Operation: "access-delete"}, nil); e != nil {
