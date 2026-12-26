@@ -1476,6 +1476,10 @@
         },
         {
           "kind": "paragraph",
+          "text": "When independent Windows reads receive HTTP 401 for the same access token, recheck the short-lived grant under the existing cross-process lock before reopening the protected login. The single allowed read retry may reuse a different valid bearer for the identical bound read session, account, origin, installation, client and API only. Never reuse a rejected or expiring grant, follow a login switch, or replay a mutation. Preserve the protected refresh path when no replacement is available. Exercise simultaneous rejections and a late 401 separately from interactive confirmation and long-term renewal."
+        },
+        {
+          "kind": "paragraph",
           "text": "For a Windows protected refresh, read the bound login and pending device link once under the existing cross-process lock. Within this attempt only, preserve the same session, scope, account, origin and link while saving recovery preparation and the rotated credential. Never retain a transaction across commands. Keep both protected saves and their user-presence checks, stop on cancellation, and retry a pending rotation only from a fresh protected read. A warm access grant requires no protected load. Test counts of store calls separately from interactive Windows prompts."
         },
         {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"runtime"
 	"strings"
 )
 
@@ -43,11 +44,42 @@ func (m *Manager) do(ctx context.Context, request *http.Request, readPOST bool) 
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
 	_ = response.Body.Close()
-	credential, err = m.accessCredential(ctx, credential.AccessToken, credential.SessionID)
+	credential, err = m.afterReadRejection(ctx, credential)
 	if err != nil {
 		return nil, err
 	}
 	return m.send(ctx, request, credential.AccessToken, true)
+}
+
+// Concurrent reads release the grant lock during HTTP. On Windows, another
+// process may have already rotated this login by the time a late 401 arrives.
+// Recheck only the bound short-lived read grant under the same rotation lock.
+func (m *Manager) afterReadRejection(ctx context.Context, old Credential) (Credential, error) {
+	if runtime.GOOS != "windows" || old.SessionID == "" || old.Binding == nil || old.Scope != "read" ||
+		old.TokenType != "Bearer" || len(m.client.config.Scopes) != 1 || m.client.config.Scopes[0] != "read" {
+		return m.accessCredential(ctx, old.AccessToken, old.SessionID)
+	}
+	generation := m.generation.Load()
+	unlock, err := m.lock(ctx)
+	if err != nil {
+		return Credential{}, err
+	}
+	defer unlock()
+	if g, ok := m.cachedAccess(ctx, "", generation); ok {
+		if g.SessionID != old.SessionID || !SameCredentialBinding(old.Binding, g.Binding) {
+			return Credential{}, ErrLoggedOut
+		}
+		if g.AccessToken != old.AccessToken && g.Rejected {
+			return Credential{}, ErrReauthRequired
+		}
+		if g.AccessToken != old.AccessToken && g.Scope == old.Scope && g.TokenType == "Bearer" {
+			if usage := activeUsage.Load(); usage != nil {
+				usage.AccessReused.Store(true)
+			}
+			return g.credential(), nil
+		}
+	}
+	return m.accessCredentialLocked(ctx, old.AccessToken, old.SessionID, generation)
 }
 
 func (m *Manager) send(ctx context.Context, request *http.Request, token string, retry bool) (*http.Response, error) {

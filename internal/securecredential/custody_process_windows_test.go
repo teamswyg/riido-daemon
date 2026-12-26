@@ -157,18 +157,23 @@ func fixtureAccessSlot(t *testing.T, resource, origin string) func(time.Duration
 			}
 			return
 		}
-		grant := map[string]any{
-			"session_id": "test-" + origin, "access_token": "fixture-" + origin, "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(ttl),
-			"binding": map[string]string{"resource": resource, "client_id": "riido-cli", "account_id": origin, "key_fingerprint": strings.Repeat("a", 64), "auth_origin": origin},
-		}
-		raw, err := json.Marshal(map[string]any{"schema_version": "riido-cli-access.v1", "grant": grant})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := windowsCachedAccess(request{Operation: "access-save", Key: key}, raw); err != nil {
+		if err := writeFixtureAccess(resource, origin, "test-"+origin, "fixture-"+origin, ttl); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+func writeFixtureAccess(resource, origin, session, token string, ttl time.Duration) error {
+	grant := map[string]any{
+		"session_id": session, "access_token": token, "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(ttl),
+		"binding": map[string]string{"resource": resource, "client_id": "riido-cli", "account_id": origin, "key_fingerprint": strings.Repeat("a", 64), "auth_origin": origin},
+	}
+	raw, err := json.Marshal(map[string]any{"schema_version": "riido-cli-access.v1", "grant": grant})
+	if err != nil {
+		return err
+	}
+	_, err = windowsCachedAccess(request{Operation: "access-save", Key: fixtureSlotKey(resource, origin)}, raw)
+	return err
 }
 
 func fixtureSlotKey(resource, origin string) string {

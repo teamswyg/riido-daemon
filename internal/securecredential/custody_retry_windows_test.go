@@ -1,0 +1,96 @@
+package securecredential
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// Send a late 401 to a real registered CLI after the test process has
+// exchanged the loopback access item. There is no primary or renewal secret.
+func TestRegisteredWindowsLateRead401(t *testing.T) {
+	cli := os.Getenv("RIIDO_TEST_REGISTERED_CLI")
+	if cli == "" {
+		t.Skip("requires the signed registration fixture")
+	}
+	if os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" || os.Getenv("RUNNER_OS") != "Windows" || installedWindowsImage(cli, "riido.exe") != nil {
+		t.Fatal("requires the disposable Windows registration")
+	}
+	t.Setenv("RIIDO_TEST_REGISTERED_CLI", "")
+	for _, origin := range []string{"browser", "desktop"} {
+		for _, mode := range []string{"same-login", "changed-login"} {
+			t.Run(origin+"/"+mode, func(t *testing.T) {
+				var calls atomic.Int32
+				api := httptest.NewUnstartedServer(nil)
+				resource := "http://" + api.Listener.Addr().String()
+				api.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					n := calls.Add(1)
+					var body struct{ Query string }
+					if r.Method != http.MethodPost || r.URL.Path != "/graphql" || json.NewDecoder(r.Body).Decode(&body) != nil ||
+						!strings.Contains(body.Query, "getMyAccountInfo") || strings.Contains(body.Query, "mutation") {
+						t.Error("unexpected request")
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					if n == 1 && r.Header.Get("Authorization") == "Bearer fixture-"+origin {
+						session := "test-" + origin
+						if mode == "changed-login" {
+							session = "replacement-" + origin
+						}
+						if err := writeFixtureAccess(resource, origin, session, "rotated-"+origin, time.Hour); err != nil {
+							t.Error("could not exchange fixture access")
+							w.WriteHeader(http.StatusBadRequest)
+							return
+						}
+						w.WriteHeader(http.StatusUnauthorized)
+						return
+					}
+					if n != 2 || mode != "same-login" || r.Header.Get("Authorization") != "Bearer rotated-"+origin {
+						t.Error("unexpected retry or identity")
+						w.WriteHeader(http.StatusForbidden)
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = fmt.Fprintf(w, `{"data":{"getMyAccountInfo":{"id":"%s","username":"Fixture","email":"fixture@example.test"}}}`, origin)
+				})
+				api.Start()
+				defer api.Close()
+				t.Setenv("RIIDO_CLI_API_URL", resource)
+				fixtureAccessSlot(t, resource, origin)(time.Hour)
+				ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+				defer cancel()
+				out, err := exec.CommandContext(ctx, filepath.Clean(cli), "whoami", "--profile", "local", "--auth-origin", origin, "--no-input", "--json").Output()
+				var result struct {
+					Data     struct{ Identity struct{ ID string } }
+					Error    struct{ Code string }
+					Warnings []struct{ Code string }
+				}
+				if ctx.Err() != nil || json.Unmarshal(out, &result) != nil {
+					t.Fatal("missing noninteractive result")
+				}
+				if mode == "changed-login" {
+					changed := false
+					for _, warning := range result.Warnings {
+						if warning.Code == "SESSION_CHANGED" {
+							changed = true
+						}
+					}
+					if err == nil || result.Data.Identity.ID != "" || calls.Load() != 1 || result.Error.Code != "AUTH_REQUIRED" || !changed {
+						t.Fatalf("login switch not reported: requests=%d code=%s", calls.Load(), result.Error.Code)
+					}
+				} else if err != nil || result.Data.Identity.ID != origin || calls.Load() != 2 {
+					t.Fatalf("same login was not reused: requests=%d code=%s", calls.Load(), result.Error.Code)
+				}
+			})
+		}
+	}
+}
