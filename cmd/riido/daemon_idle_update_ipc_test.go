@@ -3,10 +3,8 @@ package main
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"io"
-	"runtime"
 	"testing"
 	"time"
 
@@ -17,12 +15,7 @@ import (
 // Exercise the exact line-oriented wire request used by Desktop's
 // requestDaemonIdleShutdown. No real daemon, updater or PID is involved.
 func TestDesktopIdleUpdateIPC(t *testing.T) {
-	var endpoint string
-	if runtime.GOOS == "windows" {
-		endpoint = `\\.\pipe\riido-agentd-test-` + rand.Text()
-	} else {
-		endpoint = daemonSocketPath(t)
-	}
+	endpoint := desktopTestEndpoint(t)
 	listener, cleanup, err := listenDaemonSocket(endpoint)
 	if err != nil {
 		t.Fatal(err)
