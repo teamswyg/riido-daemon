@@ -185,3 +185,83 @@ func TestWindowsRead401Revoked(t *testing.T) {
 		}
 	}
 }
+
+// A replacement cache is enough evidence to stop. Its expiry must not cause
+// the original command to ask for access to the replacement's login.
+func TestWindowsReadRetrySwitch(t *testing.T) {
+	for _, status := range []int{http.StatusUnauthorized, http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
+		for _, mode := range []string{"same", "session", "expired-session", "account", "origin", "installation"} {
+			t.Run(fmt.Sprintf("%d/%s", status, mode), func(t *testing.T) {
+				var calls atomic.Int32
+				var store *cachingStore
+				api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					n := calls.Add(1)
+					if r.URL.Path != "/graphql" || r.Method != http.MethodPost {
+						t.Error("unexpected network operation")
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					if n == 1 {
+						unlock, err := store.Lock(r.Context())
+						if err != nil {
+							t.Error(err)
+							return
+						}
+						defer unlock()
+						next := boundReadFixture("http://" + r.Host)
+						next.AccessToken = "rotated"
+						switch mode {
+						case "session", "expired-session":
+							next.SessionID = "replacement"
+						case "account":
+							next.Binding.AccountID = "replacement"
+						case "origin":
+							next.Binding.AuthOrigin = AuthOriginDesktop
+						case "installation":
+							next.Binding.KeyFingerprint = strings.Repeat("b", 64)
+						}
+						if mode == "expired-session" {
+							next.ExpiresAt = time.Now().Add(-time.Hour)
+						}
+						if err := store.Save(r.Context(), next); err != nil {
+							t.Error(err)
+						}
+						w.Header().Set("Retry-After", "0")
+						w.WriteHeader(status)
+						return
+					}
+					if n != 2 || mode != "same" || r.Header.Get("Authorization") != "Bearer rotated" {
+						t.Error("unexpected retry")
+					}
+					w.WriteHeader(http.StatusOK)
+				}))
+				defer api.Close()
+				c := boundReadFixture(api.URL)
+				grant := c.AccessGrant()
+				store = &cachingStore{fakeStore: newFakeStore(c), grant: &grant}
+				client, err := NewClient(configFor(api))
+				if err != nil {
+					t.Fatal(err)
+				}
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, api.URL+"/graphql", strings.NewReader(`{"query":"query { me { id } }"}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				res, err := NewManager(client, store).DoRead(t.Context(), req)
+				if res != nil {
+					res.Body.Close()
+				}
+				if store.loads != 0 {
+					t.Fatalf("opened protected login %d times", store.loads)
+				}
+				if mode == "same" {
+					if err != nil || res == nil || res.StatusCode != http.StatusOK || calls.Load() != 2 {
+						t.Fatalf("same-login retry: %v, calls=%d", err, calls.Load())
+					}
+				} else if !errors.Is(err, ErrLoggedOut) || res != nil || calls.Load() != 1 {
+					t.Fatalf("login switch: %v, calls=%d", err, calls.Load())
+				}
+			})
+		}
+	}
+}

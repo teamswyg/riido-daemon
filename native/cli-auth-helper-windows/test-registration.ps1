@@ -80,7 +80,7 @@ try {
     }
     $env:RIIDO_TEST_REGISTERED_CLI = $installed
     try {
-        Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsLateRead401$' -Required TestRegisteredWindowsLateRead401
+        Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsLateRead(401|503)$' -Required TestRegisteredWindowsLateRead401,TestRegisteredWindowsLateRead503
         Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsAccessAcrossProcesses$' -Required TestRegisteredWindowsAccessAcrossProcesses
     } finally {
         Remove-Item Env:RIIDO_TEST_REGISTERED_CLI -ErrorAction SilentlyContinue

@@ -15,9 +15,18 @@ import (
 	"time"
 )
 
-// Send a late 401 to a real registered CLI after the test process has
+// Send a late 401 or 503 to a real registered CLI after the test process has
 // exchanged the loopback access item. There is no primary or renewal secret.
 func TestRegisteredWindowsLateRead401(t *testing.T) {
+	testRegisteredWindowsReadRetry(t, http.StatusUnauthorized)
+}
+
+func TestRegisteredWindowsLateRead503(t *testing.T) {
+	testRegisteredWindowsReadRetry(t, http.StatusServiceUnavailable)
+}
+
+func testRegisteredWindowsReadRetry(t *testing.T, status int) {
+	t.Helper()
 	cli := os.Getenv("RIIDO_TEST_REGISTERED_CLI")
 	if cli == "" {
 		t.Skip("requires the signed registration fixture")
@@ -27,7 +36,7 @@ func TestRegisteredWindowsLateRead401(t *testing.T) {
 	}
 	t.Setenv("RIIDO_TEST_REGISTERED_CLI", "")
 	for _, origin := range []string{"browser", "desktop"} {
-		for _, mode := range []string{"same-login", "changed-login"} {
+		for _, mode := range []string{"same-login", "changed-login", "expired-replacement"} {
 			t.Run(origin+"/"+mode, func(t *testing.T) {
 				var calls atomic.Int32
 				api := httptest.NewUnstartedServer(nil)
@@ -43,15 +52,20 @@ func TestRegisteredWindowsLateRead401(t *testing.T) {
 					}
 					if n == 1 && r.Header.Get("Authorization") == "Bearer fixture-"+origin {
 						session := "test-" + origin
-						if mode == "changed-login" {
+						if mode != "same-login" {
 							session = "replacement-" + origin
 						}
-						if err := writeFixtureAccess(resource, origin, session, "rotated-"+origin, time.Hour); err != nil {
+						ttl := time.Hour
+						if mode == "expired-replacement" {
+							ttl = -time.Hour
+						}
+						if err := writeFixtureAccess(resource, origin, session, "rotated-"+origin, ttl); err != nil {
 							t.Error("could not exchange fixture access")
 							w.WriteHeader(http.StatusBadRequest)
 							return
 						}
-						w.WriteHeader(http.StatusUnauthorized)
+						w.Header().Set("Retry-After", "0")
+						w.WriteHeader(status)
 						return
 					}
 					if n != 2 || mode != "same-login" || r.Header.Get("Authorization") != "Bearer rotated-"+origin {
@@ -77,7 +91,7 @@ func TestRegisteredWindowsLateRead401(t *testing.T) {
 				if ctx.Err() != nil || json.Unmarshal(out, &result) != nil {
 					t.Fatal("missing noninteractive result")
 				}
-				if mode == "changed-login" {
+				if mode != "same-login" {
 					changed := false
 					for _, warning := range result.Warnings {
 						if warning.Code == "SESSION_CHANGED" {
