@@ -149,11 +149,12 @@ jobs:
       - name: Verify protected helper private-pipe boundaries without OS credentials
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./internal/standalonecli TestLoginConfirmationRefusalPreservesPreviousSession -Required TestLoginConfirmationRefusalPreservesPreviousSession
           Invoke-NativeGoTest ./internal/securecredential TestPortableHelper -Required TestPortableHelperDenialAndCancellationSendNoInput
       - name: Verify Windows credential lock and authorization launcher boundaries
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
-          Invoke-NativeGoTest ./internal/securecredential 'TestWindowsCredentialLock|TestWindowsCustody' -Required TestWindowsCustodyPrivatePipeIdentity,TestWindowsCustodyRejectedAccessSchema,TestWindowsCustodyRejectionRoundTrip,TestWindowsCustodyRejectsUnregisteredAndUnattended,TestWindowsCustodyCNGRefusesSilentPrivateOperations,TestWindowsCredentialLockProcessKillReleases
+          Invoke-NativeGoTest ./internal/securecredential 'TestWindowsCredentialLock|TestWindowsCustody' -Required TestWindowsCustodyConfirmationCancellation,TestWindowsCustodyPrivatePipeIdentity,TestWindowsCustodyRejectedAccessSchema,TestWindowsCustodyRejectionRoundTrip,TestWindowsCustodyRejectsUnregisteredAndUnattended,TestWindowsCustodyCNGRefusesSilentPrivateOperations,TestWindowsCredentialLockProcessKillReleases
           Invoke-NativeGoTest ./internal/userauth 'TestRolling|TestRejectedWrite|TestLogoutClearsAccessCache|TestWorkspaceUpgradeAndWarmCommands|TestUserPresenceRefusal' -Required TestRollingConcurrentRenewalCycles,TestRollingRejectsCrossScopeAndLogin,TestRejectedWriteWaitsForExplicitRetryAndSharesOneRefresh,TestLogoutClearsAccessCache,TestWorkspaceUpgradeAndWarmCommandsReuseAccessWithoutProtectedReads,TestUserPresenceRefusalPreventsNetworkRequest
           Invoke-NativeGoTest ./cmd/riido 'TestUserSessionPlatformPaths|TestUserAuthorizationLauncher|TestUserDesktopLauncher|TestWindowsAuthorization' -Required TestWindowsAuthorizationNativeAvailabilityWithoutLaunching
       - name: Verify 32-bit credential and launcher boundaries on x64

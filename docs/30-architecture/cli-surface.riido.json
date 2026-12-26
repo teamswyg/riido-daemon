@@ -1460,7 +1460,7 @@
       "blocks": [
         {
           "kind": "paragraph",
-          "text": "RIID-9725. The Windows access cache preserves the optional boolean rejection marker. A rejected bearer is never reused. Only the next explicit command can renew the matching grant. The cache does not accept refresh tokens, recovery secrets or long-lived session credentials. Native tests cover a disposable DPAPI slot and separate simulated renewal cycles. They do not enable Windows rolling renewal or prove user approval."
+          "text": "RIID-9725. The Windows access cache preserves the optional boolean rejection marker. A rejected bearer is never reused. Only the next explicit command can renew the matching grant. The cache does not accept refresh tokens, recovery secrets or long-lived session credentials. Native tests cover a disposable DPAPI slot and separate simulated renewal cycles. They do not enable Windows rolling renewal or prove user approval. Preserve an explicit Windows provider cancellation during key setup, signing or credential access as CANCELLED. Stop that command without retrying the prompt. Silent checks still require explicit silent-context denial. Unknown provider failures remain unavailable."
         },
         {
           "kind": "paragraph",

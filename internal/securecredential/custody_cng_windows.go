@@ -18,6 +18,7 @@ import (
 const (
 	cngSilent        = 0x40
 	cngSilentContext = 0x80090022
+	cngUserCancelled = 0x80090036 // NTE_USER_CANCELLED
 	cngMissing       = 0x80090016
 	cngOAEP          = 4
 )
@@ -114,7 +115,7 @@ func (a *cngAPI) key(name string, sign, create bool) (cngKey, error) {
 		}
 		r, _, _ = a.dll.NewProc("NCryptCreatePersistedKey").Call(a.provider, uintptr(unsafe.Pointer(&k.handle)), uintptr(unsafe.Pointer(wideString(alg))), uintptr(unsafe.Pointer(wideString(name))), 0, 0)
 		if r != 0 {
-			return cngKey{}, ErrUnavailable
+			return cngKey{}, windowsProviderError(uint32(r))
 		}
 		var export uint32
 		policy := cngUI{Version: 1, Flags: 3, Friendly: wideString(title)}
@@ -125,6 +126,10 @@ func (a *cngAPI) key(name string, sign, create bool) (cngKey, error) {
 		}
 		r, _, _ = a.dll.NewProc("NCryptFinalizeKey").Call(k.handle, 0)
 		runtime.KeepAlive(policy)
+		if r != 0 {
+			a.free(k.handle)
+			return cngKey{}, windowsProviderError(uint32(r))
+		}
 	}
 	if r != 0 {
 		return cngKey{}, ErrUnavailable
@@ -150,6 +155,26 @@ func (k cngKey) public() (InstallationPublicKey, error) {
 	return p, err
 }
 
+// Preserve only explicit cancellation. Other provider details stay local.
+func windowsProviderError(status uint32) error {
+	if status == cngUserCancelled {
+		return ErrCancelled
+	}
+	return ErrUnavailable
+}
+
+// Never prompt unless the silent probe was denied for the expected reason.
+// The caller must also verify a second silent denial before releasing output.
+func confirmWindowsOperation(invoke func(uintptr) uint32) error {
+	if invoke(cngSilent) != cngSilentContext {
+		return ErrUnavailable
+	}
+	if status := invoke(0); status != 0 {
+		return windowsProviderError(status)
+	}
+	return nil
+}
+
 // The actual private operation must be refused when silent. Unknown provider
 // failures and providers that silently return private-key output are rejected.
 func (k cngKey) signature(message []byte) ([]byte, error) {
@@ -160,7 +185,10 @@ func (k cngKey) signature(message []byte) ([]byte, error) {
 		r, _, _ := k.api.dll.NewProc("NCryptSignHash").Call(k.handle, 0, uintptr(unsafe.Pointer(&digest[0])), 32, uintptr(unsafe.Pointer(&raw[0])), 64, uintptr(unsafe.Pointer(&size)), flags)
 		return uint32(r)
 	}
-	if sign(cngSilent) != cngSilentContext || sign(0) != 0 || size != 64 {
+	if err := confirmWindowsOperation(sign); err != nil {
+		return nil, err
+	}
+	if size != 64 {
 		return nil, ErrUnavailable
 	}
 	der, err := asn1.Marshal(struct{ R, S *big.Int }{new(big.Int).SetBytes(raw[:32]), new(big.Int).SetBytes(raw[32:])})
@@ -194,7 +222,10 @@ func (k cngKey) rsa(input []byte, decrypt bool) ([]byte, error) {
 		return uint32(r)
 	}
 	if decrypt {
-		if invoke(cngSilent) != cngSilentContext || invoke(0) != 0 || size != 32 {
+		if err := confirmWindowsOperation(invoke); err != nil {
+			return nil, err
+		}
+		if size != 32 {
 			return nil, ErrUnavailable
 		}
 		cleartext := bytes.Clone(result[:size])
@@ -221,7 +252,10 @@ func (k cngKey) confirm() error {
 	}
 	out, err := k.rsa(wrapped, true)
 	defer clear(out)
-	if err != nil || !bytes.Equal(challenge[:], out) {
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(challenge[:], out) {
 		return ErrUnavailable
 	}
 	return nil

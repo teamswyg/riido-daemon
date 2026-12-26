@@ -88,6 +88,9 @@ func windowsCredential(req request, value []byte) (any, error) {
 	defer a.free(key.handle)
 	if req.Operation == "load" {
 		b, err := grantEnvelope(key, slot, blob, true)
+		if errors.Is(err, ErrCancelled) {
+			return nil, ErrCancelled
+		}
 		if err != nil || len(b) == 0 || len(b) > maxValueBytes {
 			return nil, ErrUnavailable
 		}
@@ -176,7 +179,10 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 		return nil, ErrUnavailable
 	}
 	sig, err := key.signature(msg)
-	if err != nil || !time.Unix(proof.ExpiresAt, 0).After(time.Now()) {
+	if err != nil {
+		return nil, err
+	}
+	if !time.Unix(proof.ExpiresAt, 0).After(time.Now()) {
 		return nil, ErrUnavailable
 	}
 	return map[string]string{"algorithm": InstallationKeyAlgorithm, "signature": base64.RawURLEncoding.EncodeToString(sig)}, nil

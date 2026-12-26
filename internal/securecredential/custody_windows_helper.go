@@ -26,9 +26,16 @@ func ServeWindowsCustody() error {
 	if windowsProcessAlive(caller) != nil {
 		return ErrUnavailable
 	}
+	return writeWindowsResponse(os.Stdout, data, err)
+}
+
+func writeWindowsResponse(out io.Writer, data any, err error) error {
 	result := map[string]any{"version": 1, "ok": err == nil}
 	if err != nil {
 		code := "UNAVAILABLE"
+		if errors.Is(err, ErrCancelled) {
+			code = "CANCELLED"
+		}
 		if errors.Is(err, ErrInteractionRequired) {
 			code = "INTERACTION_REQUIRED"
 		}
@@ -39,7 +46,7 @@ func ServeWindowsCustody() error {
 	} else {
 		result["data"] = data
 	}
-	return json.NewEncoder(os.Stdout).Encode(result)
+	return json.NewEncoder(out).Encode(result)
 }
 
 func windowsRequest(input []byte) (any, error) {
