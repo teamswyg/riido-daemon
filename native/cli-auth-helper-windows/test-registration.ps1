@@ -20,6 +20,8 @@ $helper = Join-Path $tmp "riido-cli-auth-helper_windows_${Arch}.exe"
 $cert = $null
 $rootCert = $null
 $installed = $null
+. "$PSScriptRoot/test-upgrade-continuity.ps1"
+$continuityProbe = $null
 try {
     go build -trimpath -buildvcs=true -ldflags "-s -w -X main.binaryVersion=$version" -o $cli ./cmd/riido
     if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
@@ -81,6 +83,18 @@ try {
     $registry = Get-Item -LiteralPath $registration
     $active = $registry.GetValue('Directory')
     if ($active[0] -ne 0 -or $active[1] -ne 1) { throw 'Expected a single versioned registration.' }
+    $continuityProbe = Start-UpgradeContinuity $tmp
+    Assert-UpgradeContinuity $continuityProbe initial
+    & "$PSScriptRoot/test-repeat-install.ps1"
+    & "$PSScriptRoot/test-registration-target.ps1" $expanded $tmp $Arch $cert $pin $registry $installed
+    $again = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
+    if ($again -cne $installed -or [Convert]::ToBase64String($registry.GetValue('Directory')) -cne [Convert]::ToBase64String($active)) {
+        throw 'Repeating registration changed the active CLI path or pins.'
+    }
+    & $installed auth status --json | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Existing CLI stopped working after repeated registration.' }
+    Write-Output 'Repeated registration preserved the active CLI and helper.'
+    Assert-UpgradeContinuity $continuityProbe repeat
     $binary = [Microsoft.Win32.RegistryValueKind]::Binary
     $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Riido\CLI Custody\v1', $true)
     try {
@@ -90,10 +104,15 @@ try {
         $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes((Split-Path -Parent $installed)),$binary)
         & $installed auth status --json | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Legacy registration stopped working.' }
+        Assert-UpgradeContinuity $continuityProbe legacy
         $rejected = $false
         try { & $register -PublisherCertificateSha256 $pin -CliSha256 ('0' * 64) -HelperSha256 $helperHash | Out-Null } catch { $rejected = $true }
         & $installed auth status --json | Out-Null
         if (-not $rejected -or $LASTEXITCODE -ne 0) { throw 'Failed installation disturbed a working legacy registration.' }
+        Assert-UpgradeContinuity $continuityProbe rejected-update
+
+        $shared = & "$PSScriptRoot/test-concurrent-registration.ps1" $register $pin $cliHash $helperHash $registry $installed
+        Assert-UpgradeContinuity $continuityProbe parallel-repeat
 
         # Concurrent administrators publish independently verified directories.
         $alternate = Join-Path $tmp 'alternate'
@@ -134,19 +153,87 @@ try {
             }
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Retired release still accepted using legacy pins.' }
+            # Start the rollback drill on the alternate pair regardless of which job won.
+            $candidate = & $alternateRegister -PublisherCertificateSha256 $pin -CliSha256 $secondCliHash -HelperSha256 $secondHelperHash
+            if ($updates -notcontains $candidate) { $updates += $candidate }
+            if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $secondCliHash) {
+                throw 'Alternate CLI was not installed.'
+            }
+            & "$PSScriptRoot/test-session-path.ps1" $register $installed $candidate
+            Assert-UpgradeContinuity $continuityProbe replacement
+            $beforeRollback = [Convert]::ToBase64String($key.GetValue('Directory'))
+            $rejected = $false
+            try {
+                & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $secondHelperHash | Out-Null
+            } catch { $rejected = $true }
+            & $candidate auth status --json | Out-Null
+            if (-not $rejected -or $LASTEXITCODE -ne 0 -or [Convert]::ToBase64String($key.GetValue('Directory')) -cne $beforeRollback) {
+                throw 'Mismatched rollback disturbed the active pair.'
+            }
+
+            Assert-UpgradeContinuity $continuityProbe rejected-rollback
+            $pins = @{ PublisherCertificateSha256=$pin; CliSha256=$cliHash; HelperSha256=$helperHash }
+            $interrupt = Join-Path $PSScriptRoot 'test-interrupted-registration.ps1'
+            & $interrupt copy $register $pins $registry
+            Assert-UpgradeContinuity $continuityProbe interrupted-copy
+            $restored = & $interrupt publish $register $pins $registry
+            if ($updates -contains $restored -or $installed -eq $restored) { throw 'Rollback reused a retired directory.' }
+            $updates += $restored
+            Assert-UpgradeContinuity $continuityProbe interrupted-publish
+            $retried = & $register @pins
+            if ($retried -cne $restored) { throw 'Retry replaced the already published pair.' }
+            Write-Host 'Retry after interrupted publication reused the working CLI path.'
+            $restoredHelper = Join-Path (Split-Path -Parent $restored) 'riido-cli-auth-helper.exe'
+            if ((Get-FileHash -LiteralPath $restored -Algorithm SHA256).Hash -ne $cliHash -or
+                (Get-FileHash -LiteralPath $restoredHelper -Algorithm SHA256).Hash -ne $helperHash) {
+                throw 'Rollback did not restore both original images.'
+            }
+            & "$PSScriptRoot/test-session-path.ps1" $register $candidate $restored
+            Assert-UpgradeContinuity $continuityProbe restored
+            $finished = $continuityProbe
+            $continuityProbe = $null
+            Stop-UpgradeContinuity $finished
+            $status = & $restored auth status --json | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
+                throw 'Restored CLI did not confirm the empty slot.'
+            }
+            foreach ($retired in (@($installed,$shared) + $updates | Select-Object -Unique)) {
+                if ($retired -eq $restored) { continue }
+                & $retired auth status --json | Out-Null
+                if ($LASTEXITCODE -eq 0) { throw 'A retired CLI became active after rollback.' }
+            }
+            Write-Output 'Rollback rejected mixed pins, restored the original pair and denied retired paths.'
+
+            # A damaged helper pin must not select a stale or partially trusted pair.
+            $priorPath = $env:Path
+            $wrong = $key.GetValue('Directory')
+            $wrong[34] = $wrong[34] -bxor 1
+            $key.SetValue('Directory',$wrong,$binary)
+            $blocked = $false
+            try { & $register -UseRegisteredCli | Out-Null } catch { $blocked = $true }
+            if (-not $blocked -or $priorPath -cne $env:Path) { throw 'Mismatched helper pin changed PATH.' }
             # A malformed new record may never fall back to old, valid pins.
             $key.SetValue('Directory',[byte[]](0,2),$binary)
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
+            & "$PSScriptRoot/test-fresh-shell.ps1" $register $installed -ExpectFailure
+            Write-Host 'Corrupt registration prevented shell startup.'
+            $priorPath = $env:Path
+            $blocked = $false
+            try { & $register -UseRegisteredCli | Out-Null } catch { $blocked = $true }
+            if (-not $blocked -or $priorPath -cne $env:Path) { throw 'Corrupt registration changed PATH.' }
         } finally {
             $jobs | Remove-Job -Force
-            foreach ($image in $updates) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }
+            foreach ($image in (@($shared) + $updates | Select-Object -Unique)) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }
         }
     } finally { $key.Dispose(); $registry.Dispose() }
     & $cli auth status --json | Out-Null
     if ($LASTEXITCODE -eq 0) { throw 'Unregistered copy accessed protected status.' }
     Write-Output 'Signed CLI and helper enrollment, private pipes, empty-slot status, and unregistered-copy denial passed.'
 } finally {
+    if ($continuityProbe) {
+        try { Stop-UpgradeContinuity $continuityProbe } catch { Write-Warning 'Upgrade probe aborted.' }
+    }
     if (Test-Path $registration) { Remove-Item -LiteralPath $registration -Recurse -Force }
     if ($installed) { Remove-Item -LiteralPath (Split-Path -Parent $installed) -Recurse -Force }
     if ($rootCert) { Remove-Item -LiteralPath ("Cert:\LocalMachine\Root\" + $rootCert.Thumbprint) }

@@ -10,14 +10,60 @@ The release operator signs both executables using the organization’s trusted
 Authenticode identity and publishes their **post-signing** SHA-256 digests and
 the signing certificate's SHA-256 fingerprint through a verified release channel.
 From a verified archive, a Windows administrator runs the following once for
-each new release in 64-bit PowerShell 7.1 or later. Replace the three fields with
-the independently obtained values.
+each new release in native 64-bit PowerShell 7.1 or later. Use the x64 package
+on x64 Windows and the ARM64 package on ARM64 Windows. Both executables must
+match the OS, including during rollback. A mismatch leaves the existing
+registration in place. Replace the three fields with the independently obtained
+values.
 
 ```powershell
 .\windows-custody\Register-RiidoCliCustody.ps1 -PublisherCertificateSha256 <certificate> -CliSha256 <cli> -HelperSha256 <helper>
 ```
 
-Run the returned absolute `riido.exe` path with `auth login --browser`. The CLI
+Repeat registration of the same healthy pair preserves its path. Registration
+of a different release returns a new directory. Registration never edits PATH.
+Overlapping installs of the same package reuse one verified path. If another
+installer holds the registration lock for 15 seconds, let it finish and retry
+with the same verified package. No sign-out or account recovery is needed.
+
+### Select the registered CLI in a standard PowerShell terminal
+
+From the verified package directory, run this in the terminal where you will
+use Riido. Use it again in a new terminal or after an upgrade or rollback if
+the old CLI is still first on PATH.
+
+```powershell
+.\windows-custody\Register-RiidoCliCustody.ps1 -UseRegisteredCli
+```
+
+This mode needs no elevation or fingerprint entry. It checks both installed
+files against the administrator's versioned registration before prepending the
+directory to this session's PATH. It leaves profiles and persistent environment
+variables alone. If a shell alias or function hides the CLI, the command
+restores PATH and stops. Use the verified absolute path returned by the
+administrator instead. For legacy registrations keep using the existing path.
+Check an existing login with `riido auth status --json` before considering a
+new login. Changing PATH never resets the account or starts recovery.
+
+### Optional Windows Terminal entry
+
+To start a fresh shell with the current CLI selected, have the administrator
+keep the verified registration script in a stable, administrator-controlled
+directory. Update that copy from the verified package when the selector changes.
+In Windows Terminal create a profile using a command line like the following.
+Use the full paths to your native PowerShell 7 and the verified script.
+
+```text
+"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -File "C:\Program Files\Riido Shell\Register-RiidoCliCustody.ps1" -UseRegisteredCli -OpenShell
+```
+
+Open this profile as a standard user. Each launch checks the registered CLI and
+helper again, including after an update or rollback. If the check fails, no
+child shell starts. Existing terminals keep their original environment.
+The optional shell skips PowerShell profiles and exits with `exit`. Removing
+the Terminal entry leaves the installation and login intact.
+
+For a new login, run the returned absolute `riido.exe` path with `auth login --browser`. The CLI
 and worker authenticate the running peer with the administrator’s installed
 image pins, and each protected operation runs in a bounded helper. The helper
 requires fresh CNG high-protection approval for credential unwrap or P-256
@@ -26,6 +72,11 @@ registry holds encrypted credentials. Sign-out removes the credential record.
 For removal, an administrator removes the registration at
 `HKLM\SOFTWARE\Riido\CLI Custody\v1` and the registered program directory.
 Only the matching registered release can serve credentials. The installer verifies both copies in a fresh directory before publishing their path and both digests in one registry update. An interrupted registration before publication leaves the previous release active. Existing registrations are recognized until the next successful update.
+
+If registration stops during the registry write, the verified directory is
+retained because Windows may already be using it. Retry registration with
+the same verified package and pins. The installer reuses the selected pair
+if publication succeeded. Do not delete folders or reset user logins to retry.
 
 The public signing identity and a release signed with it must be supplied for
 distribution. The unsigned CI archive cannot be registered. Acceptance requires

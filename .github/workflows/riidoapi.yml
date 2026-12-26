@@ -137,11 +137,20 @@ jobs:
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
           Invoke-NativeGoTest ./cmd/riido TestProviderSetup -Required TestProviderSetupInstallAndReadBack,TestProviderSetupHelpIsReadOnly
+          Invoke-NativeGoTest ./cmd/riido TestRunUpdateWindowsPreservesInstall -Required TestRunUpdateWindowsPreservesInstall
       - name: Verify Windows named-pipe daemon status round trip
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
           Invoke-NativeGoTest ./internal/riidoapi TestWindowsNamedPipeClosePreservesBufferedResponse -Required TestWindowsNamedPipeClosePreservesBufferedResponse -Count 20 -Timeout 10m
           Invoke-NativeGoTest ./cmd/riido TestWindowsNamedPipeDaemonStatusRoundTrip -Required TestWindowsNamedPipeDaemonStatusRoundTrip -Count 20 -Timeout 10m
+      - name: Verify Desktop update deferral during execution and result delivery
+        run: |
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./internal/riidoapi '^TestWindowsNamedPipeClientDeadline$' -Required TestWindowsNamedPipeClientDeadline -Count 5
+          Invoke-NativeGoTest ./cmd/riido '^TestDesktopInstallationLinkIPC$' -Required TestDesktopInstallationLinkIPC -Count 5
+          Invoke-NativeGoTest ./cmd/riido '^TestDesktopIdleUpdateIPC$' -Required TestDesktopIdleUpdateIPC -Count 5
+          Invoke-NativeGoTest ./cmd/riido '^TestWindowsIdleStop' -Required TestWindowsIdleStopRequiresPipeRemoval,TestWindowsIdleStopAfterPipeRemoval,TestWindowsIdleStopUncertainPath -Count 3
+          Invoke-NativeGoTest ./internal/agentbridge/supervisor '^TestIdleUpdate' -Required TestIdleUpdateIncludesPreparationAndUndeliveredReports,TestIdleUpdateFencesNewClaimsAtomically,TestIdleUpdateDefersThroughExecutionAndTerminalRetryWithoutNotifications
       - name: Verify Windows context CLI and broker round trip
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1

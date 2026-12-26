@@ -31,7 +31,7 @@ func shutdownIdleDaemon(socket string, timeout time.Duration) error {
 		return fmt.Errorf("daemon stop deferred: idle shutdown unavailable or execution/delivery pending")
 	}
 	_ = conn.Close()
-	if !waitDaemonSocketClosedUntil(socket, deadline) {
+	if !waitIdleDaemonClosedUntil(socket, deadline) {
 		return fmt.Errorf("idle daemon shutdown is still pending")
 	}
 	return nil
