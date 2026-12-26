@@ -78,6 +78,12 @@ try {
     if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
         throw 'Signed normal-entry status did not return a confirmed empty isolated slot.'
     }
+    $env:RIIDO_TEST_REGISTERED_CLI = $installed
+    try {
+        Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsAccessAcrossProcesses$' -Required TestRegisteredWindowsAccessAcrossProcesses
+    } finally {
+        Remove-Item Env:RIIDO_TEST_REGISTERED_CLI -ErrorAction SilentlyContinue
+    }
     $registry = Get-Item -LiteralPath $registration
     $active = $registry.GetValue('Directory')
     if ($active[0] -ne 0 -or $active[1] -ne 1) { throw 'Expected a single versioned registration.' }
