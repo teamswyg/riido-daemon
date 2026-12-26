@@ -16,17 +16,39 @@ func ServeWindowsCustody() error {
 	if err != nil {
 		return err
 	}
-	defer syscall.CloseHandle(caller)
 	input, err := io.ReadAll(io.LimitReader(os.Stdin, maxMessageBytes+1))
 	if err != nil || len(input) > maxMessageBytes {
+		_ = syscall.CloseHandle(caller)
 		return ErrUnavailable
 	}
 	defer clear(input)
 	data, err := windowsRequest(input)
-	if windowsProcessAlive(caller) != nil {
+	aliveErr := windowsProcessAlive(caller)
+	closeErr := syscall.CloseHandle(caller)
+	if aliveErr != nil {
 		return ErrUnavailable
 	}
+	if closeErr != nil && err == nil {
+		var req request
+		if json.Unmarshal(input, &req) != nil {
+			return ErrUnavailable
+		}
+		windowsCleanupFailure(req.Operation, &data, &err)
+	}
 	return writeWindowsResponse(os.Stdout, data, err)
+}
+
+// Never report a successful read or proof after cleanup failed. Preserve an
+// earlier refusal and the result of writes already committed by the helper.
+func windowsCleanupFailure(operation string, data *any, err *error) {
+	if *err != nil {
+		return
+	}
+	switch operation {
+	case "save", "delete", "access-save", "access-delete", "installation-key":
+		return
+	}
+	*data, *err = nil, ErrUnavailable
 }
 
 func writeWindowsResponse(out io.Writer, data any, err error) error {

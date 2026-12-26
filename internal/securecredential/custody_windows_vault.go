@@ -58,7 +58,7 @@ func windowsCredential(req request, value []byte) (any, error) {
 	return windowsCredentialWithProvider(req, value, openCNG)
 }
 
-func windowsCredentialWithProvider(req request, value []byte, openProvider func() (*cngAPI, error)) (any, error) {
+func windowsCredentialWithProvider(req request, value []byte, openProvider func() (*cngAPI, error)) (result any, err error) {
 	slot := "grant-" + req.Key
 	blob, readErr := readWindowsSlot(slot)
 	missing := errors.Is(readErr, ErrNotFound)
@@ -80,7 +80,7 @@ func windowsCredentialWithProvider(req request, value []byte, openProvider func(
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(a.provider)
+	defer a.release(a.provider, req.Operation, &result, &err)
 	if req.Operation == "installation-key" || req.Operation == "installation-proof" {
 		return windowsInstallation(a, req, value)
 	}
@@ -89,7 +89,7 @@ func windowsCredentialWithProvider(req request, value []byte, openProvider func(
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(key.handle)
+	defer a.release(key.handle, req.Operation, &result, &err)
 	if req.Operation == "load" {
 		b, err := grantEnvelope(key, slot, blob, true)
 		if errors.Is(err, ErrCancelled) {
@@ -119,7 +119,7 @@ func windowsCredentialWithProvider(req request, value []byte, openProvider func(
 	return nil, ErrUnavailable
 }
 
-func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
+func windowsInstallation(a *cngAPI, req request, value []byte) (result any, err error) {
 	slot := "installation-" + req.Key
 	var proof InstallationProof
 	switch req.Operation {
@@ -150,7 +150,7 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(key.handle)
+	defer a.release(key.handle, req.Operation, &result, &err)
 	pub, err := key.public()
 	if err != nil || (!missing && !bytes.Equal(expected, []byte(pub.KeyFingerprint))) {
 		return nil, ErrUnavailable

@@ -37,6 +37,7 @@ func custodySystemDLL(name string) (*syscall.LazyDLL, error) {
 	}
 	return syscall.NewLazyDLL(filepath.Join(syscall.UTF16ToString(buf[:n]), name)), nil
 }
+
 func openCNG() (*cngAPI, error) {
 	dll, err := custodySystemDLL("ncrypt.dll")
 	if err != nil {
@@ -53,9 +54,17 @@ func openCNG() (*cngAPI, error) {
 	return api, nil
 }
 
-func (a *cngAPI) free(h uintptr) {
-	if h != 0 {
-		a.dll.NewProc("NCryptFreeObject").Call(h)
+func (a *cngAPI) free(h uintptr) bool {
+	if h == 0 {
+		return true
+	}
+	status, _, _ := a.dll.NewProc("NCryptFreeObject").Call(h)
+	return status == 0
+}
+
+func (a *cngAPI) release(h uintptr, operation string, data *any, err *error) {
+	if !a.free(h) {
+		windowsCleanupFailure(operation, data, err)
 	}
 }
 

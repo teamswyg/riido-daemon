@@ -7,17 +7,17 @@ import (
 	"unsafe"
 )
 
-func openExistingWindowsKey(req request, value, expected []byte) (any, error) {
+func openExistingWindowsKey(req request, value, expected []byte) (result any, err error) {
 	a, err := openCNG()
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(a.provider)
+	defer a.release(a.provider, req.Operation, &result, &err)
 	key, err := a.key("Riido.CLI.Installation.v1."+req.Key, true, false)
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(key.handle)
+	defer a.release(key.handle, req.Operation, &result, &err)
 	pub, err := key.public()
 	if err != nil {
 		return nil, err
