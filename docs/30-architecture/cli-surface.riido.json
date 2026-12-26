@@ -1480,7 +1480,7 @@
         },
         {
           "kind": "paragraph",
-          "text": "For a Windows protected refresh, read the bound login and pending device link once under the existing cross-process lock. Within this attempt only, preserve the same session, scope, account, origin and link while saving recovery preparation and the rotated credential. Never retain a transaction across commands. Keep both protected saves and their user-presence checks, stop on cancellation, and retry a pending rotation only from a fresh protected read. A warm access grant requires no protected load. Test counts of store calls separately from interactive Windows prompts."
+          "text": "When a Windows workspace write or agent execution is rejected, mark only the matching cached grant. If the cache is absent, load the protected grant once under its slot lock. Expire only the matching access token using the same protected save, preserving the refresh grant and pending recovery. Never replay the mutation or renew on rejection. Leave a replacement session untouched and propagate cancellation. For a Windows protected refresh, read the bound login and pending device link once under the existing cross-process lock. Within this attempt only, preserve the same session, scope, account, origin and link while saving recovery preparation and the rotated credential. Never retain a transaction across commands. Keep both protected saves and their user-presence checks, stop on cancellation, and retry a pending rotation only from a fresh protected read. A warm access grant requires no protected load. Test counts of store calls separately from interactive Windows prompts."
         },
         {
           "kind": "paragraph",
