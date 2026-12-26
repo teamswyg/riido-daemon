@@ -57,6 +57,10 @@ func grantEnvelope(key cngKey, slot string, value []byte, opening bool) ([]byte,
 }
 
 func windowsCredential(req request, value []byte) (any, error) {
+	return windowsCredentialWithProvider(req, value, openCNG)
+}
+
+func windowsCredentialWithProvider(req request, value []byte, openProvider func() (*cngAPI, error)) (any, error) {
 	slot := "grant-" + req.Key
 	blob, readErr := readWindowsSlot(slot)
 	missing := errors.Is(readErr, ErrNotFound)
@@ -69,10 +73,12 @@ func windowsCredential(req request, value []byte) (any, error) {
 	if !req.Interactive {
 		return nil, ErrInteractionRequired
 	}
-	if req.Operation == "load" && missing {
+	// An empty repair or login slot has no protected material to delete.
+	// Do not create a persistent CNG key just to confirm a no-op.
+	if missing && (req.Operation == "load" || req.Operation == "delete") {
 		return map[string]bool{"present": false}, nil
 	}
-	a, err := openCNG()
+	a, err := openProvider()
 	if err != nil {
 		return nil, err
 	}

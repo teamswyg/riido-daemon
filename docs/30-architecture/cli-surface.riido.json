@@ -1464,6 +1464,10 @@
         },
         {
           "kind": "paragraph",
+          "text": "On explicit Windows logout, check for the selected origin's primary credential under its existing lock. If absent, clear any remaining short-lived DPAPI access for that origin before reporting success. Do not create a protection key or request a confirmation to delete a missing item. Existing protected credentials and pending repair records still require normal authorization. A failed status check or local cleanup must not report successful deletion. Preserve the other origin and installation keys. Test both origins with an isolated loopback server and disposable account grants, without real approval."
+        },
+        {
+          "kind": "paragraph",
           "text": "For an explicit Windows login replacement, read the prior protected login once under the same cross-process lock as the commit. Retain the normal approval and protected write. Never transfer the old session or pending device link to the replacement. Revoke the prior grant only after a successful commit and only for distinct tokens. On cancellation, stop without revocation or another prompt. An ordinary update must not initiate a login."
         },
         {

@@ -96,17 +96,49 @@ func TestRegisteredWindowsAccessAcrossProcesses(t *testing.T) {
 	desktop(0)
 	read("desktop", false)
 	t.Log("Six isolated account reads succeeded. Three expired or missing grants stopped before any request.")
+	browser(time.Hour)
+	desktop(time.Hour)
+	read("browser", true)
+	read("desktop", true)
+	logout := func(origin string) {
+		t.Helper()
+		before := calls.Load()
+		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, filepath.Clean(cli), "auth", "logout", "--profile", "local", "--auth-origin", origin, "--no-input", "--json")
+		raw, err := cmd.Output()
+		var result struct {
+			Data struct {
+				LoggedOut  bool   `json:"logged_out"`
+				AuthOrigin string `json:"auth_origin"`
+				Credential string `json:"user_credential"`
+			}
+			Error struct{ Code string }
+		}
+		if json.Unmarshal(raw, &result) != nil || err != nil || !result.Data.LoggedOut || result.Data.AuthOrigin != origin || result.Data.Credential != "absent" || calls.Load() != before {
+			t.Fatalf("%s local logout failed (exit %v, code %s, requests %d)", origin, err, result.Error.Code, calls.Load()-before)
+		}
+		if _, err := readWindowsSlot("access-" + fixtureSlotKey(api.URL, origin)); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s access slot was not removed", origin)
+		}
+		read(origin, false)
+	}
+	logout("browser")
+	logout("browser")
+	read("desktop", true)
+	browser(time.Hour)
+	logout("desktop")
+	read("browser", true)
+	logout("browser")
+	read("desktop", false)
+	t.Log("Orphaned access cleared across CLI processes for both origins. Repeated logout preserved the other login.")
 }
 
 // Stage only short-lived synthetic access records for the ephemeral loopback
 // site. The registered CLI has to find them using its normal key derivation.
 func fixtureAccessSlot(t *testing.T, resource, origin string) func(time.Duration) {
 	t.Helper()
-	prefix := "riido-cli:"
-	if origin == "desktop" {
-		prefix = "riido-cli-desktop:"
-	}
-	key := fmt.Sprintf("%x", sha256.Sum256([]byte(prefix+resource)))
+	key := fixtureSlotKey(resource, origin)
 	for _, name := range []string{"access-", "grant-", "session-"} {
 		if _, err := readWindowsSlot(name + key); !errors.Is(err, ErrNotFound) {
 			t.Fatal("expected a fresh fixture slot")
@@ -136,5 +168,34 @@ func fixtureAccessSlot(t *testing.T, resource, origin string) func(time.Duration
 		if _, err := windowsCachedAccess(request{Operation: "access-save", Key: key}, raw); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func fixtureSlotKey(resource, origin string) string {
+	prefix := "riido-cli:"
+	if origin == "desktop" {
+		prefix = "riido-cli-desktop:"
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(prefix+resource)))
+}
+
+func TestWindowsCustodyMissingDelete(t *testing.T) {
+	key := fixtureSlotKey(t.TempDir(), "browser")
+	if _, err := readWindowsSlot("grant-" + key); !errors.Is(err, ErrNotFound) {
+		t.Fatal("expected an empty test slot")
+	}
+	noPrompt := func() (*cngAPI, error) {
+		t.Fatal("empty slot opened the protected key provider")
+		return nil, ErrUnavailable
+	}
+	req := request{Key: key, Operation: "delete"}
+	if _, err := windowsCredentialWithProvider(req, nil, noPrompt); !errors.Is(err, ErrInteractionRequired) {
+		t.Fatal("noninteractive protected delete must still be refused")
+	}
+	req.Interactive = true
+	result, err := windowsCredentialWithProvider(req, nil, noPrompt)
+	state, ok := result.(map[string]bool)
+	if err != nil || !ok || len(state) != 1 || state["present"] {
+		t.Fatal("empty slot did not return absent", err)
 	}
 }
