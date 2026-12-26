@@ -57,8 +57,40 @@ try {
     }
     if ((Get-Content -LiteralPath (Join-Path $expanded 'VERSION') -Raw).Trim() -cne $version) { throw 'Wrong packaged version.' }
     $register = Join-Path $expanded 'windows-custody/Register-RiidoCliCustody.ps1'
+    # Test certificates have no trusted timestamp. The release check must
+    # return nothing, even when the caller asks for installer parameters.
+    $archive = Join-Path $outDir ("riido-daemon_windows_" + $Arch + ".zip")
+    $approved = @{
+        Archive = $archive
+        ArchiveSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+        RegistrationSha256 = (Get-FileHash -LiteralPath $register -Algorithm SHA256).Hash
+        PublisherCertificateSha256 = $pin
+        Version = $version
+        Revision = $revision
+        Arch = $Arch
+    }
+    $rejected = $false
+    try {
+        & "$PSScriptRoot/Test-RiidoReleaseZip.ps1" @approved -RegistrationParameters |
+            ForEach-Object { throw 'Unexpected verifier output for a test archive.' }
+    } catch {
+        if ($_.Exception.Message -cne 'Signature or publisher mismatch') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected -or (Test-Path $registration)) { throw 'Release check accepted or installed a test archive.' }
+
+    # Exercise the mapper and installer separately with the isolated CI pair.
+    . "$PSScriptRoot/WindowsEvidence.ps1"
+    . "$PSScriptRoot/release-archive.ps1"
+    $fixtureManifest = Import-PowerShellDataFile -LiteralPath (Join-Path $expanded 'WINDOWS_RELEASE.psd1')
+    $fixtureImages = @{'riido.exe'=$cliHash; 'riido-cli-auth-helper.exe'=$helperHash}
+    $fixturePins = Get-RiidoRegistrationParameters $pin $fixtureImages $fixtureManifest $Arch $version $revision
+    if ($fixturePins -isnot [hashtable] -or $fixturePins.Count -ne 3 -or
+        $fixturePins.PublisherCertificateSha256 -cne $pin -or $fixturePins.CliSha256 -cne $cliHash -or
+        $fixturePins.HelperSha256 -cne $helperHash) { throw 'Wrong registration parameters.' }
+    Write-Output "Untimestamped archive rejected. Ephemeral registration parameters matched on $Arch."
     Write-Output "Registering the verified package on native $Arch."
-    $installed = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
+    $installed = & $register @fixturePins
     if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne $cliHash) {
         throw 'Registered CLI differs from the verified image.'
     }

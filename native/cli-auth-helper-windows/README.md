@@ -68,3 +68,52 @@ not suitable for the required user-presence boundary.
 - [Silent signing](https://learn.microsoft.com/en-us/windows/win32/api/ncrypt/nf-ncrypt-ncryptsignhash)
 - [Key creation without overwrite](https://learn.microsoft.com/en-us/windows/win32/api/ncrypt/nf-ncrypt-ncryptcreatepersistedkey)
 - [Deletion and handle lifetime](https://learn.microsoft.com/en-us/windows/win32/api/ncrypt/nf-ncrypt-ncryptdeletekey)
+
+## Hand off a verified ZIP to a Windows administrator
+
+Use a trusted checkout of this release verifier. For each new release and each
+rollback, obtain the approved ZIP and registration script SHA-256 values,
+publisher certificate fingerprint, architecture, version and commit from the
+release operator independently of the download. Use the local path to the
+downloaded archive for `Archive`. Only use an elevated native PowerShell session
+for an approved installation. Run both steps in that same session.
+
+The default check reports success as text. To avoid manually copying three
+digests into the administrator command, request a parameter map instead.
+The check only examines files in a temporary directory. It cannot install a
+release, authorize an update or change the selected CLI.
+
+```powershell
+$pins = $null
+$approved = @{
+    Archive = $downloadedZip
+    ArchiveSha256 = $approvedZipHash
+    RegistrationSha256 = $approvedScriptHash
+    PublisherCertificateSha256 = $approvedPublisher
+    Arch = $approvedArch  # amd64 or arm64
+    Version = $approvedVersion
+    Revision = $approvedCommit
+}
+$pins = & .\native\cli-auth-helper-windows\Test-RiidoReleaseZip.ps1 @approved -RegistrationParameters
+```
+
+Stop on any error. Keep the map in this shell only. After approval, check that
+the device is idle and no results are being delivered. If status is unknown,
+defer registration. Use the independently verified, extracted package in an
+administrator-controlled folder. In native, elevated PowerShell, verify the
+registration script again before the separate installation step. Use a fresh
+check for every package, including a rollback. Never register one image alone.
+
+```powershell
+if ($pins -isnot [hashtable] -or $pins.Count -ne 3) { throw 'Verify this ZIP first.' }
+$scriptPath = Join-Path $packageDirectory 'windows-custody/Register-RiidoCliCustody.ps1'
+try {
+    if ((Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256 -ErrorAction Stop).Hash -ne $approved.RegistrationSha256) {
+        throw 'Unexpected registration script.'
+    }
+    & $scriptPath @pins
+} finally { $pins = $null }
+```
+
+The installer verifies the copied executables again. Use the registered CLI as
+a standard user and check the existing login before considering recovery.

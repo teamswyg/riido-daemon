@@ -7,7 +7,8 @@ param(
   [Parameter(Mandatory)][ValidateSet('amd64','arm64')][string]$Arch,
   [Parameter(Mandatory)][ValidatePattern('^v[0-9][0-9A-Za-z.+_-]*$')][string]$Version,
   [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Revision,
-  [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PublisherCertificateSha256
+  [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PublisherCertificateSha256,
+  [switch]$RegistrationParameters
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -54,13 +55,15 @@ try {
       }
       $pins[$name]=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
     }
-    $record=@{CliSha256=$pins['riido.exe'];HelperSha256=$pins['riido-cli-auth-helper.exe']}
     $manifest=Import-PowerShellDataFile -LiteralPath (Join-Path $PackageDirectory 'WINDOWS_RELEASE.psd1')
-    Confirm-RiidoRecord $record $manifest $Arch $Version $Revision
+    $verified = Get-RiidoRegistrationParameters $PublisherCertificateSha256 $pins $manifest $Arch $Version $Revision
     foreach ($name in $pins.Keys) {
       if ((Get-FileHash -LiteralPath (Join-Path $PackageDirectory $name) -Algorithm SHA256).Hash -ne $pins[$name]) {
         throw 'Input changed during validation'
       }
     }
-    Write-Output 'Verified publisher and signed release pair'
 } finally { Remove-Item -LiteralPath $PackageDirectory -Recurse -Force }
+
+# Return no digests until the last check and temporary directory cleanup succeed.
+if ($RegistrationParameters) { return $verified }
+Write-Output 'Verified publisher and signed release pair'
