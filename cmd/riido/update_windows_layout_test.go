@@ -22,7 +22,7 @@ func TestRunUpdateWindowsPreservesInstall(t *testing.T) {
 					if layout == "unix-name-control" {
 						exe = filepath.Join(root, "riido")
 					}
-					if err := os.MkdirAll(filepath.Dir(exe), 0700); err != nil {
+					if err := os.MkdirAll(filepath.Dir(exe), 0o700); err != nil {
 						t.Fatal(err)
 					}
 					if layout != "unix-name-control" {
@@ -41,7 +41,7 @@ func TestRunUpdateWindowsPreservesInstall(t *testing.T) {
 						files[filepath.Join(filepath.Dir(exe), "riido-cli-auth-helper.exe")] = []byte("helper-fixture")
 					}
 					for p, b := range files {
-						if err := os.WriteFile(p, b, 0600); err != nil {
+						if err := os.WriteFile(p, b, 0o600); err != nil {
 							t.Fatal(err)
 						}
 					}
