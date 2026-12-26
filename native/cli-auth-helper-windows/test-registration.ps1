@@ -10,8 +10,6 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
 }
 . "$PSScriptRoot/native-checks.ps1"
 Assert-NativeWindows $Arch
-$registration = 'HKLM:\SOFTWARE\Riido\CLI Custody\v1'
-if (Test-Path $registration) { throw 'Existing installation. Fixture refused.' }
 function Assert-RiidoDoctor([string]$Image, [bool]$Registered) {
     $report = & $Image doctor --json | ConvertFrom-Json
     $expectedExit = if ($Registered) { 0 } else { 6 }
@@ -28,6 +26,8 @@ function Assert-RiidoDoctor([string]$Image, [bool]$Registered) {
     if ($report.data.checks.name -contains 'helper_signature') { throw 'Registration is not fresh signature verification.' }
 }
 
+$registration = 'HKLM:\SOFTWARE\Riido\CLI Custody\v1'
+if (Test-Path $registration) { throw 'Existing installation. Fixture refused.' }
 $tmp = New-TemporaryFile
 Remove-Item -LiteralPath $tmp
 New-Item -Type Directory -Path $tmp | Out-Null
@@ -113,8 +113,6 @@ try {
         $key.SetValue('riido.exe',[Convert]::FromHexString($cliHash),$binary)
         $key.SetValue('riido-cli-auth-helper.exe',[Convert]::FromHexString($helperHash),$binary)
         $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes((Split-Path -Parent $installed)),$binary)
-        & $installed auth status --json | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'Legacy registration stopped working.' }
         Assert-RiidoDoctor $installed $true
         foreach ($file in @('riido.exe','riido-cli-auth-helper.exe')) {
             $original = $key.GetValue($file)
@@ -123,6 +121,8 @@ try {
                 Assert-RiidoDoctor $installed $false
             } finally { $key.SetValue($file,$original,$binary) }
         }
+        & $installed auth status --json | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Legacy registration stopped working.' }
         $rejected = $false
         try { & $register -PublisherCertificateSha256 $pin -CliSha256 ('0' * 64) -HelperSha256 $helperHash | Out-Null } catch { $rejected = $true }
         & $installed auth status --json | Out-Null
@@ -170,10 +170,10 @@ try {
             if ($LASTEXITCODE -eq 0) { throw 'Retired release still accepted using legacy pins.' }
             # A malformed new record may never fall back to old, valid pins.
             $key.SetValue('Directory',[byte[]](0,2),$binary)
-            & $installed auth status --json | Out-Null
-            if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
             Assert-RiidoDoctor $selected $false
             Write-Output "Doctor verified current, legacy, copied, mismatched, retired and corrupt installations on $Arch."
+            & $installed auth status --json | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
         } finally {
             $jobs | Remove-Job -Force
             foreach ($image in $updates) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }
