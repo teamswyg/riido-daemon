@@ -8,6 +8,29 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitProcess) { throw 'Use native 64-bit PowerShell.' }
+# Reuse only an intact pair that was already published by this installer.
+# A malformed or older record is not a shortcut around normal registration.
+function Find-MatchingInstallation {
+    param($Record, [string]$Root, [hashtable]$Pins)
+    if ($Record -isnot [byte[]] -or $Record.Length -le 66 -or $Record[0] -ne 0 -or $Record[1] -ne 1) { return }
+    if ([Convert]::ToHexString($Record,2,32) -ne $Pins['riido.exe'] -or
+        [Convert]::ToHexString($Record,34,32) -ne $Pins['riido-cli-auth-helper.exe']) { return }
+    try {
+        $dir = [Text.UTF8Encoding]::new($false,$true).GetString($Record,66,$Record.Length-66)
+        if ([IO.Path]::GetDirectoryName($dir) -ne $Root -or
+            [IO.Path]::GetFileName($dir) -cnotmatch '^Riido CLI Custody [0-9a-f]{32}\z') { return }
+        $folderInfo = Get-Item -LiteralPath $dir -ErrorAction Stop
+        if (-not $folderInfo.PSIsContainer -or ($folderInfo.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+        foreach ($name in $Pins.Keys) {
+            $file = Join-Path $dir $name
+            $item = Get-Item -LiteralPath $file -ErrorAction Stop
+            if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $Pins[$name]) { return }
+        }
+        return (Join-Path $dir 'riido.exe')
+    } catch { return }
+}
+
 $programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
 $source = Split-Path -Parent $PSScriptRoot
 # A fresh directory under Program Files inherits the administrator-owned ACL.
@@ -33,6 +56,13 @@ try {
                        [Convert]::FromHexString($HelperSha256) + [Text.Encoding]::UTF8.GetBytes($folder))
     $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\Riido\CLI Custody\v1')
     try {
+        # Both incoming signatures and hashes have passed. Do not retire an
+        # identical installation that existing shells and active work rely on.
+        $current = $key.GetValue('Directory', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $existing = Find-MatchingInstallation $current $programs $names
+        if ($existing) {
+            return $existing
+        }
         $key.SetValue('Directory',$record,[Microsoft.Win32.RegistryValueKind]::Binary)
         $published = $true
         $key.Flush()

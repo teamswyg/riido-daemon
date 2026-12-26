@@ -17,7 +17,13 @@ the independently obtained values.
 .\windows-custody\Register-RiidoCliCustody.ps1 -PublisherCertificateSha256 <certificate> -CliSha256 <cli> -HelperSha256 <helper>
 ```
 
-Run the returned absolute `riido.exe` path with `auth login --browser`. The CLI
+If you repeat registration of an unchanged, healthy pair, the script returns
+the existing path. When a different pair is installed, use the returned path
+and check that any PATH entry points to the new directory. The script never
+changes PATH, resets the login or starts recovery. Check an existing login
+with `auth status --json` before considering a new login.
+
+For a new login, run the returned absolute `riido.exe` path with `auth login --browser`. The CLI
 and worker authenticate the running peer with the administrator’s installed
 image pins, and each protected operation runs in a bounded helper. The helper
 requires fresh CNG high-protection approval for credential unwrap or P-256
