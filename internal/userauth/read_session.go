@@ -123,7 +123,7 @@ func (s *sessionReadClient) DoRead(ctx context.Context, request *http.Request) (
 	if err != nil {
 		return nil, err
 	}
-	response, err := s.send(ctx, request, credential.AccessToken, false)
+	response, err := s.send(ctx, request, credential, false)
 	if err == nil && request.Method == http.MethodPost {
 		retry, err := waitForReadRetry(ctx, response)
 		if err != nil {
@@ -134,7 +134,7 @@ func (s *sessionReadClient) DoRead(ctx context.Context, request *http.Request) (
 			if err != nil {
 				return nil, err
 			}
-			return s.send(ctx, request, credential.AccessToken, true)
+			return s.send(ctx, request, credential, true)
 		}
 	}
 	if err != nil || response.StatusCode != http.StatusUnauthorized {
@@ -146,16 +146,22 @@ func (s *sessionReadClient) DoRead(ctx context.Context, request *http.Request) (
 	if err != nil {
 		return nil, err
 	}
-	return s.send(ctx, request, credential.AccessToken, true)
+	return s.send(ctx, request, credential, true)
 }
 
-func (s *sessionReadClient) send(ctx context.Context, request *http.Request, token string, retry bool) (*http.Response, error) {
-	response, err := s.manager.send(ctx, request, token, retry)
+func (s *sessionReadClient) send(ctx context.Context, request *http.Request, sent Credential, retry bool) (*http.Response, error) {
+	response, err := s.manager.send(ctx, request, sent.AccessToken, retry)
 	if s.manager.generation.Load() != s.generation {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
 		}
 		return nil, ErrLoggedOut
+	}
+	if err == nil && response.StatusCode == http.StatusUnauthorized && s.manager.boundWindowsRead(sent) {
+		if markErr := s.manager.markReadDeniedLocked(ctx, sent); markErr != nil {
+			_ = response.Body.Close()
+			return nil, markErr
+		}
 	}
 	return response, err
 }

@@ -89,9 +89,9 @@ func (m *Manager) RejectWorkspaceWrite(ctx context.Context, rejected Credential)
 			return nil
 		}
 	}
-	// Older helpers may have no access cache. Expire just the access
-	// credential, preserving any in-flight refresh recovery secret.
-	current, err := m.store.Load(ctx)
+	// Without a cache, expire just the access token. Keep pending recovery
+	// under the same lock without reopening the Windows protected record.
+	current, save, err := m.loadForRotationLocked(ctx)
 	if errors.Is(err, ErrNotAuthenticated) {
 		return nil
 	}
@@ -102,7 +102,7 @@ func (m *Manager) RejectWorkspaceWrite(ctx context.Context, rejected Credential)
 		return nil
 	}
 	current.ExpiresAt = time.Now()
-	if err := m.store.Save(ctx, current); err != nil {
+	if err := save(ctx, current); err != nil {
 		return storageError(err)
 	}
 	return nil

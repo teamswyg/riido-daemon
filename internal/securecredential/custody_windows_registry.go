@@ -19,13 +19,16 @@ func registryBinary(root syscall.Handle, path, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer syscall.RegCloseKey(key)
 	// Read the type, size and payload in one query so activation between a
 	// size probe and data read cannot transiently break the previous release.
 	b := make([]byte, maxMessageBytes)
 	size := uint32(len(b))
 	var kind uint32
-	if err := syscall.RegQueryValueEx(key, wideString(name), nil, &kind, &b[0], &size); err != nil {
+	err = syscall.RegQueryValueEx(key, wideString(name), nil, &kind, &b[0], &size)
+	if closeErr := syscall.RegCloseKey(key); closeErr != nil {
+		return nil, ErrUnavailable
+	}
+	if err != nil {
 		return nil, err
 	}
 	if kind != syscall.REG_BINARY || size == 0 || size > uint32(len(b)) {
@@ -36,16 +39,20 @@ func registryBinary(root syscall.Handle, path, name string) ([]byte, error) {
 
 func setRegistryBinary(name string, data []byte) error {
 	var key syscall.Handle
-	security := syscall.MustLoadDLL("advapi32.dll")
-	defer security.Release()
+	security, err := custodySystemDLL("advapi32.dll")
+	if err != nil || security.Load() != nil {
+		return ErrUnavailable
+	}
 	var disposition uint32
-	r, _, _ := security.MustFindProc("RegCreateKeyExW").Call(syscall.HKEY_CURRENT_USER, uintptr(unsafe.Pointer(wideString(windowsCustodyData))), 0, 0, 0, 0x0102, 0, uintptr(unsafe.Pointer(&key)), uintptr(unsafe.Pointer(&disposition)))
+	r, _, _ := security.NewProc("RegCreateKeyExW").Call(syscall.HKEY_CURRENT_USER, uintptr(unsafe.Pointer(wideString(windowsCustodyData))), 0, 0, 0, 0x0102, 0, uintptr(unsafe.Pointer(&key)), uintptr(unsafe.Pointer(&disposition)))
 	if r != 0 {
 		return ErrUnavailable
 	}
-	defer syscall.RegCloseKey(key)
+	// This one-shot helper exits after the response. Do not make the caller
+	// repeat an already committed registry change on a handle cleanup error.
+	defer func() { _ = syscall.RegCloseKey(key) }()
 	if data == nil {
-		r, _, _ = security.MustFindProc("RegDeleteValueW").Call(uintptr(key), uintptr(unsafe.Pointer(wideString(name))))
+		r, _, _ = security.NewProc("RegDeleteValueW").Call(uintptr(key), uintptr(unsafe.Pointer(wideString(name))))
 		if r == uintptr(syscall.ERROR_FILE_NOT_FOUND) {
 			return nil
 		}
@@ -53,7 +60,7 @@ func setRegistryBinary(name string, data []byte) error {
 		if len(data) == 0 || len(data) > maxMessageBytes {
 			return ErrUnavailable
 		}
-		r, _, _ = security.MustFindProc("RegSetValueExW").Call(uintptr(key), uintptr(unsafe.Pointer(wideString(name))), 0, syscall.REG_BINARY, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
+		r, _, _ = security.NewProc("RegSetValueExW").Call(uintptr(key), uintptr(unsafe.Pointer(wideString(name))), 0, syscall.REG_BINARY, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
 	}
 	if r != 0 {
 		return ErrUnavailable

@@ -10,6 +10,22 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
 }
 . "$PSScriptRoot/native-checks.ps1"
 Assert-NativeWindows $Arch
+function Assert-RiidoDoctor([string]$Image, [bool]$Registered) {
+    $report = & $Image doctor --json | ConvertFrom-Json
+    $expectedExit = if ($Registered) { 0 } else { 6 }
+    $expectedBundle = if ($Registered) { 'ok' } else { 'fail' }
+    if ($LASTEXITCODE -ne $expectedExit -or $report.data.healthy -isnot [bool] -or
+        $report.data.healthy -ne $Registered -or $report.data.api_verified -ne $false) {
+        throw "Wrong installation verdict for registered=$Registered (exit=$LASTEXITCODE)."
+    }
+    $expected = @{helper_bundle=$expectedBundle; install_channel='skip'; package_version='skip'; user_auth='skip'}
+    foreach ($name in $expected.Keys) {
+        $checks = @($report.data.checks | Where-Object name -eq $name)
+        if ($checks.Count -ne 1 -or $checks[0].status -ne $expected[$name]) { throw "Unexpected doctor check $name." }
+    }
+    if ($report.data.checks.name -contains 'helper_signature') { throw 'Registration is not fresh signature verification.' }
+}
+
 $registration = 'HKLM:\SOFTWARE\Riido\CLI Custody\v1'
 if (Test-Path $registration) { throw 'Existing installation. Fixture refused.' }
 $tmp = New-TemporaryFile
@@ -78,6 +94,15 @@ try {
     if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
         throw 'Signed normal-entry status did not return a confirmed empty isolated slot.'
     }
+    Assert-RiidoDoctor $installed $true
+    Assert-RiidoDoctor (Join-Path $expanded 'riido.exe') $false
+    $env:RIIDO_TEST_REGISTERED_CLI = $installed
+    try {
+        Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsLateRead(401|503)$' -Required TestRegisteredWindowsLateRead401,TestRegisteredWindowsLateRead503
+        Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsAccessAcrossProcesses$' -Required TestRegisteredWindowsAccessAcrossProcesses
+    } finally {
+        Remove-Item Env:RIIDO_TEST_REGISTERED_CLI -ErrorAction SilentlyContinue
+    }
     $registry = Get-Item -LiteralPath $registration
     $active = $registry.GetValue('Directory')
     if ($active[0] -ne 0 -or $active[1] -ne 1) { throw 'Expected a single versioned registration.' }
@@ -88,6 +113,14 @@ try {
         $key.SetValue('riido.exe',[Convert]::FromHexString($cliHash),$binary)
         $key.SetValue('riido-cli-auth-helper.exe',[Convert]::FromHexString($helperHash),$binary)
         $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes((Split-Path -Parent $installed)),$binary)
+        Assert-RiidoDoctor $installed $true
+        foreach ($file in @('riido.exe','riido-cli-auth-helper.exe')) {
+            $original = $key.GetValue($file)
+            try {
+                $key.SetValue($file,[byte[]]::new(32),$binary)
+                Assert-RiidoDoctor $installed $false
+            } finally { $key.SetValue($file,$original,$binary) }
+        }
         & $installed auth status --json | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Legacy registration stopped working.' }
         $rejected = $false
@@ -131,11 +164,14 @@ try {
             foreach ($image in $updates) {
                 & $image auth status --json | Out-Null
                 if (($image -eq $selected) -ne ($LASTEXITCODE -eq 0)) { throw 'Concurrent registration selected inconsistent binaries.' }
+                Assert-RiidoDoctor $image ($image -eq $selected)
             }
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Retired release still accepted using legacy pins.' }
             # A malformed new record may never fall back to old, valid pins.
             $key.SetValue('Directory',[byte[]](0,2),$binary)
+            Assert-RiidoDoctor $selected $false
+            Write-Output "Doctor verified current, legacy, copied, mismatched, retired and corrupt installations on $Arch."
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
         } finally {

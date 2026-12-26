@@ -10,9 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"syscall"
 	"time"
-	"unsafe"
 )
 
 // A distinct RSA-3072 credential key wraps random per-write AES-256 keys.
@@ -57,6 +55,10 @@ func grantEnvelope(key cngKey, slot string, value []byte, opening bool) ([]byte,
 }
 
 func windowsCredential(req request, value []byte) (any, error) {
+	return windowsCredentialWithProvider(req, value, openCNG)
+}
+
+func windowsCredentialWithProvider(req request, value []byte, openProvider func() (*cngAPI, error)) (result any, err error) {
 	slot := "grant-" + req.Key
 	blob, readErr := readWindowsSlot(slot)
 	missing := errors.Is(readErr, ErrNotFound)
@@ -69,14 +71,16 @@ func windowsCredential(req request, value []byte) (any, error) {
 	if !req.Interactive {
 		return nil, ErrInteractionRequired
 	}
-	if req.Operation == "load" && missing {
+	// An empty repair or login slot has no protected material to delete.
+	// Do not create a persistent CNG key just to confirm a no-op.
+	if missing && (req.Operation == "load" || req.Operation == "delete") {
 		return map[string]bool{"present": false}, nil
 	}
-	a, err := openCNG()
+	a, err := openProvider()
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(a.provider)
+	defer a.release(a.provider, req.Operation, &result, &err)
 	if req.Operation == "installation-key" || req.Operation == "installation-proof" {
 		return windowsInstallation(a, req, value)
 	}
@@ -85,9 +89,12 @@ func windowsCredential(req request, value []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(key.handle)
+	defer a.release(key.handle, req.Operation, &result, &err)
 	if req.Operation == "load" {
 		b, err := grantEnvelope(key, slot, blob, true)
+		if errors.Is(err, ErrCancelled) {
+			return nil, ErrCancelled
+		}
 		if err != nil || len(b) == 0 || len(b) > maxValueBytes {
 			return nil, ErrUnavailable
 		}
@@ -112,7 +119,7 @@ func windowsCredential(req request, value []byte) (any, error) {
 	return nil, ErrUnavailable
 }
 
-func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
+func windowsInstallation(a *cngAPI, req request, value []byte) (result any, err error) {
 	slot := "installation-" + req.Key
 	var proof InstallationProof
 	switch req.Operation {
@@ -143,7 +150,7 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer a.free(key.handle)
+	defer a.release(key.handle, req.Operation, &result, &err)
 	pub, err := key.public()
 	if err != nil || (!missing && !bytes.Equal(expected, []byte(pub.KeyFingerprint))) {
 		return nil, ErrUnavailable
@@ -171,12 +178,11 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 		scope = "read"
 	}
 	// Microsoft Software KSP consumes this transient context on this key handle.
-	label, err := syscall.UTF16FromString("Authorize Riido CLI (" + scope + ")")
-	if err != nil || key.set("Use Context", unsafe.Pointer(&label[0]), uintptr(len(label)*2)) != nil {
-		return nil, ErrUnavailable
+	sig, err := key.signWithContext("Authorize Riido CLI ("+scope+")", msg)
+	if err != nil {
+		return nil, err
 	}
-	sig, err := key.signature(msg)
-	if err != nil || !time.Unix(proof.ExpiresAt, 0).After(time.Now()) {
+	if !time.Unix(proof.ExpiresAt, 0).After(time.Now()) {
 		return nil, ErrUnavailable
 	}
 	return map[string]string{"algorithm": InstallationKeyAlgorithm, "signature": base64.RawURLEncoding.EncodeToString(sig)}, nil

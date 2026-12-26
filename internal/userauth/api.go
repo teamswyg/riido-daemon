@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // Do adds a user token only to the configured API origin. Only GET/HEAD are
@@ -31,11 +32,11 @@ func (m *Manager) do(ctx context.Context, request *http.Request, readPOST bool) 
 			return nil, err
 		}
 		if retry {
-			credential, err = m.accessCredential(ctx, "", credential.SessionID)
+			credential, err = m.readRetryCredential(ctx, credential, "")
 			if err != nil {
 				return nil, err
 			}
-			return m.send(ctx, request, credential.AccessToken, true)
+			return m.retryRead(ctx, request, credential)
 		}
 	}
 	if response.StatusCode != http.StatusUnauthorized || (request.Method != http.MethodGet && request.Method != http.MethodHead && !readPOST) {
@@ -43,11 +44,59 @@ func (m *Manager) do(ctx context.Context, request *http.Request, readPOST bool) 
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
 	_ = response.Body.Close()
-	credential, err = m.accessCredential(ctx, credential.AccessToken, credential.SessionID)
+	credential, err = m.readRetryCredential(ctx, credential, credential.AccessToken)
 	if err != nil {
 		return nil, err
 	}
-	return m.send(ctx, request, credential.AccessToken, true)
+	return m.retryRead(ctx, request, credential)
+}
+
+// Concurrent reads release the grant lock during HTTP. On Windows, another
+// process may have rotated or replaced this login before a read retry.
+// Recheck only the bound short-lived read grant under the same rotation lock.
+func (m *Manager) readRetryCredential(ctx context.Context, old Credential, rejected string) (Credential, error) {
+	if !m.boundWindowsRead(old) {
+		return m.accessCredential(ctx, rejected, old.SessionID)
+	}
+	generation := m.generation.Load()
+	unlock, err := m.lock(ctx)
+	if err != nil {
+		return Credential{}, err
+	}
+	defer unlock()
+	if m.generation.Load() != generation {
+		return Credential{}, ErrLoggedOut
+	}
+	if cache, ok := m.store.(AccessCache); ok {
+		// Even an expired replacement can tell us to stop. Checking expiry
+		// first would reopen another login just to discover the switch.
+		g, err := cache.LoadAccess(ctx)
+		if err == nil {
+			if m.generation.Load() != generation || g.SessionID != old.SessionID ||
+				!SameCredentialBinding(old.Binding, g.Binding) || g.Scope != old.Scope || g.TokenType != old.TokenType {
+				return Credential{}, ErrLoggedOut
+			}
+			if rejected != "" {
+				if err := rejectCachedRead(ctx, cache, g, old); err != nil {
+					return Credential{}, err
+				}
+			}
+			if g.Rejected && g.AccessToken != old.AccessToken {
+				return Credential{}, ErrReauthRequired
+			}
+			if !g.Rejected && g.AccessToken != "" && g.AccessToken != rejected && g.ExpiresAt.After(time.Now().Add(15*time.Second)) {
+				if usage := activeUsage.Load(); usage != nil {
+					usage.AccessReused.Store(true)
+				}
+				return g.credential(), nil
+			}
+		}
+	}
+	fresh, err := m.accessCredentialLocked(ctx, rejected, old.SessionID, generation)
+	if err == nil && (!SameCredentialBinding(old.Binding, fresh.Binding) || fresh.Scope != old.Scope || fresh.TokenType != old.TokenType) {
+		return Credential{}, ErrLoggedOut
+	}
+	return fresh, err
 }
 
 func (m *Manager) send(ctx context.Context, request *http.Request, token string, retry bool) (*http.Response, error) {

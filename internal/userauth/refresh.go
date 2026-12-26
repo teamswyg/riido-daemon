@@ -43,7 +43,7 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 	if fresh, handled, err := m.renewCached(ctx, expectedSession, rejected, generation); handled {
 		return fresh, err
 	}
-	credential, err := m.store.Load(ctx)
+	credential, save, err := m.loadForRotationLocked(ctx)
 	if err != nil {
 		return Credential{}, storageError(err)
 	}
@@ -73,11 +73,23 @@ func (m *Manager) accessCredentialLocked(ctx context.Context, rejected, expected
 		m.rememberAccess(ctx, credential)
 		return credential, nil
 	}
-	return m.rotateLocked(ctx, credential, generation)
+	return m.rotateLocked(ctx, credential, generation, save)
+}
+
+// The optional save function belongs to one locked attempt. Never cache it on
+// Manager or reuse it after unlocking, including after an ambiguous save.
+func (m *Manager) loadForRotationLocked(ctx context.Context) (Credential, func(context.Context, Credential) error, error) {
+	if store, ok := m.store.(interface {
+		LoadForRotationLocked(context.Context) (Credential, func(context.Context, Credential) error, error)
+	}); ok {
+		return store.LoadForRotationLocked(ctx)
+	}
+	c, err := m.store.Load(ctx)
+	return c, m.store.Save, err
 }
 
 // Called only with this grant's lock held, after checking its identity.
-func (m *Manager) rotateLocked(ctx context.Context, credential Credential, generation uint64) (Credential, error) {
+func (m *Manager) rotateLocked(ctx context.Context, credential Credential, generation uint64, save func(context.Context, Credential) error) (Credential, error) {
 	if credential.RefreshToken == "" {
 		if err := m.store.Delete(ctx); err != nil {
 			return Credential{}, storageError(err)
@@ -91,7 +103,7 @@ func (m *Manager) rotateLocked(ctx context.Context, credential Credential, gener
 		}
 		credential.RefreshRecoverySecret = secret
 		// A failed/ambiguous preparation save must never send a rotation.
-		if err := m.store.Save(ctx, credential); err != nil {
+		if err := save(ctx, credential); err != nil {
 			return Credential{}, storageError(err)
 		}
 	}
@@ -120,7 +132,7 @@ func (m *Manager) rotateLocked(ctx context.Context, credential Credential, gener
 	if fresh.Scope == "" {
 		fresh.Scope = credential.Scope
 	}
-	if err := m.store.Save(ctx, fresh); err != nil {
+	if err := save(ctx, fresh); err != nil {
 		// The atomic store contains either the old pending pair or the fresh
 		// credential. Both can recover; revoking here would destroy both.
 		return Credential{}, storageError(err)

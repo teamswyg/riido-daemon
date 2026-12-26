@@ -99,7 +99,12 @@ func (s *ProtectedStore) Save(ctx context.Context, credential userauth.Credentia
 	if err != nil || record.Credential.SessionID != credential.SessionID {
 		record = protectedSession{SchemaVersion: protectedSessionVersion}
 	}
-	record.Credential = credential
+	return s.commitCredential(ctx, record.PendingLink, credential)
+}
+
+// Both login replacement and rotation use the same protected write protocol.
+func (s *ProtectedStore) commitCredential(ctx context.Context, pending *PendingLink, credential userauth.Credential) error {
+	record := protectedSession{SchemaVersion: protectedSessionVersion, Credential: credential, PendingLink: pending}
 	// Clear the access cache before the protected record changes, so an
 	// interrupted or ambiguous save never leaves another login's or a rotated
 	// grant readable without user presence; reads then fall back to the

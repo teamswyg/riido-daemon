@@ -51,14 +51,24 @@ func (s *Service) LinkWithRestart(ctx context.Context, daemon LinkDaemon, intera
 	if !ok {
 		return LinkResult{}, securecredential.ErrUnavailable
 	}
-	sessionID, err := s.linkSession(ctx)
+	var sessionID string
+	var pending *PendingLink
+	var err error
+	snapshot, atomicRead := store.(interface {
+		linkSnapshot(context.Context) (string, *PendingLink, error)
+	})
+	if atomicRead {
+		sessionID, pending, err = snapshot.linkSnapshot(ctx)
+	} else {
+		sessionID, err = s.linkSession(ctx)
+		if err == nil {
+			pending, err = store.LoadPendingLink(ctx, sessionID)
+		}
+	}
 	if err != nil {
 		return LinkResult{}, err
 	}
-	pending, err := store.LoadPendingLink(ctx, sessionID)
-	if err != nil {
-		return LinkResult{}, err
-	}
+	resumingSnapshot := atomicRead && pending != nil
 	if pending == nil {
 		if restart {
 			return LinkResult{}, linkError("LINK_RESTART_NOT_REQUIRED")
@@ -72,6 +82,13 @@ func (s *Service) LinkWithRestart(ctx context.Context, daemon LinkDaemon, intera
 		}
 	}
 	flow := linkFlow{service: s, store: store, daemon: daemon, pending: *pending, interactive: interactive, restart: restart}
+	// Only a freshly read, already pending snapshot can go straight to
+	// receipt recovery. New preparations still need a read after saving.
+	if !resumingSnapshot {
+		if err := flow.checkCurrent(ctx); err != nil {
+			return LinkResult{}, err
+		}
+	}
 	if err := flow.run(ctx); err != nil {
 		return LinkResult{}, err
 	}
