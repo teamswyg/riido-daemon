@@ -54,6 +54,12 @@ try {
     $env:RIIDO_TEST_UPGRADE_PHASE = $Phase
     $result = & "$PSScriptRoot/standard-upgrade.test.exe" -test.run '^TestStandardWindowsUpgrade$' -test.v -test.timeout 65s
     if ($LASTEXITCODE -ne 0 -or -not ($result -cmatch '^--- PASS: TestStandardWindowsUpgrade ')) {
+        foreach ($line in $result) {
+            if ($line -cmatch 'upgrade-failure ([a-z-]{1,24})$') {
+                $stage = "upgrade-probe-$($Matches[1])"
+                break
+            }
+        }
         throw 'Standard-user upgrade probe failed'
     }
     Write-Output 'standard-user-ok'

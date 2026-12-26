@@ -26,6 +26,12 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	if phase == "" {
 		t.Skip("requires the standard-account fixture")
 	}
+	stage := "user"
+	defer func() {
+		if t.Failed() {
+			t.Log("upgrade-failure", stage)
+		}
+	}()
 	current, err := user.Current()
 	if err != nil || current.Uid != os.Getenv("RIIDO_TEST_STANDARD_SID") || !regexp.MustCompile("^riido[0-9a-f]{14}$").MatchString(filepath.Base(current.Username)) {
 		t.Fatal("expected the temporary standard account")
@@ -33,16 +39,19 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	if phase != "first" && phase != "upgrade" && phase != "rollback" {
 		t.Fatal("unknown installation phase")
 	}
+	stage = "image"
 	probe, err := os.Executable()
 	cli := filepath.Join(filepath.Dir(probe), "riido.exe")
 	if err != nil || installedWindowsImage(cli, "riido.exe") != nil {
 		t.Fatal("not the registered CLI")
 	}
+	stage = "origin"
 	const address = "127.0.0.1:36472"
 	const resource = "http://" + address
 	if os.Getenv("RIIDO_CLI_API_URL") != resource {
 		t.Fatal("requires the local fixture")
 	}
+	stage = "listen"
 	listener, err := net.Listen("tcp4", address)
 	if err != nil {
 		t.Fatal("cannot reserve the isolated API origin")
@@ -77,6 +86,7 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 	}()
 	defer server.Close()
 	for _, origin := range []string{"browser", "desktop"} {
+		stage = "slots"
 		prefix := "riido-cli:"
 		if origin == "desktop" {
 			prefix = "riido-cli-desktop:"
@@ -91,8 +101,9 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 			if _, e := readWindowsSlot("access-" + key); !errors.Is(e, ErrNotFound) {
 				t.Fatal("expected an empty fixture slot")
 			}
+			stage = "seed"
 			grant := map[string]any{
-				"session_id": "upgrade-" + origin, "access_token": "upgrade-" + origin, "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(time.Hour),
+				"session_id": "session-" + origin, "access_token": "upgrade-" + origin, "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(time.Hour),
 				"binding": map[string]string{"resource": resource, "client_id": "riido-cli", "account_id": origin, "key_fingerprint": strings.Repeat("a", 64), "auth_origin": origin},
 			}
 			raw, e := json.Marshal(map[string]any{"schema_version": "riido-cli-access.v1", "grant": grant})
@@ -103,16 +114,32 @@ func TestStandardWindowsUpgrade(t *testing.T) {
 				t.Fatal("cannot seed the synthetic grant")
 			}
 		}
+		stage = "request"
 		before := calls.Load()
 		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 		output, e := exec.CommandContext(ctx, cli, "whoami", "--profile", "local", "--auth-origin", origin, "--no-input", "--json").Output()
 		cancel()
 		var result struct {
-			Data struct{ Identity struct{ ID string } }
+			Data  struct{ Identity struct{ ID string } }
+			Error struct{ Code string }
 		}
-		if e != nil || json.Unmarshal(output, &result) != nil || result.Data.Identity.ID != origin || calls.Load() != before+1 {
+		if json.Unmarshal(output, &result) != nil {
+			t.Fatal("missing identity response")
+		}
+		if e != nil || result.Data.Identity.ID != origin || calls.Load() != before+1 {
+			stage = origin + "-response"
+			if calls.Load() == before {
+				stage = origin + "-offline"
+				switch result.Error.Code {
+				case "AUTH_REQUIRED":
+					stage = origin + "-auth"
+				case "UNAVAILABLE":
+					stage = origin + "-unavailable"
+				}
+			}
 			t.Fatalf("%s: %s identity was not preserved", phase, origin)
 		}
+		stage = "cleanup"
 		if phase == "rollback" {
 			if _, e = windowsCachedAccess(request{Key: key, Operation: "access-delete"}, nil); e != nil {
 				t.Fatal("cannot remove synthetic access")
