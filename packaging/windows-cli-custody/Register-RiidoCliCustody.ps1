@@ -19,6 +19,26 @@ if ($PSCmdlet.ParameterSetName -eq 'Register') {
     } finally { $identity.Dispose() }
 }
 if (-not [Environment]::Is64BitProcess) { throw 'Use native 64-bit PowerShell.' }
+function Assert-RegistrationImage {
+    param([string]$Path, [string]$Target)
+    $expected = switch ($Target) {
+        'X64'   { [System.Reflection.PortableExecutable.Machine]::Amd64 }
+        'Arm64' { [System.Reflection.PortableExecutable.Machine]::Arm64 }
+        default { throw 'Registration requires x64 or ARM64 Windows.' }
+    }
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $reader = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+        try {
+            $headers = $reader.PEHeaders
+            if (-not $headers.IsExe -or $headers.IsDll -or $headers.PEHeader.Magic -ne 'PE32Plus' -or
+                $headers.CoffHeader.Machine -ne $expected) {
+                throw "Expected a native Windows executable for $Target. Check the CLI and helper package."
+            }
+        } finally { $reader.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 # Reuse only an intact pair that was already published by this installer.
 # A malformed or older record is not a shortcut around normal registration.
 function Find-MatchingInstallation {
@@ -86,6 +106,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Session') {
 }
 if ($PSCmdlet.ParameterSetName -ne 'Register') { throw 'Unknown registration mode.' }
 
+$target = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+if ([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString() -ne $target) {
+    throw "Use native $target PowerShell to register the CLI."
+}
 $source = Split-Path -Parent $PSScriptRoot
 # A fresh directory under Program Files inherits the administrator-owned ACL.
 # Validate both copied images there before replacing the active registration.
@@ -102,6 +126,7 @@ try {
         $cert = $signature.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
         $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
         if ($cert -ne $PublisherCertificateSha256 -or $hash -ne $names[$name]) { throw "Release identity mismatch for $name." }
+        Assert-RegistrationImage $destination $target
     }
     # REG_BINARY layout: NUL, format v1, CLI SHA-256, helper SHA-256, UTF-8 directory.
     # The previous installer stored the raw directory in this same value, so a

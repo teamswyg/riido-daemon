@@ -10,8 +10,11 @@ The release operator signs both executables using the organization’s trusted
 Authenticode identity and publishes their **post-signing** SHA-256 digests and
 the signing certificate's SHA-256 fingerprint through a verified release channel.
 From a verified archive, a Windows administrator runs the following once for
-each new release in 64-bit PowerShell 7.1 or later. Replace the three fields with
-the independently obtained values.
+each new release in native 64-bit PowerShell 7.1 or later. Use the x64 package
+on x64 Windows and the ARM64 package on ARM64 Windows. Both executables must
+match the OS, including during rollback. A mismatch leaves the existing
+registration in place. Replace the three fields with the independently obtained
+values.
 
 ```powershell
 .\windows-custody\Register-RiidoCliCustody.ps1 -PublisherCertificateSha256 <certificate> -CliSha256 <cli> -HelperSha256 <helper>

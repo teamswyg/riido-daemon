@@ -82,6 +82,7 @@ try {
     $active = $registry.GetValue('Directory')
     if ($active[0] -ne 0 -or $active[1] -ne 1) { throw 'Expected a single versioned registration.' }
     & "$PSScriptRoot/test-repeat-install.ps1"
+    & "$PSScriptRoot/test-registration-target.ps1" $expanded $tmp $Arch $cert $pin $registry $installed
     $again = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
     if ($again -cne $installed -or [Convert]::ToBase64String($registry.GetValue('Directory')) -cne [Convert]::ToBase64String($active)) {
         throw 'Repeating registration changed the active CLI path or pins.'
