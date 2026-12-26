@@ -109,31 +109,55 @@ jobs:
           if-no-files-found: error
 
   windows-native-ipc:
-    runs-on: windows-latest
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: windows-latest
+            check: windows-native-ipc
+          - arch: arm64
+            runner: windows-11-arm
+            check: windows-native-ipc-arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6.0.3
       - uses: actions/setup-go@v6.4.0
         with:
           go-version-file: go.mod
+          architecture: ${{ matrix.arch }}
           cache: false
+      - name: Check native Windows host and toolchain
+        run: |
+          ./native/cli-auth-helper-windows/test-native-checks.ps1
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Assert-NativeWindows '${{ matrix.arch }}'
       - name: Verify first-time provider setup on Windows
-        run: go test ./cmd/riido -run TestProviderSetup -count=1 -v
+        run: |
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./cmd/riido TestProviderSetup -Required TestProviderSetupInstallAndReadBack,TestProviderSetupHelpIsReadOnly
       - name: Verify Windows named-pipe daemon status round trip
         run: |
-          go test ./internal/riidoapi -run TestWindowsNamedPipeClosePreservesBufferedResponse -count=20
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test ./cmd/riido -run TestWindowsNamedPipeDaemonStatusRoundTrip -count=20
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./internal/riidoapi TestWindowsNamedPipeClosePreservesBufferedResponse -Required TestWindowsNamedPipeClosePreservesBufferedResponse -Count 20 -Timeout 10m
+          Invoke-NativeGoTest ./cmd/riido TestWindowsNamedPipeDaemonStatusRoundTrip -Required TestWindowsNamedPipeDaemonStatusRoundTrip -Count 20 -Timeout 10m
       - name: Verify Windows context CLI and broker round trip
-        run: go test ./cmd/riido -run TestContextCLINativeIPCRoundTrip -count=1 -timeout=5m
+        run: |
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./cmd/riido TestContextCLINativeIPCRoundTrip -Required TestContextCLINativeIPCRoundTrip -Timeout 5m
       - name: Verify protected helper private-pipe boundaries without OS credentials
-        run: go test ./internal/securecredential -run TestPortableHelper -count=1 -timeout=3m
+        run: |
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./internal/securecredential TestPortableHelper -Required TestPortableHelperDenialAndCancellationSendNoInput
       - name: Verify Windows credential lock and authorization launcher boundaries
         run: |
-          go test -v ./internal/securecredential -run 'TestWindowsCredentialLock|TestWindowsCustody' -count=1 -timeout=3m
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test -v ./cmd/riido -run 'TestUserSessionPlatformPaths|TestUserAuthorizationLauncher|TestUserDesktopLauncher|TestWindowsAuthorization' -count=1 -timeout=3m
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./internal/securecredential 'TestWindowsCredentialLock|TestWindowsCustody' -Required TestWindowsCustodyPrivatePipeIdentity,TestWindowsCustodyRejectsUnregisteredAndUnattended,TestWindowsCustodyCNGRefusesSilentPrivateOperations,TestWindowsCredentialLockProcessKillReleases
+          Invoke-NativeGoTest ./cmd/riido 'TestUserSessionPlatformPaths|TestUserAuthorizationLauncher|TestUserDesktopLauncher|TestWindowsAuthorization' -Required TestWindowsAuthorizationNativeAvailabilityWithoutLaunching
+      - name: Verify 32-bit credential and launcher boundaries on x64
+        if: matrix.arch == 'amd64'
+        run: |
           $env:GOARCH = '386'
           go test -v ./internal/securecredential -run 'TestWindowsCredentialLock|TestWindowsCustody' -count=1 -timeout=3m
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -141,17 +165,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify registered signed CLI and custody helper with an ephemeral CI publisher
         timeout-minutes: 10
-        run: |
-          ./native/cli-auth-helper-windows/test-registration.ps1 -Arch amd64
-          ./native/cli-auth-helper-windows/test-registration.ps1 -Arch arm64
+        run: pwsh -NoProfile -NonInteractive -File native/cli-auth-helper-windows/test-registration.ps1 -Arch ${{ matrix.arch }}
       - name: Measure Windows CNG protection without UI or product credentials
+        if: matrix.arch == 'amd64'
         shell: cmd
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64
           if errorlevel 1 exit /b %errorlevel%
           pwsh -NoProfile -File native/cli-auth-helper-windows/probe/run.ps1
       - uses: actions/upload-artifact@v7.0.1
-        if: always()
+        if: always() && matrix.arch == 'amd64'
         with:
           name: windows-cli-protection-probe
           path: out/windows-cli-protection-probe.json

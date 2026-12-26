@@ -3,12 +3,13 @@
 #Requires -Version 7.1
 param([ValidateSet('amd64','arm64')][string]$Arch = 'amd64')
 $ErrorActionPreference = 'Stop'
-$env:GOARCH = $Arch
 $env:CGO_ENABLED = '0'
 $version = 'v0.0.0-ci'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Requires a disposable hosted Windows job.'
 }
+. "$PSScriptRoot/native-checks.ps1"
+Assert-NativeWindows $Arch
 $registration = 'HKLM:\SOFTWARE\Riido\CLI Custody\v1'
 if (Test-Path $registration) { throw 'Existing installation. Fixture refused.' }
 $tmp = New-TemporaryFile
@@ -55,10 +56,22 @@ try {
         if ((Get-AuthenticodeSignature -LiteralPath (Join-Path $expanded $file)).Status -ne 'Valid') { throw "Invalid packaged signature: $file." }
     }
     if ((Get-Content -LiteralPath (Join-Path $expanded 'VERSION') -Raw).Trim() -cne $version) { throw 'Wrong packaged version.' }
-    if ($Arch -eq 'arm64') { Write-Output 'Verified signed ARM64 release package.'; return }
     $register = Join-Path $expanded 'windows-custody/Register-RiidoCliCustody.ps1'
-    Write-Output 'Registering the verified package on native x64.'
+    Write-Output "Registering the verified package on native $Arch."
     $installed = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
+    if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne $cliHash) {
+        throw 'Registered CLI differs from the verified image.'
+    }
+    $reportedVersion = & $installed --version
+    if ($LASTEXITCODE -ne 0 -or "$reportedVersion".Trim() -cne "riido-daemon $version") {
+        throw 'Registered CLI returned an unexpected version.'
+    }
+    # Non-interactive root help is printed to stderr.
+    $helpText = & $installed --help 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or $helpText -notmatch '(?m)^\s*riido version\s*$') {
+        throw 'Registered CLI help failed.'
+    }
+    Write-Output "Registered CLI version and help passed on $Arch."
     $env:RIIDO_CLI_API_URL = 'http://127.0.0.1:36472'
     Write-Output 'Running normal signed CLI status against an empty slot.'
     $status = & $installed auth status --json | ConvertFrom-Json
