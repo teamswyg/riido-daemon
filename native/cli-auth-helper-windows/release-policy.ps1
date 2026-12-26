@@ -28,3 +28,18 @@ function Assert-RegistrationCopy([string]$copy, [string]$path, [string]$Revision
     $actual = git hash-object "--path=$path" -- $copy
     if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Wrong release file $path." }
 }
+
+function Assert-ReleaseRecord {
+    param([hashtable]$Record, [string]$Arch, [string]$Version, [string]$Revision)
+    # Check the original data file values before any string coercion.
+    $expected = @{ Arch=$Arch; Version=$Version; Revision=$Revision }
+    foreach ($field in 'Arch','Version','Revision','CliSha256','HelperSha256') {
+        $value = $Record[$field]
+        if ($value -isnot [string]) { throw "Invalid Windows release field $field." }
+        if ($expected.ContainsKey($field)) {
+            if ($value -cne $expected[$field]) { throw "Invalid Windows release field $field." }
+        } elseif ($value -notmatch '^[0-9a-f]{64}\z') {
+            throw "Invalid Windows release field $field."
+        }
+    }
+}

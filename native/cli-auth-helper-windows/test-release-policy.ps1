@@ -41,3 +41,38 @@ try {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 }
 Write-Output 'Registration source check passed.'
+
+# In PowerShell a collection on the left of -cne filters values instead of
+# returning a single Boolean. Empty lists and lists of matches are both false.
+$release = @{ Version='v1.2.3'; Revision=$revision; Arch='amd64'; CliSha256='B'*64; HelperSha256='c'*64 }
+Assert-ReleaseRecord $release 'amd64' 'v1.2.3' $revision
+function Expect-InvalidRecord([hashtable]$Record) {
+    try { Assert-ReleaseRecord $Record 'amd64' 'v1.2.3' $revision }
+    catch { if ($_.Exception.Message -like 'Invalid Windows release field *') { return }; throw }
+    throw 'Accepted invalid Windows release metadata.'
+}
+foreach ($field in $release.Keys) {
+    $bad = $release.Clone()
+    $bad.Remove($field)
+    Expect-InvalidRecord $bad
+    $bad[$field] = @()
+    Expect-InvalidRecord $bad
+    $bad[$field] = @($release[$field])
+    Expect-InvalidRecord $bad
+    $bad[$field] = $true
+    Expect-InvalidRecord $bad
+}
+foreach ($field in 'CliSha256','HelperSha256') {
+    $bad = $release.Clone()
+    foreach ($value in ('0'*63),('X'*64),('0'*64 + "`n")) {
+        $bad[$field] = $value
+        Expect-InvalidRecord $bad
+    }
+}
+foreach ($field in 'Version','Revision','Arch') {
+    $bad = $release.Clone()
+    $bad[$field] = $release[$field].ToUpperInvariant()
+    if ($bad[$field] -ceq $release[$field]) { $bad[$field] += 'X' }
+    Expect-InvalidRecord $bad
+}
+Write-Output 'Windows manifest schema passed. One valid and 29 invalid records checked.'

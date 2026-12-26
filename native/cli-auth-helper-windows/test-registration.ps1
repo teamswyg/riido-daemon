@@ -77,6 +77,30 @@ try {
         Move-Item -LiteralPath "$helper.saved" -Destination $helper -Force
     }
     Write-Output 'Five invalid packages rejected. Previous archive preserved.'
+    # Use a valid CI signature and correct image hashes. The release field
+    # itself must be the reason the packager refuses to replace the ZIP.
+    Move-Item -LiteralPath $record -Destination "$record.saved"
+    try {
+        foreach ($field in 'Version','Revision','Arch') {
+            $values = @{ Version=$version; Revision=$revision; Arch=$Arch }
+            foreach ($list in '@()',("@('" + $values[$field] + "')")) {
+                $inputRecord = "@{Version='$version'; Revision='$revision'; Arch='$Arch'; CliSha256='$cliHash'; HelperSha256='$helperHash'}"
+                $inputRecord -replace "$field='[^']+'","$field=$list" | Set-Content -LiteralPath $record -Encoding utf8BOM
+                $signed = Set-AuthenticodeSignature -LiteralPath $record -Certificate $cert -HashAlgorithm SHA256
+                if ($signed.Status -ne 'Valid') { throw 'Invalid fixture signature.' }
+                try {
+                    & ./scripts/package-windows-signed.ps1 @arguments
+                    throw 'Accepted a collection-valued release field.'
+                } catch {
+                    if ($_.Exception.Message -cne "Invalid Windows release field $field.") { throw }
+                }
+                if ((Get-FileHash -LiteralPath $zip).Hash -ne $before) { throw 'Previous ZIP was replaced.' }
+            }
+        }
+    } finally {
+        Move-Item -LiteralPath "$record.saved" -Destination $record -Force
+    }
+    Write-Output 'Six signed manifests with list fields rejected. Previous archive preserved.'
     $expanded = Join-Path $tmp 'verified'
     Expand-Archive -LiteralPath (Join-Path $outDir "riido-daemon_windows_${Arch}.zip") -DestinationPath $expanded
     foreach ($file in @('riido.exe','riido-cli-auth-helper.exe','WINDOWS_RELEASE.psd1')) {
