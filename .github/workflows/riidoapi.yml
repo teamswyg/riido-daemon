@@ -137,6 +137,7 @@ jobs:
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
           Invoke-NativeGoTest ./cmd/riido TestProviderSetup -Required TestProviderSetupInstallAndReadBack,TestProviderSetupHelpIsReadOnly
+          Invoke-NativeGoTest ./cmd/riido TestRunUpdateWindowsPreservesInstall -Required TestRunUpdateWindowsPreservesInstall
       - name: Verify Windows named-pipe daemon status round trip
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
