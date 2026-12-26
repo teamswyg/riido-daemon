@@ -10,9 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"syscall"
 	"time"
-	"unsafe"
 )
 
 // A distinct RSA-3072 credential key wraps random per-write AES-256 keys.
@@ -180,11 +178,7 @@ func windowsInstallation(a *cngAPI, req request, value []byte) (any, error) {
 		scope = "read"
 	}
 	// Microsoft Software KSP consumes this transient context on this key handle.
-	label, err := syscall.UTF16FromString("Authorize Riido CLI (" + scope + ")")
-	if err != nil || key.set("Use Context", unsafe.Pointer(&label[0]), uintptr(len(label)*2)) != nil {
-		return nil, ErrUnavailable
-	}
-	sig, err := key.signature(msg)
+	sig, err := key.signWithContext("Authorize Riido CLI ("+scope+")", msg)
 	if err != nil {
 		return nil, err
 	}

@@ -1464,6 +1464,10 @@
         },
         {
           "kind": "paragraph",
+          "text": "For explicit Windows installation linking, transfer and their repair requests, the registered helper opens only an existing installation key matching the saved fingerprint. Interactive lookup requires fresh Windows confirmation over a private random challenge. Accept only the exact typed HTTPS resource and client and the fixed proof fields for each operation. Validate the same framed intent used by the CLI, recheck expiry after confirmation and return only the public key or the requested signature. No new key, credential access, registry write or automatic fallback is allowed in these operations. Native CI checks missing identity and unattended refusal separately from a simulated signer. Actual consent and a server receipt remain required for a successful link. This does not enable Windows Desktop bootstrap, same-device recovery or rolling renewal."
+        },
+        {
+          "kind": "paragraph",
           "text": "On explicit Windows logout, check for the selected origin's primary credential under its existing lock. If absent, clear any remaining short-lived DPAPI access for that origin before reporting success. Do not create a protection key or request a confirmation to delete a missing item. Existing protected credentials and pending repair records still require normal authorization. A failed status check or local cleanup must not report successful deletion. Preserve the other origin and installation keys. Test both origins with an isolated loopback server and disposable account grants, without real approval."
         },
         {

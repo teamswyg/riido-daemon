@@ -68,6 +68,12 @@ func windowsRequest(input []byte) (any, error) {
 		if len(value) != 0 {
 			return nil, ErrUnavailable
 		}
+	case "installation-existing-key", "installation-device-link-proof", "installation-device-transfer-proof",
+		"installation-repair-proof", "installation-transfer-repair-proof":
+		if !req.Interactive {
+			return nil, ErrInteractionRequired
+		}
+		return windowsExistingInstallation(req, value)
 	case "save", "installation-key", "installation-proof", "access-save":
 		if len(value) == 0 {
 			return nil, ErrUnavailable
