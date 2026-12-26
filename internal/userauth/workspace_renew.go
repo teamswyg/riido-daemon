@@ -27,7 +27,7 @@ func (m *Manager) RenewExpiredWorkspaceAccess(ctx context.Context, scope string)
 	if err != nil || g.Rejected || g.SessionID == "" || g.Scope != scope || g.TokenType != "Bearer" || g.AccessToken == "" || g.ExpiresAt.IsZero() || g.ExpiresAt.After(time.Now().Add(15*time.Second)) || !m.acceptsBinding(g.credential()) {
 		return nil
 	}
-	c, err := m.store.Load(ctx)
+	c, save, err := m.loadForRotationLocked(ctx)
 	if err != nil {
 		return storageError(err)
 	}
@@ -38,6 +38,6 @@ func (m *Manager) RenewExpiredWorkspaceAccess(ctx context.Context, scope string)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, err = m.rotateLocked(ctx, c, generation)
+	_, err = m.rotateLocked(ctx, c, generation, save)
 	return err
 }
