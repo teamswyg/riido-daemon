@@ -1,0 +1,30 @@
+function Assert-ReleaseTimestamp($Signature, [string]$Version) {
+    if ($null -ne $Signature.TimeStamperCertificate) { return }
+    # Only the disposable registration test uses an offline self-signed publisher.
+    # A tag build must never accept that exception, including a tag named v0.0.0-ci.
+    $cert = $Signature.SignerCertificate
+    if ($Version -ceq 'v0.0.0-ci' -and $env:GITHUB_ACTIONS -ceq 'true' -and
+        $env:RUNNER_ENVIRONMENT -ceq 'github-hosted' -and $env:RUNNER_OS -ceq 'Windows' -and
+        ($env:GITHUB_REF -cmatch '^refs/pull/[0-9]+/merge$' -or $env:GITHUB_REF -ceq 'refs/heads/main') -and
+        $cert.Subject -cmatch '^CN=Riido isolated CI [a-f0-9-]{36}$' -and
+        $cert.Subject -ceq $cert.Issuer -and ($cert.NotAfter - $cert.NotBefore).TotalHours -le 4) { return }
+    throw 'Missing Authenticode timestamp on Windows release input.'
+}
+
+function Copy-RegistrationFiles([string]$Destination, [string]$Revision) {
+    New-Item -ItemType Directory -Path $Destination | Out-Null
+    foreach ($name in @('README.md', 'Register-RiidoCliCustody.ps1')) {
+        $path = "packaging/windows-cli-custody/$name"
+        $copy = Join-Path $Destination $name
+        Copy-Item -LiteralPath $path -Destination $copy
+        Assert-RegistrationCopy $copy $path $Revision
+    }
+}
+
+function Assert-RegistrationCopy([string]$copy, [string]$path, [string]$Revision) {
+    $expected = git rev-parse --verify "${Revision}:$path"
+    if ($LASTEXITCODE -ne 0 -or -not $expected) { throw "Missing release file $path." }
+    # Use checkout filters for Windows CRLF normalization on the staged copy.
+    $actual = git hash-object "--path=$path" -- $copy
+    if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Wrong release file $path." }
+}

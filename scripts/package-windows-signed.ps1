@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/../native/cli-auth-helper-windows/release-policy.ps1"
 $revision = (git rev-parse HEAD)
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine the checked out release commit.' }
 function Assert-Publisher($path) {
@@ -16,16 +17,18 @@ function Assert-Publisher($path) {
         $signature.SignerCertificate.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256) -ne $Publisher) {
         throw "Invalid Authenticode signature or release publisher for $(Split-Path -Leaf $path)."
     }
-}
-$manifest = Join-Path $InputDirectory "riido-release_windows_${Arch}.psd1"
-Assert-Publisher $manifest
-$record = Import-PowerShellDataFile -LiteralPath $manifest
-if ($record.Version -cne $Version -or $record.Revision -cne $revision -or $record.Arch -cne $Arch) {
-    throw 'The signed manifest does not identify this release.'
+    Assert-ReleaseTimestamp $signature $Version
 }
 $package = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $package | Out-Null
 try {
+    $manifest = Join-Path $package 'WINDOWS_RELEASE.psd1'
+    Copy-Item -LiteralPath (Join-Path $InputDirectory "riido-release_windows_${Arch}.psd1") -Destination $manifest
+    Assert-Publisher $manifest
+    $record = Import-PowerShellDataFile -LiteralPath $manifest
+    if ($record.Version -cne $Version -or $record.Revision -cne $revision -or $record.Arch -cne $Arch) {
+        throw 'The signed manifest does not identify this release.'
+    }
     $images = @{
         'riido' = @{ Hash=$record.CliSha256; Package='cmd/riido' }
         'riido-cli-auth-helper' = @{ Hash=$record.HelperSha256; Package='cmd/riido-windows-custody' }
@@ -43,8 +46,7 @@ try {
         if ($settings['GOARCH'] -cne $Arch -or $settings['GOOS'] -cne 'windows' -or
             $settings['vcs.revision'] -cne $revision -or $settings['vcs.modified'] -cne 'false') { throw "Wrong source or architecture for $name." }
     }
-    Copy-Item -LiteralPath $manifest -Destination (Join-Path $package 'WINDOWS_RELEASE.psd1')
-    Copy-Item -LiteralPath 'packaging/windows-cli-custody' -Recurse -Destination (Join-Path $package 'windows-custody')
+    Copy-RegistrationFiles (Join-Path $package 'windows-custody') $revision
     Copy-Item -LiteralPath 'LICENSE','NOTICE.md' -Destination $package
     [IO.File]::WriteAllText((Join-Path $package 'VERSION'), "$Version`n")
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null

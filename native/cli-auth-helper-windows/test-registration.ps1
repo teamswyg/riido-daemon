@@ -12,6 +12,7 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
 Assert-NativeWindows $Arch
 $registration = 'HKLM:\SOFTWARE\Riido\CLI Custody\v1'
 if (Test-Path $registration) { throw 'Existing installation. Fixture refused.' }
+& "$PSScriptRoot/test-release-policy.ps1"
 $tmp = New-TemporaryFile
 Remove-Item -LiteralPath $tmp
 New-Item -Type Directory -Path $tmp | Out-Null
@@ -50,6 +51,32 @@ try {
     $signed = Set-AuthenticodeSignature -LiteralPath $record -Certificate $cert -HashAlgorithm SHA256
     if ($signed.Status -ne 'Valid') { throw "Fixture manifest signature status $($signed.Status)" }
     & ./scripts/package-windows-signed.ps1 @arguments
+    $zip = Join-Path $outDir "riido-daemon_windows_${Arch}.zip"
+    $before = (Get-FileHash -LiteralPath $zip).Hash
+    function Assert-PackageRejected($params, $reason) {
+        $failed = $false
+        try { & ./scripts/package-windows-signed.ps1 @params } catch { $failed = $true }
+        if (-not $failed -or (Get-FileHash -LiteralPath $zip).Hash -ne $before) {
+            throw "Failed to preserve previous ZIP after $reason."
+        }
+    }
+    $bad = $arguments.Clone()
+    $bad.Publisher = '0' * 64
+    Assert-PackageRejected $bad 'publisher mismatch'
+    $bad = $arguments.Clone()
+    $bad.Version = 'v0.0.1-ci'
+    Assert-PackageRejected $bad 'version mismatch'
+    Move-Item -LiteralPath $helper -Destination "$helper.saved"
+    try {
+        Assert-PackageRejected $arguments 'missing helper'
+        Copy-Item -LiteralPath $cli -Destination $helper
+        Assert-PackageRejected $arguments 'substituted signed helper'
+        [IO.File]::WriteAllBytes($helper, [byte[]](1,2,3))
+        Assert-PackageRejected $arguments 'corrupt helper'
+    } finally {
+        Move-Item -LiteralPath "$helper.saved" -Destination $helper -Force
+    }
+    Write-Output 'Five invalid packages rejected. Previous archive preserved.'
     $expanded = Join-Path $tmp 'verified'
     Expand-Archive -LiteralPath (Join-Path $outDir "riido-daemon_windows_${Arch}.zip") -DestinationPath $expanded
     foreach ($file in @('riido.exe','riido-cli-auth-helper.exe','WINDOWS_RELEASE.psd1')) {
