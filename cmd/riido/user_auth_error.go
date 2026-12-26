@@ -46,6 +46,8 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 		return contextcli.Fail(contextcli.CodeNotFound, "현재 권한으로 볼 수 있는 서버 보관분에 해당 대화가 없습니다", "작업·대화 ID를 확인하세요. 과거에 대화가 없었다는 의미는 아닙니다")
 	case errors.Is(err, userauth.ErrNotAuthenticated):
 		return authRequired("LOGIN_REQUIRED", "Riido CLI 로그인이 필요합니다", loginFollowUp(args))
+	case errors.Is(err, userauth.ErrDocumentServerReplacing):
+		return contextcli.Fail(contextcli.CodeUnavailable, "문서 서버를 교체하는 중이라 저장하지 않았습니다. 문서는 바뀌지 않았습니다", "몇 분 뒤 같은 입력과 같은 요청 키로 다시 실행하세요. 그때 충돌로 안내되면 최신 본문을 다시 읽고 변경 내용을 확인하세요")
 	case errors.Is(err, userauth.ErrReauthRequired), errors.Is(err, userapi.ErrAuthentication):
 		return authRequired("REAUTH_REQUIRED", "기존 로그인을 사용할 수 없어 다시 로그인해야 합니다", loginFollowUp(args))
 	case errors.Is(err, userauth.ErrConfirmationCancelled):

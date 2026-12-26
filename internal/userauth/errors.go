@@ -59,6 +59,10 @@ func (e *Error) Error() string {
 func (e *Error) Is(target error) bool {
 	return e.Code == "REAUTH_REQUIRED" && target == ErrReauthRequired
 }
+
+// ErrDocumentServerReplacing means the server refused the save and changed nothing.
+var ErrDocumentServerReplacing = failure("DOCUMENT_SERVER_REPLACING")
+
 func failure(code string) error { return &Error{Code: code} }
 
 func storageError(err error) error {
