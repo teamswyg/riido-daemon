@@ -33,7 +33,10 @@ func (s *ProtectedStore) LoadForRotationLocked(ctx context.Context) (userauth.Cr
 		// cancels before storing recovery, keep only an existing denial.
 		// Never restore a usable token or repopulate an empty slot.
 		var denied userauth.AccessGrant
-		if scope == "read" && binding != nil && next.RefreshRecoverySecret != "" && c.ExpiresAt.After(time.Now()) {
+		// Earlier workspace approvals can be unbound. The comparison below
+		// still requires both bindings to match, including absence on both.
+		preserveDenial := (scope == "read" && binding != nil) || userauth.IsWriteScope(scope)
+		if preserveDenial && next.RefreshRecoverySecret != "" && c.ExpiresAt.After(time.Now()) {
 			g, e := s.LoadAccess(ctx)
 			if e == nil && g.Rejected && g.SessionID == session && g.Scope == scope && g.AccessToken == c.AccessToken &&
 				g.TokenType == c.TokenType && userauth.SameCredentialBinding(binding, g.Binding) {
