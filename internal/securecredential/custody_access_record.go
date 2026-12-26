@@ -2,7 +2,10 @@
 
 package securecredential
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"runtime"
+)
 
 func isAccessOperation(op string) bool {
 	return op == "access-load" || op == "access-save" || op == "access-delete"
@@ -21,9 +24,17 @@ func validCachedAccess(raw []byte) bool {
 	if json.Unmarshal(outer["schema_version"], &version) != nil || version != "riido-cli-access.v1" {
 		return false
 	}
-	fields, e := installationObject(outer["grant"], "binding", "session_id", "access_token", "expires_at", "token_type", "scope")
+	fields, e := installationObject(outer["grant"], "binding", "session_id", "access_token", "expires_at", "token_type", "scope", "rejected")
 	if e != nil {
 		return false
+	}
+	// The Windows helper must persist server rejection without copying
+	// refresh material. Keep the Linux service's original schema.
+	if marker := fields["rejected"]; marker != nil {
+		var rejected bool
+		if runtime.GOOS != "windows" || json.Unmarshal(marker, &rejected) != nil {
+			return false
+		}
 	}
 	for _, k := range []string{"session_id", "access_token", "expires_at", "token_type"} {
 		if fields[k] == nil {
