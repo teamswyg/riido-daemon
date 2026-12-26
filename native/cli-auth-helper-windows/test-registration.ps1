@@ -12,6 +12,7 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
 Assert-NativeWindows $Arch
 $registration = 'HKLM:\SOFTWARE\Riido\CLI Custody\v1'
 if (Test-Path $registration) { throw 'Existing installation. Fixture refused.' }
+& "$PSScriptRoot/test-release-policy.ps1"
 $tmp = New-TemporaryFile
 Remove-Item -LiteralPath $tmp
 New-Item -Type Directory -Path $tmp | Out-Null
@@ -25,6 +26,37 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
     go build -trimpath -buildvcs=true -o $helper ./cmd/riido-windows-custody
     if ($LASTEXITCODE -ne 0) { throw 'Helper build failed' }
+    $preflight = @{ Arch=$Arch; Revision=(git rev-parse HEAD); InputDirectory=$tmp }
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot determine fixture revision.' }
+    & "$PSScriptRoot/Test-RiidoSigningInputs.ps1" @preflight
+    # Run only our freshly built local CLI, never arbitrary signing inputs.
+    foreach ($flag in 'version','--version') {
+        $label = & $cli $flag
+        if ($LASTEXITCODE -ne 0 -or "$label".Trim() -cne "riido-daemon $version") { throw 'Wrong unsigned CLI version.' }
+    }
+    $wrong = $preflight.Clone()
+    $wrong.Revision = '0' * 40
+    $rejected = $false
+    try { & "$PSScriptRoot/Test-RiidoSigningInputs.ps1" @wrong }
+    catch {
+        if ($_.Exception.Message -cne 'Unexpected or missing Windows build setting vcs.revision.') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'Wrong signing input revision accepted.' }
+    Move-Item -LiteralPath $helper -Destination "$helper.original"
+    try {
+        Copy-Item -LiteralPath $cli -Destination $helper
+        $rejected = $false
+        try { & "$PSScriptRoot/Test-RiidoSigningInputs.ps1" @preflight }
+        catch {
+            if ($_.Exception.Message -cne 'Wrong Go image for riido-cli-auth-helper.') { throw }
+            $rejected = $true
+        }
+        if (-not $rejected) { throw 'CLI accepted as signing input for helper.' }
+    } finally {
+        Move-Item -LiteralPath "$helper.original" -Destination $helper -Force
+    }
+    Write-Output "Both version commands passed and wrong revision and swapped helper rejected before signing on $Arch."
     Write-Output 'Built isolated product images. Creating temporary publisher.'
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject ('CN=Riido isolated CI ' + [guid]::NewGuid()) -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddHours(2)
     $certPath = Join-Path $tmp 'fixture.cer'
@@ -50,6 +82,56 @@ try {
     $signed = Set-AuthenticodeSignature -LiteralPath $record -Certificate $cert -HashAlgorithm SHA256
     if ($signed.Status -ne 'Valid') { throw "Fixture manifest signature status $($signed.Status)" }
     & ./scripts/package-windows-signed.ps1 @arguments
+    $zip = Join-Path $outDir "riido-daemon_windows_${Arch}.zip"
+    $before = (Get-FileHash -LiteralPath $zip).Hash
+    function Assert-PackageRejected($params, $reason) {
+        $failed = $false
+        try { & ./scripts/package-windows-signed.ps1 @params } catch { $failed = $true }
+        if (-not $failed -or (Get-FileHash -LiteralPath $zip).Hash -ne $before) {
+            throw "Failed to preserve previous ZIP after $reason."
+        }
+    }
+    $bad = $arguments.Clone()
+    $bad.Publisher = '0' * 64
+    Assert-PackageRejected $bad 'publisher mismatch'
+    $bad = $arguments.Clone()
+    $bad.Version = 'v0.0.1-ci'
+    Assert-PackageRejected $bad 'version mismatch'
+    Move-Item -LiteralPath $helper -Destination "$helper.saved"
+    try {
+        Assert-PackageRejected $arguments 'missing helper'
+        Copy-Item -LiteralPath $cli -Destination $helper
+        Assert-PackageRejected $arguments 'substituted signed helper'
+        [IO.File]::WriteAllBytes($helper, [byte[]](1,2,3))
+        Assert-PackageRejected $arguments 'corrupt helper'
+    } finally {
+        Move-Item -LiteralPath "$helper.saved" -Destination $helper -Force
+    }
+    Write-Output 'Five invalid packages rejected. Previous archive preserved.'
+    # Use a valid CI signature and correct image hashes. The release field
+    # itself must be the reason the packager refuses to replace the ZIP.
+    Move-Item -LiteralPath $record -Destination "$record.saved"
+    try {
+        foreach ($field in 'Version','Revision','Arch') {
+            $values = @{ Version=$version; Revision=$revision; Arch=$Arch }
+            foreach ($list in '@()',("@('" + $values[$field] + "')")) {
+                $inputRecord = "@{Version='$version'; Revision='$revision'; Arch='$Arch'; CliSha256='$cliHash'; HelperSha256='$helperHash'}"
+                $inputRecord -replace "$field='[^']+'","$field=$list" | Set-Content -LiteralPath $record -Encoding utf8BOM
+                $signed = Set-AuthenticodeSignature -LiteralPath $record -Certificate $cert -HashAlgorithm SHA256
+                if ($signed.Status -ne 'Valid') { throw 'Invalid fixture signature.' }
+                try {
+                    & ./scripts/package-windows-signed.ps1 @arguments
+                    throw 'Accepted a collection-valued release field.'
+                } catch {
+                    if ($_.Exception.Message -cne "Invalid Windows release field $field.") { throw }
+                }
+                if ((Get-FileHash -LiteralPath $zip).Hash -ne $before) { throw 'Previous ZIP was replaced.' }
+            }
+        }
+    } finally {
+        Move-Item -LiteralPath "$record.saved" -Destination $record -Force
+    }
+    Write-Output 'Six signed manifests with list fields rejected. Previous archive preserved.'
     $expanded = Join-Path $tmp 'verified'
     Expand-Archive -LiteralPath (Join-Path $outDir "riido-daemon_windows_${Arch}.zip") -DestinationPath $expanded
     foreach ($file in @('riido.exe','riido-cli-auth-helper.exe','WINDOWS_RELEASE.psd1')) {
