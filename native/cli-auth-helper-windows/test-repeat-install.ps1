@@ -45,6 +45,17 @@ try {
 } finally { Remove-Item -LiteralPath $programs -Recurse -Force }
 Write-Output 'Repeat-install selection passed for healthy, legacy, invalid, changed and missing pairs.'
 
+$command = Get-Command $scriptPath
+if (-not ($command.ParameterSets | Where-Object Name -eq Session).Parameters.Name.Contains('OpenShell') -or
+    ($command.ParameterSets | Where-Object Name -eq Register).Parameters.Name.Contains('OpenShell')) {
+    throw 'Shell launch must be session-only.'
+}
+$pathSelector = $tree.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-SessionCliPath'
+}, $false)
+if (-not $pathSelector) { throw 'Missing session PATH builder.' }
+Set-Item Function:Get-SessionCliPath $pathSelector.Body.GetScriptBlock()
 $session = $tree.Find({
     param($node)
     $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Set-SessionCliPath'
@@ -57,6 +68,9 @@ $use = $session.Body.GetScriptBlock()
         function Get-Command { [pscustomobject]@{CommandType='Application'; Source=$expectedCli} }
         $expectedCli = Join-Path $programs 'riido.exe'
         $env:Path = 'Old;Other'
+        if ((Get-SessionCliPath $expectedCli) -cne "$programs;Old;Other" -or $env:Path -cne 'Old;Other') {
+            throw 'Building child PATH modified caller PATH.'
+        }
         foreach ($attempt in 1,2) {
             & $use $expectedCli
             if ($env:Path -cne "$programs;Old;Other") { throw 'Session selection changed unrelated PATH entries.' }

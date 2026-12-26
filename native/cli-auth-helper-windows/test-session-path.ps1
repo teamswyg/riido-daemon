@@ -24,6 +24,9 @@ try {
             try { & $RegistrationScript -UseRegisteredCli | Out-Null } catch { $blocked = $true }
             if (-not $blocked -or $env:Path -cne $old) { throw 'Shadowed command changed PATH.' }
         }
+        & "$PSScriptRoot/test-fresh-shell.ps1" $RegistrationScript $Current
+        if ($env:Path -cne $old) { throw 'Independent terminal changed parent PATH.' }
+        Write-Host 'Fresh shell selected the registered CLI over a retired path and checked empty local status.'
         foreach ($attempt in 1,2) {
             $selected = & $RegistrationScript -UseRegisteredCli
             if ($selected -ne $Current -or (Get-Command riido).Source -ne $Current -or

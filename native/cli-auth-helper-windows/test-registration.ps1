@@ -192,6 +192,8 @@ try {
             $key.SetValue('Directory',[byte[]](0,2),$binary)
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
+            & "$PSScriptRoot/test-fresh-shell.ps1" $register $installed -ExpectFailure
+            Write-Host 'Corrupt registration prevented shell startup.'
             $priorPath = $env:Path
             $blocked = $false
             try { & $register -UseRegisteredCli | Out-Null } catch { $blocked = $true }

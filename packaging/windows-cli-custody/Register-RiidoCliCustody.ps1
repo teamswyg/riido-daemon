@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory,ParameterSetName='Register')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PublisherCertificateSha256,
     [Parameter(Mandatory,ParameterSetName='Register')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CliSha256,
     [Parameter(Mandatory,ParameterSetName='Register')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$HelperSha256,
-    [Parameter(Mandatory,ParameterSetName='Session')][switch]$UseRegisteredCli
+    [Parameter(Mandatory,ParameterSetName='Session')][switch]$UseRegisteredCli,
+    [Parameter(ParameterSetName='Session')][switch]$OpenShell
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'Windows PowerShell 7.1 or later is required.' }
@@ -62,14 +63,38 @@ function Find-MatchingInstallation {
     } catch { return }
 }
 
-function Set-SessionCliPath {
+function Get-SessionCliPath {
     param([string]$Cli)
     $folder = [IO.Path]::GetDirectoryName($Cli)
     if ($folder.Contains(';')) { throw 'Registered path cannot be added to PATH.' }
+    if (-not $env:Path) { return $folder }
+    if (($env:Path -split ';',2)[0] -eq $folder) { return $env:Path }
+    return "$folder;$env:Path"
+}
+
+function Start-RegisteredCliShell {
+    param([string]$Cli)
+    # Use the current host by absolute path. No command text, profile edits,
+    # execution-policy changes or installer arguments enter the new process.
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = Join-Path $PSHOME 'pwsh.exe'
+    $start.UseShellExecute = $false
+    $start.ArgumentList.Add('-NoLogo')
+    $start.ArgumentList.Add('-NoProfile')
+    $start.Environment['Path'] = Get-SessionCliPath $Cli
+    $start.WorkingDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
+    $shell = [Diagnostics.Process]::Start($start)
+    try {
+        $shell.WaitForExit()
+        if ($shell.ExitCode -ne 0) { throw "Registered CLI shell exited with code $($shell.ExitCode)." }
+    } finally { $shell.Dispose() }
+}
+
+function Set-SessionCliPath {
+    param([string]$Cli)
     $before = $env:Path
     try {
-        if (-not $before) { $env:Path = $folder }
-        elseif (($before -split ';',2)[0] -ne $folder) { $env:Path = "$folder;$before" }
+        $env:Path = Get-SessionCliPath $Cli
         $resolved = Get-Command -Name riido -ErrorAction Stop
         if ($resolved.CommandType -ne 'Application' -or $resolved.Source -ne $Cli) {
             throw 'Another command hides the registered CLI. Use the verified absolute path.'
@@ -101,6 +126,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Session') {
             throw 'CLI registration changed. Retry after the update finishes.'
         }
     } finally { $key.Dispose() }
+    if ($OpenShell) {
+        Start-RegisteredCliShell $cli
+        return
+    }
     Set-SessionCliPath $cli
     return $cli
 }

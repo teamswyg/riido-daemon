@@ -42,6 +42,24 @@ administrator instead. For legacy registrations keep using the existing path.
 Check an existing login with `riido auth status --json` before considering a
 new login. Changing PATH never resets the account or starts recovery.
 
+### Optional Windows Terminal entry
+
+To start a fresh shell with the current CLI selected, have the administrator
+keep the verified registration script in a stable, administrator-controlled
+directory. Update that copy from the verified package when the selector changes.
+In Windows Terminal create a profile using a command line like the following.
+Use the full paths to your native PowerShell 7 and the verified script.
+
+```text
+"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -File "C:\Program Files\Riido Shell\Register-RiidoCliCustody.ps1" -UseRegisteredCli -OpenShell
+```
+
+Open this profile as a standard user. Each launch checks the registered CLI and
+helper again, including after an update or rollback. If the check fails, no
+child shell starts. Existing terminals keep their original environment.
+The optional shell skips PowerShell profiles and exits with `exit`. Removing
+the Terminal entry leaves the installation and login intact.
+
 For a new login, run the returned absolute `riido.exe` path with `auth login --browser`. The CLI
 and worker authenticate the running peer with the administrator’s installed
 image pins, and each protected operation runs in a bounded helper. The helper
