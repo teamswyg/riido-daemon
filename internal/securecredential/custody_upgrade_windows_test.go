@@ -51,7 +51,7 @@ func TestRegisteredWindowsUpgradeContinuity(t *testing.T) {
 	t.Setenv("RIIDO_CLI_API_URL", api.URL)
 	stages := bufio.NewScanner(os.Stdin)
 	var browser, desktop func(string)
-	for _, stage := range []string{"initial", "repeat", "legacy", "rejected-update", "replacement", "rejected-rollback", "interrupted-copy", "interrupted-publish", "restored"} {
+	for _, stage := range []string{"initial", "repeat", "legacy", "rejected-update", "parallel-repeat", "replacement", "rejected-rollback", "interrupted-copy", "interrupted-publish", "restored"} {
 		if !stages.Scan() || stages.Text() != stage {
 			t.Fatalf("expected registration stage %s", stage)
 		}

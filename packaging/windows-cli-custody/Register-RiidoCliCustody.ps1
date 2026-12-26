@@ -162,8 +162,20 @@ try {
     # legacy reader also stops trusting its old image as soon as we publish.
     $record = [byte[]](@(0,1) + [Convert]::FromHexString($CliSha256) +
                        [Convert]::FromHexString($HelperSha256) + [Text.Encoding]::UTF8.GetBytes($folder))
+    $gate = $null
+    $held = $false
     $key = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\Riido\CLI Custody\v1')
     try {
+        # Serialize only the final read/verify/publish across logon sessions.
+        # The mutex coordinates installers, never establishes trust in a pair.
+        $gate = [Threading.Mutex]::new($false, 'Global\Riido.CliCustody.Register.v1')
+        try {
+            $held = $gate.WaitOne(15000)
+        } catch [Threading.AbandonedMutexException] {
+            # Ownership transferred. Re-read the record even after an interruption.
+            $held = $true
+        }
+        if (-not $held) { throw 'Another CLI registration is in progress. Retry when it finishes.' }
         # Both incoming signatures and hashes have passed. Do not retire an
         # identical installation that existing shells and active work rely on.
         $current = $key.GetValue('Directory', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
@@ -176,7 +188,14 @@ try {
         $publicationStarted = $true
         $key.SetValue('Directory',$record,[Microsoft.Win32.RegistryValueKind]::Binary)
         $key.Flush()
-    } finally { $key.Dispose() }
+    } finally {
+        try {
+            if ($held) { $gate.ReleaseMutex() }
+        } finally {
+            if ($gate) { $gate.Dispose() }
+            $key.Dispose()
+        }
+    }
 } finally {
     if (-not $publicationStarted) { Remove-Item -LiteralPath $folder -Recurse -Force }
 }

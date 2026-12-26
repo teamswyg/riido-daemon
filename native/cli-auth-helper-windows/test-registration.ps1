@@ -111,6 +111,9 @@ try {
         if (-not $rejected -or $LASTEXITCODE -ne 0) { throw 'Failed installation disturbed a working legacy registration.' }
         Assert-UpgradeContinuity $continuityProbe rejected-update
 
+        $shared = & "$PSScriptRoot/test-concurrent-registration.ps1" $register $pin $cliHash $helperHash $registry $installed
+        Assert-UpgradeContinuity $continuityProbe parallel-repeat
+
         # Concurrent administrators publish independently verified directories.
         $alternate = Join-Path $tmp 'alternate'
         Copy-Item -LiteralPath $expanded -Destination $alternate -Recurse
@@ -194,7 +197,7 @@ try {
             if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
                 throw 'Restored CLI did not confirm the empty slot.'
             }
-            foreach ($retired in (@($installed) + $updates)) {
+            foreach ($retired in (@($installed,$shared) + $updates | Select-Object -Unique)) {
                 if ($retired -eq $restored) { continue }
                 & $retired auth status --json | Out-Null
                 if ($LASTEXITCODE -eq 0) { throw 'A retired CLI became active after rollback.' }
@@ -221,7 +224,7 @@ try {
             if (-not $blocked -or $priorPath -cne $env:Path) { throw 'Corrupt registration changed PATH.' }
         } finally {
             $jobs | Remove-Job -Force
-            foreach ($image in $updates) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }
+            foreach ($image in (@($shared) + $updates | Select-Object -Unique)) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }
         }
     } finally { $key.Dispose(); $registry.Dispose() }
     & $cli auth status --json | Out-Null

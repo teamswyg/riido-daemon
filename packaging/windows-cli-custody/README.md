@@ -22,6 +22,9 @@ values.
 
 Repeat registration of the same healthy pair preserves its path. Registration
 of a different release returns a new directory. Registration never edits PATH.
+Overlapping installs of the same package reuse one verified path. If another
+installer holds the registration lock for 15 seconds, let it finish and retry
+with the same verified package. No sign-out or account recovery is needed.
 
 ### Select the registered CLI in a standard PowerShell terminal
 
