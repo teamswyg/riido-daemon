@@ -76,3 +76,21 @@ foreach ($field in 'Version','Revision','Arch') {
     Expect-InvalidRecord $bad
 }
 Write-Output 'Windows manifest schema passed. One valid and 29 invalid records checked.'
+
+# Keep the pre-sign check and the final packager on the same metadata policy.
+$validSettings = @{GOOS='windows';GOARCH='amd64';'vcs'='git';'vcs.revision'=$revision;'vcs.modified'='false'}
+Assert-WindowsBuildSettings $validSettings 'amd64' $revision
+foreach ($field in $validSettings.Keys) {
+    foreach ($replacement in $null,'unexpected') {
+        $settings = $validSettings.Clone()
+        if ($null -eq $replacement) { $settings.Remove($field) } else { $settings[$field] = $replacement }
+        $refused = $false
+        try { Assert-WindowsBuildSettings $settings 'amd64' $revision }
+        catch {
+            if ($_.Exception.Message -notlike 'Unexpected or missing Windows build setting *') { throw }
+            $refused = $true
+        }
+        if (-not $refused) { throw "Incorrect build setting accepted for $field." }
+    }
+}
+Write-Output 'Build metadata policy passed. 10 missing or mismatched settings rejected.'

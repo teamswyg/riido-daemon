@@ -43,3 +43,30 @@ function Assert-ReleaseRecord {
         }
     }
 }
+
+function Assert-WindowsBuildSettings {
+    param([hashtable]$Settings, [string]$Arch, [string]$Revision)
+    $expected = [ordered]@{GOOS='windows'; GOARCH=$Arch; vcs='git'; 'vcs.revision'=$Revision; 'vcs.modified'='false'}
+    foreach ($key in $expected.Keys) {
+        if ($Settings[$key] -isnot [string] -or $Settings[$key] -cne $expected[$key]) {
+            throw "Unexpected or missing Windows build setting $key."
+        }
+    }
+}
+
+function Assert-WindowsBuild {
+    param([string]$Path, [ValidateSet('riido','riido-cli-auth-helper')][string]$Name,
+          [string]$Arch, [string]$Revision)
+    $file = Get-Item -LiteralPath $Path -ErrorAction Stop
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Expected a regular Windows build for $Name."
+    }
+    $package = if ($Name -ceq 'riido') { 'riido' } else { 'riido-windows-custody' }
+    $info = go version -m -json $file.FullName | ConvertFrom-Json -ErrorAction Stop
+    if ($LASTEXITCODE -ne 0 -or $info.Path -cne "github.com/teamswyg/riido-daemon/cmd/$package") {
+        throw "Wrong Go image for $Name."
+    }
+    $settings = @{}
+    foreach ($item in $info.Settings) { $settings.Add($item.Key,$item.Value) }
+    Assert-WindowsBuildSettings $settings $Arch $Revision
+}

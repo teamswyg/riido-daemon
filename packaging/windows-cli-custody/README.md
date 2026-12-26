@@ -37,17 +37,29 @@ separate integration.
 
 From a clean checkout of the intended release commit, prepare both x64 and ARM64
 inputs in a directory outside the checkout. Set `$Version` to the intended tag
-and `$Output` to that directory. For each `$Arch` (`amd64` or `arm64`):
+and `$Output` to a fresh directory. Set `$Revision` to the approved full Git commit. For each `$Arch` (`amd64` or `arm64`):
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+if ((git rev-parse HEAD) -cne $Revision -or $LASTEXITCODE -ne 0) { throw 'Wrong release checkout.' }
 $env:CGO_ENABLED = '0'
 $env:GOOS = 'windows'
 $env:GOARCH = $Arch
 $cli = Join-Path $Output "riido_windows_${Arch}.exe"
 $helper = Join-Path $Output "riido-cli-auth-helper_windows_${Arch}.exe"
 go build -trimpath -buildvcs=true -ldflags "-s -w -X main.binaryVersion=$Version" -o $cli ./cmd/riido
+if ($LASTEXITCODE -ne 0) { throw 'CLI build failed.' }
 go build -trimpath -buildvcs=true -o $helper ./cmd/riido-windows-custody
+if ($LASTEXITCODE -ne 0) { throw 'Helper build failed.' }
+& ./native/cli-auth-helper-windows/Test-RiidoSigningInputs.ps1 -Arch $Arch -Revision $Revision -InputDirectory $Output
 ```
+
+Stop before signing if either check fails. A linked worktree can produce files
+without Git metadata even with `-buildvcs=true`. In that case build both images
+from an independent clean clone at the approved commit. Keep the worktree intact.
+The check reads both Go build records without executing the images. On matching
+native Windows, verify that the locally built CLI prints `riido-daemon $Version`
+for both `version` and `--version`. Record cross-build results separately.
 
 Sign and timestamp both images using the organization's Authenticode process.
 After signing, create the release record and Authenticode-sign and timestamp it
@@ -56,9 +68,9 @@ with the same publisher:
 ```powershell
 $cliHash = (Get-FileHash $cli -Algorithm SHA256).Hash
 $helperHash = (Get-FileHash $helper -Algorithm SHA256).Hash
-$revision = (git rev-parse HEAD)
+if ((git rev-parse HEAD) -cne $Revision -or $LASTEXITCODE -ne 0) { throw 'Release checkout changed.' }
 $record = Join-Path $Output "riido-release_windows_${Arch}.psd1"
-"@{Version='$Version'; Revision='$revision'; Arch='$Arch'; CliSha256='$cliHash'; HelperSha256='$helperHash'}" |
+"@{Version='$Version'; Revision='$Revision'; Arch='$Arch'; CliSha256='$cliHash'; HelperSha256='$helperHash'}" |
     Set-Content -LiteralPath $record -Encoding utf8BOM
 ```
 

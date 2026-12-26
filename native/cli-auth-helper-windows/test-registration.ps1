@@ -26,6 +26,37 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
     go build -trimpath -buildvcs=true -o $helper ./cmd/riido-windows-custody
     if ($LASTEXITCODE -ne 0) { throw 'Helper build failed' }
+    $preflight = @{ Arch=$Arch; Revision=(git rev-parse HEAD); InputDirectory=$tmp }
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot determine fixture revision.' }
+    & "$PSScriptRoot/Test-RiidoSigningInputs.ps1" @preflight
+    # Run only our freshly built local CLI, never arbitrary signing inputs.
+    foreach ($flag in 'version','--version') {
+        $label = & $cli $flag
+        if ($LASTEXITCODE -ne 0 -or "$label".Trim() -cne "riido-daemon $version") { throw 'Wrong unsigned CLI version.' }
+    }
+    $wrong = $preflight.Clone()
+    $wrong.Revision = '0' * 40
+    $rejected = $false
+    try { & "$PSScriptRoot/Test-RiidoSigningInputs.ps1" @wrong }
+    catch {
+        if ($_.Exception.Message -cne 'Unexpected or missing Windows build setting vcs.revision.') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected) { throw 'Wrong signing input revision accepted.' }
+    Move-Item -LiteralPath $helper -Destination "$helper.original"
+    try {
+        Copy-Item -LiteralPath $cli -Destination $helper
+        $rejected = $false
+        try { & "$PSScriptRoot/Test-RiidoSigningInputs.ps1" @preflight }
+        catch {
+            if ($_.Exception.Message -cne 'Wrong Go image for riido-cli-auth-helper.') { throw }
+            $rejected = $true
+        }
+        if (-not $rejected) { throw 'CLI accepted as signing input for helper.' }
+    } finally {
+        Move-Item -LiteralPath "$helper.original" -Destination $helper -Force
+    }
+    Write-Output "Both version commands passed and wrong revision and swapped helper rejected before signing on $Arch."
     Write-Output 'Built isolated product images. Creating temporary publisher.'
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject ('CN=Riido isolated CI ' + [guid]::NewGuid()) -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddHours(2)
     $certPath = Join-Path $tmp 'fixture.cer'

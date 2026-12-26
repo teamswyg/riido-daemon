@@ -28,21 +28,16 @@ try {
     $record = Import-PowerShellDataFile -LiteralPath $manifest
     Assert-ReleaseRecord $record $Arch $Version $revision
     $images = @{
-        'riido' = @{ Hash=$record.CliSha256; Package='cmd/riido' }
-        'riido-cli-auth-helper' = @{ Hash=$record.HelperSha256; Package='cmd/riido-windows-custody' }
+        'riido' = $record.CliSha256
+        'riido-cli-auth-helper' = $record.HelperSha256
     }
     foreach ($name in $images.Keys) {
         $file = Join-Path $package "${name}.exe"
         Copy-Item -LiteralPath (Join-Path $InputDirectory "${name}_windows_${Arch}.exe") -Destination $file
         Assert-Publisher $file
         $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
-        if ($hash -ne $images[$name].Hash) { throw "Wrong signed image digest for $name." }
-        $info = go version -m -json $file | ConvertFrom-Json
-        if ($LASTEXITCODE -ne 0 -or $info.Path -cne ('github.com/teamswyg/riido-daemon/' + $images[$name].Package)) { throw "Wrong Go image for $name." }
-        $settings = @{}
-        foreach ($item in $info.Settings) { $settings[$item.Key] = $item.Value }
-        if ($settings['GOARCH'] -cne $Arch -or $settings['GOOS'] -cne 'windows' -or
-            $settings['vcs.revision'] -cne $revision -or $settings['vcs.modified'] -cne 'false') { throw "Wrong source or architecture for $name." }
+        if ($hash -ne $images[$name]) { throw "Wrong signed image digest for $name." }
+        Assert-WindowsBuild $file $name $Arch $revision
     }
     Copy-RegistrationFiles (Join-Path $package 'windows-custody') $revision
     Copy-Item -LiteralPath 'LICENSE','NOTICE.md' -Destination $package
