@@ -133,6 +133,7 @@ jobs:
           ./native/cli-auth-helper-windows/test-native-checks.ps1
           . ./native/cli-auth-helper-windows/native-checks.ps1
           & ./native/cli-auth-helper-windows/test-standard-user.ps1
+          & ./native/cli-auth-helper-windows/test-release-archive.ps1
           Assert-NativeWindows '${{ matrix.arch }}'
       - name: Verify first-time provider setup on Windows
         run: |

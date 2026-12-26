@@ -27,6 +27,7 @@ Define how riido-daemon public release assets are built, published, installed, a
 ## Assertions
 
 - Release tags publish macOS and Linux while the Windows publisher fingerprint is unconfigured. The CDN preserves the current Windows packages and their checksums until signed packages are available.
+- For Windows promotion or rollback, compare each downloaded candidate with its own approved ZIP SHA-256, registration script SHA-256, publisher pin, version, architecture and source revision using native/cli-auth-helper-windows/Test-RiidoReleaseZip.ps1. Record the source and digests separately for the previous working pair. A changed ZIP requires independent review and staging verification. Never install an older helper alone. Preserve the previous registration and defer updates while work is running, delivering results or in an unknown state. After approved installation, check command resolution as a standard user, then verify the existing account and active device before considering recovery. Package checks never authorize publication.
 - Release assets are generated from v* tags and dry-run built on pull requests.
 - Unix release jobs build the CLI once from the checked-out commit for executable help and output checks. Both macOS release jobs run the supervisor package before the full Go suite. Its completion deadline and event burst are unchanged. A missed deadline records the goroutine stacks before the test releases the blocked reporter.
 - Provider CLIs and secrets are never bundled in riido-daemon release archives.
