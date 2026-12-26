@@ -118,3 +118,36 @@ func TestWindowsProtectedRotationIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowsProtectedReadDenialCancel(t *testing.T) {
+	ctx := t.Context()
+	store, n, c := newAccessFixture(t)
+	c.Binding = &userauth.CredentialBinding{AccountID: "fixture-user", Resource: store.Resource, ClientID: "riido-cli", AuthOrigin: userauth.AuthOriginBrowser, KeyFingerprint: strings.Repeat("a", 64)}
+	var err error
+	n.raw, err = encodeCredential(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rejected := c.AccessGrant()
+	rejected.Rejected = true
+	if err := store.SaveAccess(ctx, rejected); err != nil {
+		t.Fatal(err)
+	}
+	counter := &countedRotationNative{accessNativeFixture: n, cancelWrite: 1}
+	store.Native = counter
+	manager := protectedManager(t, store, func(*http.Request) (*http.Response, error) {
+		t.Fatal("cancelled preparation sent a request")
+		return nil, nil
+	})
+	if token, err := manager.AccessToken(ctx); token != "" || !errors.Is(err, userauth.ErrConfirmationCancelled) {
+		t.Fatal("cancelled preparation lost its cause", err)
+	}
+	g, err := store.LoadAccess(ctx)
+	if err != nil || !g.Rejected || g.SessionID != c.SessionID || g.AccessToken != c.AccessToken || !userauth.SameCredentialBinding(c.Binding, g.Binding) || counter.reads != 1 || counter.writes != 1 {
+		t.Fatal("cancelled preparation lost the rejected grant or repeated protected access", err)
+	}
+	counter.cancelWrite = 2
+	if token, err := manager.AccessToken(ctx); token != "" || !errors.Is(err, userauth.ErrConfirmationCancelled) {
+		t.Fatal("next attempt reused the rejected bearer", err)
+	}
+}

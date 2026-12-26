@@ -2,6 +2,8 @@ package standalonecli
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/teamswyg/riido-daemon/internal/securecredential"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
@@ -27,7 +29,24 @@ func (s *ProtectedStore) LoadForRotationLocked(ctx context.Context) (userauth.Cr
 			!userauth.SameCredentialBinding(binding, next.Binding) || !s.acceptsCredential(next) {
 			return securecredential.ErrUnavailable
 		}
-		return s.commitCredential(ctx, pending, next)
+		// The preparation save clears the access item first. If Windows
+		// cancels before storing recovery, keep only an existing denial.
+		// Never restore a usable token or repopulate an empty slot.
+		var denied userauth.AccessGrant
+		if scope == "read" && binding != nil && next.RefreshRecoverySecret != "" && c.ExpiresAt.After(time.Now()) {
+			g, e := s.LoadAccess(ctx)
+			if e == nil && g.Rejected && g.SessionID == session && g.Scope == scope && g.AccessToken == c.AccessToken &&
+				g.TokenType == c.TokenType && userauth.SameCredentialBinding(binding, g.Binding) {
+				denied = g
+			}
+		}
+		err := s.commitCredential(ctx, pending, next)
+		if denied.Rejected && errors.Is(err, userauth.ErrConfirmationCancelled) {
+			if restoreErr := s.SaveAccess(ctx, denied); restoreErr != nil {
+				return errors.Join(err, restoreErr)
+			}
+		}
+		return err
 	}
 	return c, save, nil
 }

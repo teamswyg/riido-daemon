@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"runtime"
 	"strings"
 	"time"
 )
@@ -37,7 +36,7 @@ func (m *Manager) do(ctx context.Context, request *http.Request, readPOST bool) 
 			if err != nil {
 				return nil, err
 			}
-			return m.send(ctx, request, credential.AccessToken, true)
+			return m.retryRead(ctx, request, credential)
 		}
 	}
 	if response.StatusCode != http.StatusUnauthorized || (request.Method != http.MethodGet && request.Method != http.MethodHead && !readPOST) {
@@ -49,15 +48,14 @@ func (m *Manager) do(ctx context.Context, request *http.Request, readPOST bool) 
 	if err != nil {
 		return nil, err
 	}
-	return m.send(ctx, request, credential.AccessToken, true)
+	return m.retryRead(ctx, request, credential)
 }
 
 // Concurrent reads release the grant lock during HTTP. On Windows, another
 // process may have rotated or replaced this login before a read retry.
 // Recheck only the bound short-lived read grant under the same rotation lock.
 func (m *Manager) readRetryCredential(ctx context.Context, old Credential, rejected string) (Credential, error) {
-	if runtime.GOOS != "windows" || old.SessionID == "" || old.Binding == nil || old.Scope != "read" ||
-		old.TokenType != "Bearer" || len(m.client.config.Scopes) != 1 || m.client.config.Scopes[0] != "read" {
+	if !m.boundWindowsRead(old) {
 		return m.accessCredential(ctx, rejected, old.SessionID)
 	}
 	generation := m.generation.Load()
@@ -77,6 +75,11 @@ func (m *Manager) readRetryCredential(ctx context.Context, old Credential, rejec
 			if m.generation.Load() != generation || g.SessionID != old.SessionID ||
 				!SameCredentialBinding(old.Binding, g.Binding) || g.Scope != old.Scope || g.TokenType != old.TokenType {
 				return Credential{}, ErrLoggedOut
+			}
+			if rejected != "" {
+				if err := rejectCachedRead(ctx, cache, g, old); err != nil {
+					return Credential{}, err
+				}
 			}
 			if g.Rejected && g.AccessToken != old.AccessToken {
 				return Credential{}, ErrReauthRequired
