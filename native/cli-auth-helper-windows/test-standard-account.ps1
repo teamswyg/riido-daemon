@@ -1,7 +1,12 @@
 #Requires -Version 7.1
 param(
     [Parameter(Mandatory)][string]$Installed,
-    [Parameter(Mandatory)][ValidateSet('amd64','arm64')][string]$Arch
+    [Parameter(Mandatory)][ValidateSet('amd64','arm64')][string]$Arch,
+    [Parameter(Mandatory)][string]$Probe,
+    [Parameter(Mandatory)][string]$UpgradeScript,
+    [Parameter(Mandatory)][hashtable]$UpgradePins,
+    [Parameter(Mandatory)][string]$RollbackScript,
+    [Parameter(Mandatory)][hashtable]$RollbackPins
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -9,22 +14,73 @@ if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONME
     $env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_JOB -ne 'windows-native-ipc') {
     throw 'Requires the disposable native Windows CI job.'
 }
-$dir = Split-Path -Parent $Installed
-$root = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
-if ([IO.Path]::GetDirectoryName($dir) -ne $root -or [IO.Path]::GetFileName($dir) -notmatch '^Riido CLI Custody [0-9a-f]{32}$' -or
-    $Installed -ne (Join-Path $dir 'riido.exe') -or -not (Test-Path -LiteralPath $Installed -PathType Leaf)) {
-    throw 'Expected the isolated CI installation.'
-}
-
 # The disposable user is unrelated to any Riido account. Never put a password
 # on the command line, in the environment, in a file or in test output.
 $name = 'riido' + [Guid]::NewGuid().ToString('N').Substring(0,14)
 $password = [Security.SecureString]::new()
 $user = $null
-$child = $null
-$check = Join-Path $dir 'standard-account-check.ps1'
-[IO.File]::Copy((Join-Path $PSScriptRoot 'standard-account-check.ps1'),$check,$false)
+
+function Assert-TestPair([string]$Cli,[hashtable]$Pins) {
+    $dir = Split-Path -Parent $Cli
+    $root = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+    if ([IO.Path]::GetDirectoryName($dir) -ne $root -or [IO.Path]::GetFileName($dir) -notmatch '^Riido CLI Custody [0-9a-f]{32}$' -or
+        $Cli -ne (Join-Path $dir 'riido.exe') -or -not (Test-Path -LiteralPath $Cli -PathType Leaf)) {
+        throw 'Expected the isolated CI installation.'
+    }
+
+    $helper = Join-Path $dir 'riido-cli-auth-helper.exe'
+    if ((Get-FileHash -LiteralPath $Cli -Algorithm SHA256).Hash -ne $Pins.CliSha256 -or
+        (Get-FileHash -LiteralPath $helper -Algorithm SHA256).Hash -ne $Pins.HelperSha256) {
+        throw 'Registered pair differs from the expected test build.'
+    }
+}
+
+function Test-StandardPhase([string]$Cli,[string]$Phase,[hashtable]$Pins) {
+    Assert-TestPair $Cli $Pins
+    $dir = Split-Path -Parent $Cli
+    $child = $null
+    $check = Join-Path $dir 'standard-account-check.ps1'
+    $test = Join-Path $dir 'standard-upgrade.test.exe'
+    [IO.File]::Copy((Join-Path $PSScriptRoot 'standard-account-check.ps1'),$check,$false)
+    try {
+        [IO.File]::Copy($Probe,$test,$false)
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.FileName = Join-Path $PSHOME 'pwsh.exe'
+        $start.UseShellExecute = $false
+        $start.WorkingDirectory = $dir
+        $start.UserName = $name
+        $start.Domain = '.'
+        $start.Password = $password
+        $start.LoadUserProfile = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        foreach ($arg in '-NoLogo','-NoProfile','-NonInteractive','-File',$check,'-ExpectedSid',$user.SID.Value,'-Arch',$Arch,'-Phase',$Phase) {
+            $start.ArgumentList.Add($arg)
+        }
+        $child = [Diagnostics.Process]::Start($start)
+        $output = $child.StandardOutput.ReadToEndAsync()
+        $errors = $child.StandardError.ReadToEndAsync()
+        if (-not $child.WaitForExit(90000)) {
+            $child.Kill($true)
+            throw 'Timed out waiting for the standard account check.'
+        }
+        $message = $output.GetAwaiter().GetResult().Trim()
+        if ($child.ExitCode -ne 0 -or $message -cne 'standard-user-ok' -or $errors.GetAwaiter().GetResult()) {
+            if ($message -cmatch '^failed-(identity|profile|registration|command|version|status-[12]|upgrade-probe)$') { throw $message }
+            throw "Standard account check failed with exit code $($child.ExitCode)."
+        }
+    } finally {
+        if ($child) { $child.Dispose() }
+        Remove-Item -LiteralPath $check,$test -Force
+    }
+    Write-Host "Standard user on $Arch passed $Phase with browser and Desktop identities without interactive input."
+}
+
+$candidate = $null
+$restored = $null
+$passed = $false
 try {
+    Assert-TestPair $Installed $RollbackPins
     foreach ($pool in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789','!#%+-=') {
         foreach ($i in 1..10) { $password.AppendChar($pool[[Security.Cryptography.RandomNumberGenerator]::GetInt32($pool.Length)]) }
     }
@@ -34,35 +90,17 @@ try {
     if ((Get-LocalGroupMember -SID $users).SID.Value -notcontains $user.SID.Value) {
         Add-LocalGroupMember -SID $users -Member $user
     }
-    $start = [Diagnostics.ProcessStartInfo]::new()
-    $start.FileName = Join-Path $PSHOME 'pwsh.exe'
-    $start.UseShellExecute = $false
-    $start.WorkingDirectory = $dir
-    $start.UserName = $name
-    $start.Domain = '.'
-    $start.Password = $password
-    $start.LoadUserProfile = $true
-    $start.RedirectStandardOutput = $true
-    $start.RedirectStandardError = $true
-    foreach ($arg in '-NoLogo','-NoProfile','-NonInteractive','-File',$check,'-ExpectedSid',$user.SID.Value,'-Arch',$Arch) {
-        $start.ArgumentList.Add($arg)
-    }
-    $child = [Diagnostics.Process]::Start($start)
-    $output = $child.StandardOutput.ReadToEndAsync()
-    $errors = $child.StandardError.ReadToEndAsync()
-    if (-not $child.WaitForExit(90000)) {
-        $child.Kill($true)
-        throw 'Timed out waiting for the standard account check.'
-    }
-    $message = $output.GetAwaiter().GetResult().Trim()
-    if ($child.ExitCode -ne 0 -or $message -cne 'standard-user-ok' -or $errors.GetAwaiter().GetResult()) {
-        if ($message -cmatch '^failed-(identity|profile|registration|command|version|status-[12])$') { throw $message }
-        throw "Standard account check failed with exit code $($child.ExitCode)."
-    }
+    Test-StandardPhase $Installed 'first' $RollbackPins
+    $candidate = & $UpgradeScript @UpgradePins
+    Test-StandardPhase $candidate 'upgrade' $UpgradePins
+    $restored = & $RollbackScript @RollbackPins
+    Test-StandardPhase $restored 'rollback' $RollbackPins
+    $passed = $true
 } finally {
-    if ($child) { $child.Dispose() }
     $password.Dispose()
     if ($user) { Remove-LocalUser -SID $user.SID }
-    Remove-Item -LiteralPath $check -Force
+    if ($candidate -and $candidate -ne $Installed) { Remove-Item -LiteralPath (Split-Path -Parent $candidate) -Recurse -Force }
+    if ($restored -and -not $passed) { Remove-Item -LiteralPath (Split-Path -Parent $restored) -Recurse -Force }
 }
-Write-Output "Standard Windows user on $Arch verified the registered CLI version and two local status reads. Temporary user removed."
+Write-Host "Standard Windows user on $Arch verified the registered CLI version and two local status reads. Temporary user removed."
+Write-Output $restored

@@ -1,0 +1,128 @@
+package securecredential
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// Run only from the disposable standard-account fixture. Every phase is a
+// separate logon of the same Windows user. Nothing is seeded after "first".
+func TestStandardWindowsUpgrade(t *testing.T) {
+	phase := os.Getenv("RIIDO_TEST_UPGRADE_PHASE")
+	if phase == "" {
+		t.Skip("requires the standard-account fixture")
+	}
+	current, err := user.Current()
+	if err != nil || current.Uid != os.Getenv("RIIDO_TEST_STANDARD_SID") || !regexp.MustCompile("^riido[0-9a-f]{14}$").MatchString(filepath.Base(current.Username)) {
+		t.Fatal("expected the temporary standard account")
+	}
+	if phase != "first" && phase != "upgrade" && phase != "rollback" {
+		t.Fatal("unknown installation phase")
+	}
+	probe, err := os.Executable()
+	cli := filepath.Join(filepath.Dir(probe), "riido.exe")
+	if err != nil || installedWindowsImage(cli, "riido.exe") != nil {
+		t.Fatal("not the registered CLI")
+	}
+	const address = "127.0.0.1:36472"
+	const resource = "http://" + address
+	if os.Getenv("RIIDO_CLI_API_URL") != resource {
+		t.Fatal("requires the local fixture")
+	}
+	listener, err := net.Listen("tcp4", address)
+	if err != nil {
+		t.Fatal("cannot reserve the isolated API origin")
+	}
+	var calls atomic.Int32
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var body struct{ Query string }
+		if r.Method != http.MethodPost || r.URL.Path != "/graphql" || json.NewDecoder(r.Body).Decode(&body) != nil || !strings.Contains(body.Query, "getMyAccountInfo") || strings.Contains(body.Query, "mutation") {
+			t.Error("only the synthetic identity read is allowed")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var id string
+		switch r.Header.Get("Authorization") {
+		case "Bearer upgrade-browser":
+			id = "browser"
+		case "Bearer upgrade-desktop":
+			id = "desktop"
+		default:
+			t.Error("unexpected synthetic access grant")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"data":{"getMyAccountInfo":{"id":"%s","username":"Fixture","email":"fixture@example.test"}}}`, id)
+	})}
+	go func() {
+		if e := server.Serve(listener); !errors.Is(e, http.ErrServerClosed) {
+			t.Error("fixture server stopped unexpectedly")
+		}
+	}()
+	defer server.Close()
+	for _, origin := range []string{"browser", "desktop"} {
+		prefix := "riido-cli:"
+		if origin == "desktop" {
+			prefix = "riido-cli-desktop:"
+		}
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(prefix+resource)))
+		for _, name := range []string{"grant-", "session-"} {
+			if _, e := readWindowsSlot(name + key); !errors.Is(e, ErrNotFound) {
+				t.Fatal("expected no protected login or renewal")
+			}
+		}
+		if phase == "first" {
+			if _, e := readWindowsSlot("access-" + key); !errors.Is(e, ErrNotFound) {
+				t.Fatal("expected an empty fixture slot")
+			}
+			grant := map[string]any{
+				"session_id": "upgrade-" + origin, "access_token": "upgrade-" + origin, "token_type": "Bearer", "scope": "read", "expires_at": time.Now().UTC().Add(time.Hour),
+				"binding": map[string]string{"resource": resource, "client_id": "riido-cli", "account_id": origin, "key_fingerprint": strings.Repeat("a", 64), "auth_origin": origin},
+			}
+			raw, e := json.Marshal(map[string]any{"schema_version": "riido-cli-access.v1", "grant": grant})
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = windowsCachedAccess(request{Key: key, Operation: "access-save"}, raw); e != nil {
+				t.Fatal("cannot seed the synthetic grant")
+			}
+		}
+		before := calls.Load()
+		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+		output, e := exec.CommandContext(ctx, cli, "whoami", "--profile", "local", "--auth-origin", origin, "--no-input", "--json").Output()
+		cancel()
+		var result struct {
+			Data struct{ Identity struct{ ID string } }
+		}
+		if e != nil || json.Unmarshal(output, &result) != nil || result.Data.Identity.ID != origin || calls.Load() != before+1 {
+			t.Fatalf("%s: %s identity was not preserved", phase, origin)
+		}
+		if phase == "rollback" {
+			if _, e = windowsCachedAccess(request{Key: key, Operation: "access-delete"}, nil); e != nil {
+				t.Fatal("cannot remove synthetic access")
+			}
+			if _, e = readWindowsSlot("access-" + key); !errors.Is(e, ErrNotFound) {
+				t.Fatal("synthetic access not removed")
+			}
+		}
+	}
+	if calls.Load() != 2 {
+		t.Fatal("unexpected requests")
+	}
+}

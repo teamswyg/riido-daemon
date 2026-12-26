@@ -6,13 +6,15 @@ foreach ($file in 'Test-RiidoStandardUser.ps1','WindowsEvidence.ps1','test-stand
     $null=[Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $file),[ref]$tokens,[ref]$errors)
     if ($errors.Count) { throw $errors[0] }
 }
+$probe = Get-Command "$PSScriptRoot/standard-account-check.ps1"
+if (-not $probe.Parameters.ContainsKey('Phase')) { throw 'Missing standard-user upgrade phase' }
 . "$PSScriptRoot/WindowsEvidence.ps1"
 function Expect-Rejected([scriptblock]$Action) {
     try { $null=& $Action } catch { return }
     throw 'Accepted unexpected input'
 }
 # The CI fixture must reject this synthetic invocation before creating an account.
-Expect-Rejected { & "$PSScriptRoot/test-standard-account.ps1" -Installed 'missing.exe' -Arch 'amd64' }
+Expect-Rejected { & "$PSScriptRoot/test-standard-account.ps1" -Installed 'missing.exe' -Arch 'amd64' -Probe 'missing' -UpgradeScript 'missing' -RollbackScript 'missing' -UpgradePins @{} -RollbackPins @{} }
 $dir="C:\Program Files\Riido CLI Custody " + ('a'*32)
 $cli='AB'*32
 $helper='CD'*32

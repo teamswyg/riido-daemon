@@ -2,7 +2,8 @@
 # Run by test-standard-account.ps1 under the temporary user's profile only.
 param(
     [Parameter(Mandatory)][string]$ExpectedSid,
-    [Parameter(Mandatory)][ValidateSet('amd64','arm64')][string]$Arch
+    [Parameter(Mandatory)][ValidateSet('amd64','arm64')][string]$Arch,
+    [Parameter(Mandatory)][ValidateSet('first','upgrade','rollback')][string]$Phase
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -39,13 +40,21 @@ try {
         throw 'Wrong CLI selected'
     }
     $stage = 'version'
+    $expectedVersion = if ($Phase -eq 'upgrade') { 'riido-daemon v0.0.1-ci' } else { 'riido-daemon v0.0.0-ci' }
     $version = & riido --version
-    if ($LASTEXITCODE -ne 0 -or "$version".Trim() -cne 'riido-daemon v0.0.0-ci') { throw 'Unexpected version' }
+    if ($LASTEXITCODE -ne 0 -or "$version".Trim() -cne $expectedVersion) { throw 'Unexpected version' }
     foreach ($attempt in 1,2) {
         $stage = "status-$attempt"
         $result = & riido auth status --json | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0 -or $result.data.user_credential -ne 'absent' -or
             $result.data.api_verification -ne 'not_checked') { throw 'Expected empty local status' }
+    }
+    $stage = 'upgrade-probe'
+    $env:RIIDO_TEST_STANDARD_SID = $ExpectedSid
+    $env:RIIDO_TEST_UPGRADE_PHASE = $Phase
+    $result = & "$PSScriptRoot/standard-upgrade.test.exe" -test.run '^TestStandardWindowsUpgrade$' -test.v -test.timeout 65s
+    if ($LASTEXITCODE -ne 0 -or -not ($result -cmatch '^--- PASS: TestStandardWindowsUpgrade ')) {
+        throw 'Standard-user upgrade probe failed'
     }
     Write-Output 'standard-user-ok'
 } catch {
