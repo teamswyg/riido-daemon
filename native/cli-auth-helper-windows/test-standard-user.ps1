@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-foreach ($file in 'Test-RiidoStandardUser.ps1','WindowsEvidence.ps1') {
+foreach ($file in 'Test-RiidoStandardUser.ps1','WindowsEvidence.ps1','test-standard-account.ps1','standard-account-check.ps1') {
     $tokens=$null
     $errors=$null
     $null=[Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $file),[ref]$tokens,[ref]$errors)
@@ -11,6 +11,8 @@ function Expect-Rejected([scriptblock]$Action) {
     try { $null=& $Action } catch { return }
     throw 'Accepted unexpected input'
 }
+# The CI fixture must reject this synthetic invocation before creating an account.
+Expect-Rejected { & "$PSScriptRoot/test-standard-account.ps1" -Installed 'missing.exe' -Arch 'amd64' }
 $dir="C:\Program Files\Riido CLI Custody " + ('a'*32)
 $cli='AB'*32
 $helper='CD'*32

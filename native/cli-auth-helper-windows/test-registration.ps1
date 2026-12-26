@@ -72,6 +72,8 @@ try {
         throw 'Registered CLI help failed.'
     }
     Write-Output "Registered CLI version and help passed on $Arch."
+    & "$PSScriptRoot/test-standard-account.ps1" -Installed $installed -Arch $Arch
+
     $env:RIIDO_CLI_API_URL = 'http://127.0.0.1:36472'
     Write-Output 'Running normal signed CLI status against an empty slot.'
     $status = & $installed auth status --json | ConvertFrom-Json
