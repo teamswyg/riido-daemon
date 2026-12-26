@@ -79,6 +79,21 @@ try {
     }
     if (-not $rejected -or (Test-Path $registration)) { throw 'Release check accepted or installed a test archive.' }
 
+    # The update plan must stop on this candidate, before opening the rollback ZIP.
+    $unread = $approved.Clone()
+    $unread.Archive = Join-Path $tmp 'must-not-open.zip'
+    $unread.ArchiveSha256 = '0'*64
+    $rejected = $false
+    try {
+        & "$PSScriptRoot/Test-RiidoUpdatePlan.ps1" -Arch $Arch -Candidate $approved -Rollback $unread |
+            ForEach-Object { throw 'Unexpected output from an unverified plan.' }
+    } catch {
+        if ($_.Exception.Message -cne 'Signature or publisher mismatch') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected -or (Test-Path $registration)) { throw 'Invalid update plan continued.' }
+    Write-Host "Update plan on $Arch rejected an untimestamped candidate before rollback or registration."
+
     # Exercise the mapper and installer separately with the isolated CI pair.
     . "$PSScriptRoot/WindowsEvidence.ps1"
     . "$PSScriptRoot/release-archive.ps1"

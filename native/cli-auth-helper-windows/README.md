@@ -84,7 +84,6 @@ The check only examines files in a temporary directory. It cannot install a
 release, authorize an update or change the selected CLI.
 
 ```powershell
-$pins = $null
 $approved = @{
     Archive = $downloadedZip
     ArchiveSha256 = $approvedZipHash
@@ -94,6 +93,24 @@ $approved = @{
     Version = $approvedVersion
     Revision = $approvedCommit
 }
+```
+
+Before scheduling an update, check the current candidate and recovery ZIP
+together. Use two independent records with the seven fields shown above.
+Select the previous working release from deployment history. Keep both ZIPs
+and each release's approved publisher and hashes available during rollout.
+
+```powershell
+& .\native\cli-auth-helper-windows\Test-RiidoUpdatePlan.ps1 -Arch $approvedArch -Candidate $approved -Rollback $previousApproval
+```
+
+This check verifies each ZIP separately and rejects identical ZIPs, repackaged
+copies of the same executable pair, and mixed architectures. It cannot prove
+the previous build worked on this PC. It returns no installation parameters.
+For installation, run the single ZIP check for the chosen release.
+
+```powershell
+$pins = $null
 $pins = & .\native\cli-auth-helper-windows\Test-RiidoReleaseZip.ps1 @approved -RegistrationParameters
 ```
 
