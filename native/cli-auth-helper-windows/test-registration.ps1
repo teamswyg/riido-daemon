@@ -148,6 +148,7 @@ try {
             if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $secondCliHash) {
                 throw 'Alternate CLI was not installed.'
             }
+            & "$PSScriptRoot/test-session-path.ps1" $register $installed $candidate
             $beforeRollback = [Convert]::ToBase64String($key.GetValue('Directory'))
             $rejected = $false
             try {
@@ -166,6 +167,7 @@ try {
                 (Get-FileHash -LiteralPath $restoredHelper -Algorithm SHA256).Hash -ne $helperHash) {
                 throw 'Rollback did not restore both original images.'
             }
+            & "$PSScriptRoot/test-session-path.ps1" $register $candidate $restored
             $status = & $restored auth status --json | ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
                 throw 'Restored CLI did not confirm the empty slot.'
@@ -177,10 +179,22 @@ try {
             }
             Write-Output 'Rollback rejected mixed pins, restored the original pair and denied retired paths.'
 
+            # A damaged helper pin must not select a stale or partially trusted pair.
+            $priorPath = $env:Path
+            $wrong = $key.GetValue('Directory')
+            $wrong[34] = $wrong[34] -bxor 1
+            $key.SetValue('Directory',$wrong,$binary)
+            $blocked = $false
+            try { & $register -UseRegisteredCli | Out-Null } catch { $blocked = $true }
+            if (-not $blocked -or $priorPath -cne $env:Path) { throw 'Mismatched helper pin changed PATH.' }
             # A malformed new record may never fall back to old, valid pins.
             $key.SetValue('Directory',[byte[]](0,2),$binary)
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Corrupt registration used stale pins.' }
+            $priorPath = $env:Path
+            $blocked = $false
+            try { & $register -UseRegisteredCli | Out-Null } catch { $blocked = $true }
+            if (-not $blocked -or $priorPath -cne $env:Path) { throw 'Corrupt registration changed PATH.' }
         } finally {
             $jobs | Remove-Job -Force
             foreach ($image in $updates) { Remove-Item -LiteralPath (Split-Path -Parent $image) -Recurse -Force }

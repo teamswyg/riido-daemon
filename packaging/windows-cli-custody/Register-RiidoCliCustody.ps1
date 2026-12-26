@@ -1,12 +1,23 @@
-#Requires -RunAsAdministrator
 #Requires -Version 7.1
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Register')]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PublisherCertificateSha256,
-    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CliSha256,
-    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$HelperSha256
+    [Parameter(Mandatory,ParameterSetName='Register')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PublisherCertificateSha256,
+    [Parameter(Mandatory,ParameterSetName='Register')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CliSha256,
+    [Parameter(Mandatory,ParameterSetName='Register')][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$HelperSha256,
+    [Parameter(Mandatory,ParameterSetName='Session')][switch]$UseRegisteredCli
 )
 $ErrorActionPreference = 'Stop'
+if (-not $IsWindows) { throw 'Windows PowerShell 7.1 or later is required.' }
+if ($PSCmdlet.ParameterSetName -eq 'Register') {
+    # Check the effective token before any registration or filesystem writes.
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try {
+        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'Registration requires an elevated Windows administrator.'
+        }
+    } finally { $identity.Dispose() }
+}
 if (-not [Environment]::Is64BitProcess) { throw 'Use native 64-bit PowerShell.' }
 # Reuse only an intact pair that was already published by this installer.
 # A malformed or older record is not a shortcut around normal registration.
@@ -31,7 +42,50 @@ function Find-MatchingInstallation {
     } catch { return }
 }
 
+function Set-SessionCliPath {
+    param([string]$Cli)
+    $folder = [IO.Path]::GetDirectoryName($Cli)
+    if ($folder.Contains(';')) { throw 'Registered path cannot be added to PATH.' }
+    $before = $env:Path
+    try {
+        if (-not $before) { $env:Path = $folder }
+        elseif (($before -split ';',2)[0] -ne $folder) { $env:Path = "$folder;$before" }
+        $resolved = Get-Command -Name riido -ErrorAction Stop
+        if ($resolved.CommandType -ne 'Application' -or $resolved.Source -ne $Cli) {
+            throw 'Another command hides the registered CLI. Use the verified absolute path.'
+        }
+    } catch {
+        $env:Path = $before
+        throw
+    }
+}
+
 $programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+if ($PSCmdlet.ParameterSetName -eq 'Session') {
+    if (-not $UseRegisteredCli) { throw 'Specify -UseRegisteredCli to select the installed CLI.' }
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Riido\CLI Custody\v1', $false)
+    if ($null -eq $key) { throw 'No Windows CLI registration.' }
+    try {
+        $record = $key.GetValue('Directory', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($record -isnot [byte[]] -or $record.Length -le 66 -or $record[0] -ne 0 -or $record[1] -ne 1) {
+            throw 'A current versioned CLI registration is required. Keep using the existing path for a legacy installation.'
+        }
+        $pins = @{
+            'riido.exe' = [Convert]::ToHexString($record,2,32)
+            'riido-cli-auth-helper.exe' = [Convert]::ToHexString($record,34,32)
+        }
+        $cli = Find-MatchingInstallation $record $programs $pins
+        if (-not $cli) { throw 'The registered CLI and helper could not be verified.' }
+        $current = $key.GetValue('Directory')
+        if ($current -isnot [byte[]] -or [Convert]::ToBase64String($current) -cne [Convert]::ToBase64String($record)) {
+            throw 'CLI registration changed. Retry after the update finishes.'
+        }
+    } finally { $key.Dispose() }
+    Set-SessionCliPath $cli
+    return $cli
+}
+if ($PSCmdlet.ParameterSetName -ne 'Register') { throw 'Unknown registration mode.' }
+
 $source = Split-Path -Parent $PSScriptRoot
 # A fresh directory under Program Files inherits the administrator-owned ACL.
 # Validate both copied images there before replacing the active registration.

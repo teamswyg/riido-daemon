@@ -17,11 +17,27 @@ the independently obtained values.
 .\windows-custody\Register-RiidoCliCustody.ps1 -PublisherCertificateSha256 <certificate> -CliSha256 <cli> -HelperSha256 <helper>
 ```
 
-If you repeat registration of an unchanged, healthy pair, the script returns
-the existing path. When a different pair is installed, use the returned path
-and check that any PATH entry points to the new directory. The script never
-changes PATH, resets the login or starts recovery. Check an existing login
-with `auth status --json` before considering a new login.
+Repeat registration of the same healthy pair preserves its path. Registration
+of a different release returns a new directory. Registration never edits PATH.
+
+### Select the registered CLI in a standard PowerShell terminal
+
+From the verified package directory, run this in the terminal where you will
+use Riido. Use it again in a new terminal or after an upgrade or rollback if
+the old CLI is still first on PATH.
+
+```powershell
+.\windows-custody\Register-RiidoCliCustody.ps1 -UseRegisteredCli
+```
+
+This mode needs no elevation or fingerprint entry. It checks both installed
+files against the administrator's versioned registration before prepending the
+directory to this session's PATH. It leaves profiles and persistent environment
+variables alone. If a shell alias or function hides the CLI, the command
+restores PATH and stops. Use the verified absolute path returned by the
+administrator instead. For legacy registrations keep using the existing path.
+Check an existing login with `riido auth status --json` before considering a
+new login. Changing PATH never resets the account or starts recovery.
 
 For a new login, run the returned absolute `riido.exe` path with `auth login --browser`. The CLI
 and worker authenticate the running peer with the administrator’s installed

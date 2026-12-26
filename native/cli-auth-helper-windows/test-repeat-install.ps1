@@ -44,3 +44,27 @@ try {
     }
 } finally { Remove-Item -LiteralPath $programs -Recurse -Force }
 Write-Output 'Repeat-install selection passed for healthy, legacy, invalid, changed and missing pairs.'
+
+$session = $tree.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Set-SessionCliPath'
+}, $false)
+if (-not $session) { throw 'Missing standard user session selector.' }
+$use = $session.Body.GetScriptBlock()
+& {
+    $saved = $env:Path
+    try {
+        function Get-Command { [pscustomobject]@{CommandType='Application'; Source=$expectedCli} }
+        $expectedCli = Join-Path $programs 'riido.exe'
+        $env:Path = 'Old;Other'
+        foreach ($attempt in 1,2) {
+            & $use $expectedCli
+            if ($env:Path -cne "$programs;Old;Other") { throw 'Session selection changed unrelated PATH entries.' }
+        }
+        $env:Path = 'Old;Other'
+        $blocked = $false
+        try { & $use (Join-Path $dir 'riido.exe') } catch { $blocked = $true }
+        if (-not $blocked -or $env:Path -cne 'Old;Other') { throw 'Shadowed command did not restore PATH.' }
+    } finally { $env:Path = $saved }
+}
+Write-Output 'Session PATH logic passed for selection, repeat and rollback.'
