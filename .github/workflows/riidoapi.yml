@@ -149,6 +149,7 @@ jobs:
           Invoke-NativeGoTest ./internal/riidoapi '^TestWindowsNamedPipeClientDeadline$' -Required TestWindowsNamedPipeClientDeadline -Count 5
           Invoke-NativeGoTest ./cmd/riido '^TestDesktopInstallationLinkIPC$' -Required TestDesktopInstallationLinkIPC -Count 5
           Invoke-NativeGoTest ./cmd/riido '^TestDesktopIdleUpdateIPC$' -Required TestDesktopIdleUpdateIPC -Count 5
+          Invoke-NativeGoTest ./cmd/riido '^TestWindowsIdleStop' -Required TestWindowsIdleStopRequiresPipeRemoval,TestWindowsIdleStopAfterPipeRemoval,TestWindowsIdleStopUncertainPath -Count 3
           Invoke-NativeGoTest ./internal/agentbridge/supervisor '^TestIdleUpdate' -Required TestIdleUpdateIncludesPreparationAndUndeliveredReports,TestIdleUpdateFencesNewClaimsAtomically,TestIdleUpdateDefersThroughExecutionAndTerminalRetryWithoutNotifications
       - name: Verify Windows context CLI and broker round trip
         run: |

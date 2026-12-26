@@ -53,3 +53,21 @@ func tryDialNamedPipe(name *uint16, path string) (net.Conn, error) {
 	}
 	return newNamedPipeConn(handle, path), nil
 }
+
+// WindowsNamedPipeAbsent reports a single observation, without retrying.
+// The normal client retries both busy and absent pipes until the same deadline.
+func WindowsNamedPipeAbsent(path string) bool {
+	if validateWindowsNamedPipePath(path) != nil {
+		return false
+	}
+	name, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return false
+	}
+	conn, err := tryDialNamedPipe(name, path)
+	if err == nil {
+		_ = conn.Close()
+		return false
+	}
+	return errors.Is(err, errorFileNotFound)
+}
