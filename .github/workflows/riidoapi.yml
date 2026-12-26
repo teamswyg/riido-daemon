@@ -132,6 +132,7 @@ jobs:
         run: |
           ./native/cli-auth-helper-windows/test-native-checks.ps1
           . ./native/cli-auth-helper-windows/native-checks.ps1
+          & ./native/cli-auth-helper-windows/test-standard-user.ps1
           Assert-NativeWindows '${{ matrix.arch }}'
       - name: Verify first-time provider setup on Windows
         run: |
@@ -145,6 +146,7 @@ jobs:
       - name: Verify Windows context CLI and broker round trip
         run: |
           . ./native/cli-auth-helper-windows/native-checks.ps1
+          Invoke-NativeGoTest ./internal/standalonecli '^TestWindowsWorkToFirstReply$' -Required TestWindowsWorkToFirstReply
           Invoke-NativeGoTest ./cmd/riido TestContextCLINativeIPCRoundTrip -Required TestContextCLINativeIPCRoundTrip -Timeout 5m
       - name: Verify protected helper private-pipe boundaries without OS credentials
         run: |
