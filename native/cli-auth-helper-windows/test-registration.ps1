@@ -142,6 +142,41 @@ try {
             }
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Retired release still accepted using legacy pins.' }
+            # Start the rollback drill on the alternate pair regardless of which job won.
+            $candidate = & $alternateRegister -PublisherCertificateSha256 $pin -CliSha256 $secondCliHash -HelperSha256 $secondHelperHash
+            if ($updates -notcontains $candidate) { $updates += $candidate }
+            if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $secondCliHash) {
+                throw 'Alternate CLI was not installed.'
+            }
+            $beforeRollback = [Convert]::ToBase64String($key.GetValue('Directory'))
+            $rejected = $false
+            try {
+                & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $secondHelperHash | Out-Null
+            } catch { $rejected = $true }
+            & $candidate auth status --json | Out-Null
+            if (-not $rejected -or $LASTEXITCODE -ne 0 -or [Convert]::ToBase64String($key.GetValue('Directory')) -cne $beforeRollback) {
+                throw 'Mismatched rollback disturbed the active pair.'
+            }
+
+            $restored = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
+            if ($updates -contains $restored -or $installed -eq $restored) { throw 'Rollback reused a retired directory.' }
+            $updates += $restored
+            $restoredHelper = Join-Path (Split-Path -Parent $restored) 'riido-cli-auth-helper.exe'
+            if ((Get-FileHash -LiteralPath $restored -Algorithm SHA256).Hash -ne $cliHash -or
+                (Get-FileHash -LiteralPath $restoredHelper -Algorithm SHA256).Hash -ne $helperHash) {
+                throw 'Rollback did not restore both original images.'
+            }
+            $status = & $restored auth status --json | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $status.data.user_credential -ne 'absent' -or $status.data.api_verification -ne 'not_checked') {
+                throw 'Restored CLI did not confirm the empty slot.'
+            }
+            foreach ($retired in (@($installed) + $updates)) {
+                if ($retired -eq $restored) { continue }
+                & $retired auth status --json | Out-Null
+                if ($LASTEXITCODE -eq 0) { throw 'A retired CLI became active after rollback.' }
+            }
+            Write-Output 'Rollback rejected mixed pins, restored the original pair and denied retired paths.'
+
             # A malformed new record may never fall back to old, valid pins.
             $key.SetValue('Directory',[byte[]](0,2),$binary)
             & $installed auth status --json | Out-Null
