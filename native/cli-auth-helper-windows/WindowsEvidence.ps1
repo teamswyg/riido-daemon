@@ -1,4 +1,23 @@
 #Requires -Version 7.1
+function Get-RiidoMachineRegistration {
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Riido\CLI Custody\v1',$false)
+    if ($null -eq $key) { throw 'No machine registration' }
+    try {
+        $raw = $key.GetValue('Directory',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        if ($raw -isnot [byte[]] -or $key.GetValueKind('Directory') -ne [Microsoft.Win32.RegistryValueKind]::Binary) {
+            throw 'Unexpected registration type'
+        }
+        return ,$raw
+    } finally { $key.Dispose() }
+}
+
+function Confirm-RiidoRegistrationUnchanged([byte[]]$Snapshot) {
+    $current = Get-RiidoMachineRegistration
+    if ($current -isnot [byte[]] -or [Convert]::ToHexString($current) -cne [Convert]::ToHexString($Snapshot)) {
+        throw 'CLI registration changed. Check again after the update finishes.'
+    }
+}
+
 function Read-RiidoRecord([byte[]]$Bytes) {
     if ($Bytes.Length -le 66 -or $Bytes[0] -ne 0 -or $Bytes[1] -ne 1) {
         throw 'Registration absent, incomplete or legacy. Preserve it for the upgrade test.'
