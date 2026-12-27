@@ -36,6 +36,8 @@ func validateWindowsIntent(req request, value []byte) error {
 	}
 	names := []string{"resource", "client_id"}
 	switch req.Operation {
+	case "installation-terminal-decision-proof":
+		names = append(names, "key_fingerprint", "action", "target_hash", "challenge")
 	case "installation-existing-key":
 	case "installation-device-link-proof", "installation-device-transfer-proof":
 		names = append(names, "installation_id", "intent_id", "challenge_hash", "key_fingerprint", "expected_device_id", "approved_principal_id", "expires_at")
@@ -67,6 +69,16 @@ func validateWindowsIntent(req request, value []byte) error {
 
 func windowsIntentMessage(op string, value []byte, pub InstallationPublicKey, now time.Time) (string, []byte, error) {
 	switch op {
+	case "installation-terminal-decision-proof":
+		var proof TerminalDecisionProof
+		if json.Unmarshal(value, &proof) != nil {
+			return "", nil, ErrUnavailable
+		}
+		msg, err := proof.message(pub)
+		if err != nil {
+			return "", nil, err
+		}
+		return "Confirm Riido CLI action: " + proof.Action, msg, nil
 	case "installation-device-link-proof":
 		var proof DeviceLinkProof
 		if json.Unmarshal(value, &proof) != nil {

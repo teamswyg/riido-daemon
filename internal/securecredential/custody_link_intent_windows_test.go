@@ -70,12 +70,17 @@ func TestWindowsCustodyLinkIntent(t *testing.T) {
 				checkWindowsIntent(t, mode, err)
 				_, err = store.SignInstallationTransferRepairProof(ctx, pub, retry)
 				checkWindowsIntent(t, mode, err)
+				for _, action := range []string{"comment-once", "session-once", "trash-delete", "attachment-delete", "workspace-create", "workspace-rename", "team-create", "team-rename"} {
+					proof := TerminalDecisionProof{Resource: transfer.Resource, ClientID: "riido-cli", KeyFingerprint: pub.KeyFingerprint, Action: action, TargetHash: strings.Repeat("c", 64), Challenge: strings.Repeat("A", 43)}
+					_, err = store.SignTerminalDecision(ctx, pub, proof)
+					checkWindowsIntent(t, mode, err)
+				}
 			}
 			_, err := store.SignDeviceLinkProof(ctx, pub, transfer.DeviceLinkProof)
 			checkWindowsIntent(t, mode, err)
 			_, err = store.SignDeviceTransferProof(ctx, pub, transfer)
 			checkWindowsIntent(t, mode, err)
-			want := 5
+			want := 13
 			if mode == "changed-key" {
 				want = 0
 			}
@@ -126,7 +131,7 @@ func TestWindowsCustodyLinkIntentRefusal(t *testing.T) {
 	if validateWindowsIntent(other, wire) == nil {
 		t.Fatal("wrong installation")
 	}
-	for _, op := range []string{"installation-existing-key", "installation-device-link-proof", "installation-proof", "installation-repair-proof", "installation-transfer-repair-proof", "sign"} {
+	for _, op := range []string{"installation-existing-key", "installation-device-link-proof", "installation-proof", "installation-repair-proof", "installation-transfer-repair-proof", "installation-terminal-decision-proof", "sign"} {
 		other := req
 		other.Operation = op
 		if validateWindowsIntent(other, wire) == nil {
@@ -151,6 +156,45 @@ func TestWindowsCustodyLinkIntentRefusal(t *testing.T) {
 			return nil, ErrUnavailable
 		}, time.Now); result != nil || !errors.Is(err, ErrUnavailable) {
 			t.Fatal("invalid proof accepted")
+		}
+	}
+}
+
+func TestWindowsCustodyTerminalDecisionRefusal(t *testing.T) {
+	pub, transfer, _ := transferFixture(t)
+	req := request{Version: 1, Key: installationStorageKey(transfer.Resource), Operation: "installation-terminal-decision-proof"}
+	proof := TerminalDecisionProof{Resource: transfer.Resource, ClientID: "riido-cli", KeyFingerprint: pub.KeyFingerprint, Action: "trash-delete", TargetHash: strings.Repeat("b", 64), Challenge: strings.Repeat("A", 43)}
+	wire, err := json.Marshal(proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Value = base64.StdEncoding.EncodeToString(wire)
+	input, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = windowsRequest(input); !errors.Is(err, ErrInteractionRequired) {
+		t.Fatalf("unattended decision: %v", err)
+	}
+	req.Interactive = true
+	for _, raw := range [][]byte{
+		[]byte(`{"action":"team-create",` + string(wire[1:])),
+		bytes.Replace(wire, []byte("target_hash"), []byte("TargetHash"), 1),
+		bytes.Replace(wire, []byte("https://"), []byte("http://"), 1),
+	} {
+		if validateWindowsIntent(req, raw) == nil {
+			t.Fatal("accepted ambiguous terminal decision")
+		}
+	}
+	for _, invalid := range [][]byte{
+		bytes.Replace(wire, []byte(proof.Action), []byte("unknown"), 1),
+		bytes.Replace(wire, []byte(proof.TargetHash), []byte("short"), 1),
+		bytes.Replace(wire, []byte(proof.Challenge), []byte("short"), 1),
+		bytes.Replace(wire, []byte(proof.KeyFingerprint), []byte(strings.Repeat("0", 64)), 1),
+	} {
+		_, err := confirmWindowsIntent(req, invalid, []byte(pub.KeyFingerprint), pub, func(string, []byte) ([]byte, error) { t.Fatal("unexpected confirmation"); return nil, nil }, time.Now)
+		if err == nil {
+			t.Fatal("invalid decision accepted")
 		}
 	}
 }

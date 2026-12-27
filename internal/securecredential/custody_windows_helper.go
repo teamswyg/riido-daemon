@@ -91,7 +91,7 @@ func windowsRequest(input []byte) (any, error) {
 			return nil, ErrUnavailable
 		}
 	case "installation-existing-key", "installation-device-link-proof", "installation-device-transfer-proof",
-		"installation-repair-proof", "installation-transfer-repair-proof":
+		"installation-repair-proof", "installation-transfer-repair-proof", "installation-terminal-decision-proof":
 		if !req.Interactive {
 			return nil, ErrInteractionRequired
 		}
