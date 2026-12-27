@@ -15,7 +15,7 @@ import (
 
 func TestLoginConfirmationRefusalPreservesPreviousSession(t *testing.T) {
 	for _, present := range []bool{false, true} {
-		for _, refusal := range []error{userauth.ErrStoreLocked, securecredential.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
+		for _, refusal := range []error{userauth.ErrConfirmationCancelled, userauth.ErrStoreLocked, securecredential.ErrUnavailable, context.Canceled, context.DeadlineExceeded} {
 			t.Run(fmt.Sprintf("present=%t/%v", present, refusal), func(t *testing.T) {
 				previous := userauth.Credential{AccessToken: "previous-fixture", RefreshToken: "previous-refresh", TokenType: "Bearer", ExpiresAt: time.Now().Add(time.Hour)}
 				store := &testStore{present: present, credential: previous, confirmErr: refusal}

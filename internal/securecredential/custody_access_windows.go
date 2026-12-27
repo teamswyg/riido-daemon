@@ -13,7 +13,7 @@ type dataBlob struct {
 }
 
 // DPAPI protects only the access item for this Windows login. Each slot has separate entropy.
-func protectAccessItem(slot string, raw []byte, opening bool) ([]byte, error) {
+func protectAccessItem(slot string, raw []byte, opening bool) (result []byte, err error) {
 	if len(raw) == 0 || len(raw) > maxMessageBytes {
 		return nil, ErrUnavailable
 	}
@@ -38,7 +38,12 @@ func protectAccessItem(slot string, raw []byte, opening bool) ([]byte, error) {
 	if ok == 0 || out.data == nil {
 		return nil, ErrUnavailable
 	}
-	defer syscall.LocalFree(syscall.Handle(unsafe.Pointer(out.data)))
+	defer func() {
+		if h, freeErr := syscall.LocalFree(syscall.Handle(unsafe.Pointer(out.data))); h != 0 || freeErr != nil {
+			clear(result)
+			result, err = nil, ErrUnavailable
+		}
+	}()
 	if out.size == 0 || out.size > maxMessageBytes {
 		return nil, ErrUnavailable
 	}
@@ -46,6 +51,7 @@ func protectAccessItem(slot string, raw []byte, opening bool) ([]byte, error) {
 	defer clear(data)
 	return bytes.Clone(data), nil
 }
+
 func windowsCachedAccess(req request, value []byte) (any, error) {
 	slot := "access-" + req.Key
 	switch req.Operation {

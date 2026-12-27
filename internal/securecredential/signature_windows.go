@@ -49,6 +49,16 @@ func windowsImageRegistration(name string) (string, []byte, error) {
 	return string(record), pin, nil
 }
 
+// VerifyWindowsRegistration checks the active machine pins without launching
+// the helper, reading a user slot or repeating Authenticode verification.
+func VerifyWindowsRegistration(executable string) error {
+	if err := installedWindowsImage(executable, "riido.exe"); err != nil {
+		return err
+	}
+	const helper = "riido-cli-auth-helper.exe"
+	return installedWindowsImage(filepath.Join(filepath.Dir(executable), helper), helper)
+}
+
 // Registration by an administrator pins the Authenticode-verified binaries
 // as exact byte digests in HKLM. Read the 64-bit registry view on either ABI.
 func installedWindowsImage(path, name string) error {
@@ -77,9 +87,9 @@ func installedWindowsImage(path, name string) error {
 		return ErrUnavailable
 	}
 	f := os.NewFile(uintptr(h), path)
-	defer f.Close()
 	digest := sha256.New()
-	if _, err := io.Copy(digest, f); err != nil || !bytes.Equal(pin, digest.Sum(nil)) {
+	_, readErr := io.Copy(digest, f)
+	if closeErr := f.Close(); readErr != nil || closeErr != nil || !bytes.Equal(pin, digest.Sum(nil)) {
 		return ErrUnavailable
 	}
 	return nil
@@ -94,7 +104,7 @@ func verifiedWindowsProcess(pid uint32, name string) (syscall.Handle, error) {
 	n := uint32(len(path))
 	ok, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("QueryFullProcessImageNameW").Call(uintptr(h), 0, uintptr(unsafe.Pointer(&path[0])), uintptr(unsafe.Pointer(&n)))
 	if ok == 0 || n == 0 || n >= uint32(len(path)) || installedWindowsImage(syscall.UTF16ToString(path[:n]), name) != nil {
-		syscall.CloseHandle(h)
+		_ = syscall.CloseHandle(h)
 		return 0, ErrUnavailable
 	}
 	return h, nil
@@ -115,8 +125,11 @@ func verifyHelperProcess(ctx context.Context, pid int) error {
 	if err != nil {
 		return err
 	}
-	defer syscall.CloseHandle(h)
-	return windowsProcessAlive(h)
+	aliveErr := windowsProcessAlive(h)
+	if err := syscall.CloseHandle(h); err != nil {
+		return ErrUnavailable
+	}
+	return aliveErr
 }
 
 func windowsProcessAlive(h syscall.Handle) error {
@@ -146,7 +159,7 @@ func verifiedWindowsCaller() (syscall.Handle, error) {
 		return 0, err
 	}
 	if windowsProcessAlive(h) != nil {
-		syscall.CloseHandle(h)
+		_ = syscall.CloseHandle(h)
 		return 0, ErrUnavailable
 	}
 	return h, nil

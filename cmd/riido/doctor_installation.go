@@ -27,6 +27,17 @@ func (c contextIO) doctorInstallation(env contextcli.Environment) []doctorCheck 
 	if env.Mode == contextcli.ModeAgent {
 		return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorSkip, Detail: "에이전트 모드에서는 사용자 인증 도우미를 사용하지 않습니다"})
 	}
+	if runtime.GOOS == "windows" {
+		bundle := doctorCheck{Name: "helper_bundle", Status: doctorOK, Detail: "CLI와 인증 도우미의 경로와 파일이 이 PC의 등록 정보와 일치합니다"}
+		if securecredential.VerifyWindowsRegistration(exe) != nil {
+			bundle.Status = doctorFail
+			bundle.Detail = "이 PC에 등록된 CLI와 인증 도우미를 확인하지 못했습니다. 등록된 riido.exe를 실행하거나 관리자에게 설치 확인을 요청하세요"
+		}
+		return append(checks,
+			doctorCheck{Name: "install_channel", Status: doctorSkip, Detail: "Windows 등록 정보에는 설치 채널이 없습니다"},
+			doctorCheck{Name: "package_version", Status: doctorSkip, Detail: "Windows 등록 폴더에는 별도 VERSION 파일이 없습니다. 실행 파일의 버전을 참고하세요"},
+			bundle)
+	}
 	root := filepath.Dir(resolved)
 	// RIID-6036: say which install this is; riido-staging is the test channel.
 	if cliinstallation.InstalledChannelAt(root) == cliinstallation.ChannelStaging {
@@ -49,9 +60,6 @@ func (c contextIO) doctorInstallation(env contextcli.Environment) []doctorCheck 
 	if errors.Is(manifestErr, os.ErrNotExist) && errors.Is(bundleErr, os.ErrNotExist) {
 		if runtime.GOOS == "linux" {
 			return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorSkip, Detail: "Linux 개인 로그인은 관리자 설치용 TPM2·polkit 시스템 서비스를 사용합니다. riido doctor --check-api로 실제 사용자 연결을 확인하세요"})
-		}
-		if runtime.GOOS == "windows" {
-			return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorUnsupported, Detail: "현재 Windows 배포에는 개인 로그인에 필요한 보호 도우미가 없습니다. Riido 웹에서 작업 에이전트를 이용하세요"})
 		}
 		return append(checks, doctorCheck{Name: "helper_bundle", Status: doctorWarn, Detail: "인증 도우미가 없는 legacy 설치입니다. 설치 확인은 로그인 성공을 뜻하지 않습니다"})
 	}

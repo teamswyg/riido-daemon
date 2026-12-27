@@ -39,7 +39,7 @@ func (f *linkFlow) checkCurrent(ctx context.Context) error {
 }
 
 func (f *linkFlow) run(ctx context.Context) error {
-	if err := f.checkCurrent(ctx); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	result, err := f.recover(ctx)
