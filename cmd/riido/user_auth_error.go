@@ -57,7 +57,7 @@ func userAuthErrorFor(args contextcli.Args, err error) *contextcli.CLIError {
 		case "linux":
 			return contextcli.Fail(contextcli.CodeUnsupported, "Linux 인증 보호 서비스를 사용할 수 없습니다", "관리자에게 Linux 릴리스의 linux-custody 설치와 TPM2·polkit 상태를 확인해 달라고 요청하세요")
 		case "windows":
-			return contextcli.Fail(contextcli.CodeUnsupported, "Windows 배포에는 개인 로그인 보호 도우미가 없습니다", "Riido 웹에서 작업 에이전트를 이용하세요")
+			return contextcli.Fail(contextcli.CodeUnsupported, "Windows에서 로그인 보호 기능을 사용할 수 없습니다", "riido doctor로 CLI와 인증 도우미 등록을 확인하세요. 문제가 계속되면 관리자에게 문의하세요")
 		}
 		return contextcli.Fail(contextcli.CodeUnsupported, "서명된 CLI 인증 보호 도우미를 사용할 수 없습니다", "Riido CLI의 인증 보호 도우미 설치와 서명을 확인하세요")
 	case errors.Is(err, userapi.ErrInvalidResponse):

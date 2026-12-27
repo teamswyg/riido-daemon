@@ -54,3 +54,16 @@ func TestLoginResultShowsWarnings(t *testing.T) {
 		t.Fatalf("warnings missing:\n%s", out)
 	}
 }
+
+func TestWindowsAuthorizationLoginNotice(t *testing.T) {
+	got := loginDeviceNotice("windows")
+	if !strings.Contains(got, "Windows") || strings.Contains(got, "Touch ID") ||
+		!strings.Contains(got, "터미널에 암호를 입력하지 마세요") {
+		t.Fatalf("unexpected Windows login notice: %s", got)
+	}
+	for _, platform := range []string{"darwin", "linux"} {
+		if strings.Contains(loginDeviceNotice(platform), "Windows") {
+			t.Errorf("unexpected login notice change on %s", platform)
+		}
+	}
+}

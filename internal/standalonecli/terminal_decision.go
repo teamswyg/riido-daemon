@@ -62,7 +62,7 @@ func (approvalCode) String() string   { return "[redacted terminal response]" }
 func (approvalCode) GoString() string { return "[redacted terminal response]" }
 func (s *Service) tryDecision(ctx context.Context, t TerminalTarget, confirm func() error, code *approvalCode) (bool, error) {
 	store, ok := s.store.(*ProtectedStore)
-	if !ok || store == nil || runtime.GOOS != "darwin" || confirm == nil {
+	if !ok || store == nil || (runtime.GOOS != "darwin" && runtime.GOOS != "windows") || confirm == nil {
 		return false, nil
 	}
 	signer, ok := store.Native.(terminalSigner)

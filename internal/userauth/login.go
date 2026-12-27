@@ -23,17 +23,17 @@ func (m *Manager) Login(ctx context.Context, credential Credential) error {
 		return err
 	}
 	defer unlock()
-	previous, loadErr := m.store.Load(ctx)
+	previous, commit, loadErr := m.prepareLoginLocked(ctx, credential)
 	if loadErr != nil && !errors.Is(loadErr, ErrNotAuthenticated) {
 		return storageError(loadErr)
 	}
-	if loadErr == nil && !m.acceptsBinding(previous) {
+	if commit == nil || (loadErr == nil && !m.acceptsBinding(previous)) {
 		return failure("STORAGE_ERROR")
 	}
 	if m.generation.Load() != generation {
 		return ErrLoggedOut
 	}
-	if err := m.store.Save(ctx, credential); err != nil {
+	if err := commit(); err != nil {
 		return storageError(err)
 	}
 	if usage := activeUsage.Load(); usage != nil {
@@ -52,4 +52,16 @@ func (m *Manager) Login(ctx context.Context, credential Credential) error {
 
 func sharesToken(previous, next Credential) bool {
 	return previous.AccessToken != "" && previous.AccessToken == next.AccessToken || previous.RefreshToken != "" && previous.RefreshToken == next.RefreshToken
+}
+
+// The commit belongs to this login attempt and may only run under its lock.
+// A missing prior credential is normal on the first login.
+func (m *Manager) prepareLoginLocked(ctx context.Context, next Credential) (Credential, func() error, error) {
+	if store, ok := m.store.(interface {
+		PrepareLoginLocked(context.Context, Credential) (Credential, func() error, error)
+	}); ok {
+		return store.PrepareLoginLocked(ctx, next)
+	}
+	previous, err := m.store.Load(ctx)
+	return previous, func() error { return m.store.Save(ctx, next) }, err
 }

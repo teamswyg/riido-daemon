@@ -51,6 +51,16 @@ func runUpdate(c contextIO, raw []string) error {
 	if args.HasValue("--channel") && !selfupdate.ValidChannel(requested) {
 		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "--channel은 staging 또는 latest만 받습니다", "riido update --channel staging"))
 	}
+	goos, goarch := runtime.GOOS, runtime.GOARCH
+	if c.updateGOOS != "" {
+		goos, goarch = c.updateGOOS, c.updateGOARCH
+	}
+	// Desktop and a registered Windows CLI/helper pair have separate update owners.
+	if goos == "windows" {
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUnsupported,
+			"Windows에서는 riido update를 지원하지 않습니다",
+			"Desktop에 포함된 CLI는 앱과 함께 업데이트됩니다. 별도로 설치했다면 관리자에게 서명된 Windows CLI와 인증 도우미를 함께 업데이트해 달라고 요청하세요."))
+	}
 	root, cliErr := c.updateRoot(current)
 	if cliErr != nil {
 		return c.fail(args.JSON, requestID, cliErr)
@@ -72,15 +82,12 @@ func runUpdate(c contextIO, raw []string) error {
 	if verify == nil {
 		verify = securecredential.VerifyPackagedHelper
 	}
-	updater := selfupdate.Updater{BaseURL: selfupdate.DefaultBaseURL, Client: &http.Client{Timeout: updateTimeout}, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Verify: verify}
+	updater := selfupdate.Updater{BaseURL: selfupdate.DefaultBaseURL, Client: &http.Client{Timeout: updateTimeout}, GOOS: goos, GOARCH: goarch, Verify: verify}
 	if c.updateBaseURL != "" {
 		updater.BaseURL = c.updateBaseURL
 	}
 	if c.updateClient != nil {
 		updater.Client = c.updateClient
-	}
-	if c.updateGOOS != "" {
-		updater.GOOS, updater.GOARCH = c.updateGOOS, c.updateGOARCH
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), updateTimeout)
 	defer cancel()

@@ -23,6 +23,19 @@ func (m *Manager) Logout(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
+	// A separate short-lived access item can outlive its primary login.
+	// Cleanup and the absence check must share the login replacement lock.
+	if local, ok := m.store.(interface {
+		LogoutIfAbsentLocked(context.Context) (bool, error)
+	}); ok {
+		handled, localErr := local.LogoutIfAbsentLocked(ctx)
+		if localErr != nil {
+			return errors.Join(ErrLocalRequestCleanupFailed, storageError(localErr))
+		}
+		if handled {
+			return nil
+		}
+	}
 	credential, err := m.store.Load(ctx)
 	if err != nil && !errors.Is(err, ErrNotAuthenticated) {
 		return storageError(err)
