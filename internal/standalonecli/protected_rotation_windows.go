@@ -29,27 +29,26 @@ func (s *ProtectedStore) LoadForRotationLocked(ctx context.Context) (userauth.Cr
 			!userauth.SameCredentialBinding(binding, next.Binding) || !s.acceptsCredential(next) {
 			return securecredential.ErrUnavailable
 		}
-		// The preparation save clears the access item first. If Windows
-		// cancels before storing recovery, keep only an existing denial.
-		// Never restore a usable token or repopulate an empty slot.
-		var denied userauth.AccessGrant
-		// Earlier workspace approvals can be unbound. The comparison below
-		// still requires both bindings to match, including absence on both.
-		preserveDenial := (scope == "read" && binding != nil) || userauth.IsWriteScope(scope)
-		if preserveDenial && next.RefreshRecoverySecret != "" && c.ExpiresAt.After(time.Now()) {
+		// A matching denial is never usable. Keep it through the protected
+		// save so a cancelled or interrupted helper cannot lose the denial
+		// while the primary record still holds the old bearer.
+		checkDenial := (scope == "read" && binding != nil) || userauth.IsWriteScope(scope)
+		if checkDenial && next.RefreshRecoverySecret != "" && c.ExpiresAt.After(time.Now()) {
 			g, e := s.LoadAccess(ctx)
+			if e != nil && !errors.Is(e, userauth.ErrNotAuthenticated) {
+				return e
+			}
+			// Both bindings may be absent for older workspace approvals.
 			if e == nil && g.Rejected && g.SessionID == session && g.Scope == scope && g.AccessToken == c.AccessToken &&
 				g.TokenType == c.TokenType && userauth.SameCredentialBinding(binding, g.Binding) {
-				denied = g
+				prepared := protectedSession{SchemaVersion: protectedSessionVersion, Credential: next, PendingLink: pending}
+				if err := s.saveRecord(ctx, prepared); err != nil {
+					return err
+				}
+				return s.clearAccess(ctx)
 			}
 		}
-		err := s.commitCredential(ctx, pending, next)
-		if denied.Rejected && errors.Is(err, userauth.ErrConfirmationCancelled) {
-			if restoreErr := s.SaveAccess(ctx, denied); restoreErr != nil {
-				return errors.Join(err, restoreErr)
-			}
-		}
-		return err
+		return s.commitCredential(ctx, pending, next)
 	}
 	return c, save, nil
 }

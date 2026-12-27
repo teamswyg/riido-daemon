@@ -119,7 +119,27 @@ func TestWindowsProtectedRotationIdentity(t *testing.T) {
 	}
 }
 
+type preparationFailure struct {
+	name        string
+	cause, want error
+	committed   bool
+}
+
+var windowsPreparationFailures = []preparationFailure{
+	{"cancel", securecredential.ErrCancelled, userauth.ErrConfirmationCancelled, false},
+	{"locked", securecredential.ErrInteractionRequired, userauth.ErrStoreLocked, false},
+	{"timeout", context.DeadlineExceeded, context.DeadlineExceeded, false},
+	{"lost-save-response", context.DeadlineExceeded, context.DeadlineExceeded, true},
+}
+
 func TestWindowsProtectedReadDenialCancel(t *testing.T) {
+	for _, failure := range windowsPreparationFailures {
+		t.Run(failure.name, func(t *testing.T) { verifyWindowsReadDenial(t, failure) })
+	}
+}
+
+func verifyWindowsReadDenial(t *testing.T, failure preparationFailure) {
+	t.Helper()
 	ctx := t.Context()
 	store, n, c := newAccessFixture(t)
 	c.Binding = &userauth.CredentialBinding{AccountID: "fixture-user", Resource: store.Resource, ClientID: "riido-cli", AuthOrigin: userauth.AuthOriginBrowser, KeyFingerprint: strings.Repeat("a", 64)}
@@ -133,21 +153,39 @@ func TestWindowsProtectedReadDenialCancel(t *testing.T) {
 	if err := store.SaveAccess(ctx, rejected); err != nil {
 		t.Fatal(err)
 	}
-	counter := &countedRotationNative{accessNativeFixture: n, cancelWrite: 1}
+	n.saveErr, n.commitOnFail = failure.cause, failure.committed
+	counter := &countedRotationNative{accessNativeFixture: n}
 	store.Native = counter
 	manager := protectedManager(t, store, func(*http.Request) (*http.Response, error) {
-		t.Fatal("cancelled preparation sent a request")
+		t.Fatal("interrupted preparation sent a request")
 		return nil, nil
 	})
-	if token, err := manager.AccessToken(ctx); token != "" || !errors.Is(err, userauth.ErrConfirmationCancelled) {
-		t.Fatal("cancelled preparation lost its cause", err)
+	if token, err := manager.AccessToken(ctx); token != "" || !errors.Is(err, failure.want) {
+		t.Fatal("failed preparation lost its cause", err)
 	}
 	g, err := store.LoadAccess(ctx)
 	if err != nil || !g.Rejected || g.SessionID != c.SessionID || g.AccessToken != c.AccessToken || !userauth.SameCredentialBinding(c.Binding, g.Binding) || counter.reads != 1 || counter.writes != 1 {
-		t.Fatal("cancelled preparation lost the rejected grant or repeated protected access", err)
+		t.Error("interrupted preparation lost the rejected grant or repeated protected access", err)
 	}
-	counter.cancelWrite = 2
-	if token, err := manager.AccessToken(ctx); token != "" || !errors.Is(err, userauth.ErrConfirmationCancelled) {
-		t.Fatal("next attempt reused the rejected bearer", err)
+	if errors.Is(failure.cause, securecredential.ErrCancelled) {
+		// Repeating a cancelled attempt still cannot return the old bearer.
+		if token, e := manager.AccessToken(ctx); token != "" || !errors.Is(e, userauth.ErrConfirmationCancelled) {
+			t.Fatal("next attempt reused the rejected bearer", e)
+		}
+	}
+	beforeRetry := counter.reads
+	n.saveErr, n.commitOnFail = nil, false
+	calls := 0
+	retry := protectedManager(t, store, func(req *http.Request) (*http.Response, error) {
+		calls++
+		if req.URL.Path != "/oauth/token" || req.ParseForm() != nil || req.Form.Get("recovery_secret") == "" {
+			t.Fatal("unexpected refresh request")
+		}
+		return protectedResponse(req, `{"access_token":"rotated","refresh_token":"rotated-refresh","token_type":"Bearer","expires_in":3600,"refresh_recovery":"v1"}`), nil
+	})
+	for range 2 {
+		if token, e := retry.AccessToken(ctx); e != nil || token != "rotated" || calls != 1 || counter.reads != beforeRetry+1 {
+			t.Fatalf("next command reused rejected access or repeated confirmation: calls=%d loads=%d err=%v", calls, counter.reads, e)
+		}
 	}
 }
