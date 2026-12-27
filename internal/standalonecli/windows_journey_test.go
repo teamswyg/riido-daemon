@@ -1,6 +1,7 @@
 package standalonecli
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,13 @@ func (s *journeyStore) workspaceWriteStore(workspace, parent, scope string) (use
 
 // Use the normal origin mapping with a closed transport. No HTTP request leaves the test.
 func TestWindowsWorkToFirstReply(t *testing.T) {
+	for _, phase := range []string{"normal", "before_accept", "after_accept", "lost_response"} {
+		t.Run(phase, func(t *testing.T) { verifyWindowsWorkToFirstReply(t, phase) })
+	}
+}
+
+func verifyWindowsWorkToFirstReply(t *testing.T, phase string) {
+	t.Helper()
 	const api = "https://monolith.api.riido.io"
 	const control = "https://staging.ai-api.riido.io"
 	const version = "2026-12-03T10:11:12.123456Z"
@@ -41,8 +49,8 @@ func TestWindowsWorkToFirstReply(t *testing.T) {
 		userauth.WorkWriteScope: grant(userauth.WorkWriteScope), userauth.AgentExecuteScope: {},
 	}}
 	suffix := strings.Repeat("A", 43)
-	ticket := "riido_cli_session_v1_" + suffix
-	var saves, tickets, starts int
+	var ticket, digest string
+	var saves, tickets, attempts, starts int
 	var savedTitle string
 	transport := protectedRoundTripper(func(r *http.Request) (*http.Response, error) {
 		if r.Body != nil {
@@ -95,7 +103,12 @@ func TestWindowsWorkToFirstReply(t *testing.T) {
 					v.ContentDigest == "" || strings.Contains(string(raw), "확인") {
 					t.Fatal("incorrect execution ticket binding")
 				}
+				if tickets != 0 && digest != v.ContentDigest {
+					t.Fatal("retry changed the execution digest")
+				}
+				digest = v.ContentDigest
 				tickets++
+				ticket = "riido_cli_session_v1_" + base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte(tickets)}, 32))
 				body = `{"data":{"createCLISessionWriteTicket":"` + ticket + `"}}`
 			default:
 				t.Fatal("unexpected GraphQL operation")
@@ -116,17 +129,29 @@ func TestWindowsWorkToFirstReply(t *testing.T) {
 		case "POST " + control + "/v1/cli/agent-execution":
 			want = ticket
 			var exec userauth.AgentExecution
-			if json.NewDecoder(r.Body).Decode(&exec) != nil || tickets != 1 || exec.TaskID != "task-one" ||
+			if json.NewDecoder(r.Body).Decode(&exec) != nil || tickets != attempts+1 || exec.TaskID != "task-one" ||
 				exec.WorkspaceID != "workspace-one" || exec.TeamID != "team-one" ||
 				exec.AgentID != "agent-one" || exec.Message != "확인" ||
 				exec.Action != "agent-start" || exec.Key != "start-once" {
 				t.Fatal("wrong execution request")
+			}
+			attempts++
+			if attempts == 1 && phase != "normal" {
+				if phase != "before_accept" {
+					starts++
+				}
+				status, body = http.StatusServiceUnavailable, "{}"
+				break
 			}
 			starts++
 			status = http.StatusAccepted
 			body = `{"task_id":"task-one","thread_id":"thread-one","agent_id":"agent-one","assignment_id":"assignment-one","run_id":"run-one","assignment_state":"queued","work_status":"queued"}`
 		case "GET " + control + "/v3/client/workspaces/workspace-one/ai-agent/tasks/task-one/threads":
 			want = "riido_cli_thread_v1_" + suffix
+			if starts == 0 && phase == "before_accept" {
+				body = `{"schema_version":"riido-ai-server.v1","task_id":"task-one","assigned_agent_ids":[],"threads":[],"agent_snapshots":{}}`
+				break
+			}
 			if starts != 1 {
 				t.Fatal("expected exactly one execution before reading the reply")
 			}
@@ -137,9 +162,13 @@ func TestWindowsWorkToFirstReply(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer "+want || r.Header.Get("Cookie") != "" {
 			t.Fatal("wrong credential for endpoint")
 		}
+		if phase == "lost_response" && status == http.StatusServiceUnavailable {
+			return nil, io.ErrUnexpectedEOF
+		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Content-Type": []string{"application/json"}}}, nil
 	})
-	s, err := New(Config{APIOrigin: api, HTTPClient: &http.Client{Transport: transport}, Store: store})
+	config := Config{APIOrigin: api, HTTPClient: &http.Client{Transport: transport}, Store: store}
+	s, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +193,41 @@ func TestWindowsWorkToFirstReply(t *testing.T) {
 	}
 	store.slots[userauth.AgentExecuteScope] = grant(userauth.AgentExecuteScope)
 	result, err := s.ExecuteAgent(ctx, in, false)
+	wantAttempts := 1
 	run := result.Execution
+	if phase != "normal" {
+		code := "RUN_UNAVAILABLE"
+		if phase == "lost_response" {
+			code = "HTTP_ERROR"
+		}
+		var remote *userauth.Error
+		if !errors.As(err, &remote) || remote.Code != code || run.RunID != "" || run.AssignmentID != "" || attempts != 1 || tickets != 1 {
+			t.Fatalf("ambiguous start: %v, attempts=%d tickets=%d", err, attempts, tickets)
+		}
+		s, err = New(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		history, e := s.Threads(ctx, in.WorkspaceID, id)
+		if e != nil || history == nil || len(history.Threads) != starts || attempts != 1 || tickets != 1 {
+			t.Fatalf("read-only history after ambiguous start: %v", e)
+		}
+		if phase == "before_accept" {
+			// Only the fixture knows this request never reached the queue.
+			if starts != 0 {
+				t.Fatal("unexpected assignment")
+			}
+			wantAttempts++
+			result, err = s.ExecuteAgent(ctx, in, false)
+			run = result.Execution
+		} else {
+			if starts != 1 {
+				t.Fatal("expected one accepted assignment")
+			}
+			original := history.Threads[0]
+			run = userauth.AgentResult{TaskID: original.TaskID, AgentID: original.AgentID, ThreadID: original.ThreadID, AssignmentID: original.AssignmentID, RunID: original.RunID}
+		}
+	}
 	if err != nil || run.AssignmentID != "assignment-one" || run.RunID != "run-one" ||
 		run.TaskID != id || run.AgentID != in.AgentID || run.ThreadID != "thread-one" {
 		t.Fatalf("assignment: %v", err)
@@ -172,7 +235,8 @@ func TestWindowsWorkToFirstReply(t *testing.T) {
 	reply, err := s.Thread(ctx, in.WorkspaceID, id, run.ThreadID)
 	if err != nil || reply == nil || reply.Thread.RunID != run.RunID ||
 		reply.Thread.AssignmentID != run.AssignmentID || len(reply.Thread.Messages) != 1 ||
-		reply.Thread.Messages[0].ResultMessage != "확인" || starts != 1 || tickets != 1 || saves != 1 {
+		reply.Thread.Messages[0].RunID != run.RunID || reply.Thread.Messages[0].ResultMessage != "확인" ||
+		starts != 1 || attempts != wantAttempts || tickets != wantAttempts || saves != 1 {
 		t.Fatalf("reply: %v", err)
 	}
 }
