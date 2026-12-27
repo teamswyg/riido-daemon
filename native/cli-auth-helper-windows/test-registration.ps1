@@ -10,6 +10,18 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
 }
 . "$PSScriptRoot/native-checks.ps1"
 Assert-NativeWindows $Arch
+function Test-DenialHandoff([string]$Image, [string]$Phase) {
+    $env:RIIDO_TEST_REGISTERED_CLI = $Image
+    $env:RIIDO_TEST_DENIAL_PHASE = $Phase
+    try {
+        $testName = 'TestRegisteredWindowsDenialHandoff'
+        $required = @($testName, "$testName/$Phase/browser", "$testName/$Phase/desktop")
+        Invoke-NativeGoTest ./internal/securecredential '^TestRegisteredWindowsDenialHandoff$' -Required $required
+    } finally {
+        Remove-Item Env:RIIDO_TEST_REGISTERED_CLI,Env:RIIDO_TEST_DENIAL_PHASE -ErrorAction SilentlyContinue
+    }
+}
+
 function Assert-RiidoDoctor([string]$Image, [bool]$Registered) {
     $report = & $Image doctor --json | ConvertFrom-Json
     $expectedExit = if ($Registered) { 0 } else { 6 }
@@ -114,6 +126,7 @@ try {
         $key.SetValue('riido-cli-auth-helper.exe',[Convert]::FromHexString($helperHash),$binary)
         $key.SetValue('Directory',[Text.Encoding]::UTF8.GetBytes((Split-Path -Parent $installed)),$binary)
         Assert-RiidoDoctor $installed $true
+        Test-DenialHandoff $installed legacy
         foreach ($file in @('riido.exe','riido-cli-auth-helper.exe')) {
             $original = $key.GetValue($file)
             try {
@@ -166,6 +179,18 @@ try {
                 if (($image -eq $selected) -ne ($LASTEXITCODE -eq 0)) { throw 'Concurrent registration selected inconsistent binaries.' }
                 Assert-RiidoDoctor $image ($image -eq $selected)
             }
+            # Exercise both directions with known image pairs regardless of which installer won.
+            $newImage = & $alternateRegister -PublisherCertificateSha256 $pin -CliSha256 $secondCliHash -HelperSha256 $secondHelperHash
+            if ($updates -notcontains $newImage) { $updates += $newImage }
+            if ((Get-FileHash -LiteralPath $newImage -Algorithm SHA256).Hash -ne $secondCliHash) { throw 'Unexpected upgrade image.' }
+            Test-DenialHandoff $newImage replacement
+            $oldImage = & $register -PublisherCertificateSha256 $pin -CliSha256 $cliHash -HelperSha256 $helperHash
+            if ($updates -notcontains $oldImage) { $updates += $oldImage }
+            if ((Get-FileHash -LiteralPath $oldImage -Algorithm SHA256).Hash -ne $cliHash) { throw 'Unexpected rollback image.' }
+            Test-DenialHandoff $oldImage restored
+            # Resume the concurrent registration drill with its original winner.
+            $key.SetValue('Directory',$current,$binary)
+            Assert-RiidoDoctor $selected $true
             & $installed auth status --json | Out-Null
             if ($LASTEXITCODE -eq 0) { throw 'Retired release still accepted using legacy pins.' }
             # A malformed new record may never fall back to old, valid pins.
