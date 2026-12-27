@@ -32,6 +32,19 @@ Expect-Rejected { Read-RiidoRecord $bytes[0..65] }
 Expect-Rejected { Read-RiidoRecord ([Text.Encoding]::UTF8.GetBytes($dir)) }
 Expect-Rejected { Read-RiidoRecord ($bytes + @(0)) }
 Expect-Rejected { Read-RiidoRecord ($bytes + @(255)) }
+# Hold the same verified image hashes while changing only the selected directory.
+& {
+    $current = $bytes.Clone()
+    function Get-RiidoMachineRegistration { return ,$current }
+    Confirm-RiidoRegistrationUnchanged $bytes
+    foreach ($index in 2,34,66) {
+        $current = $bytes.Clone()
+        $current[$index] = $current[$index] -bxor 1
+        Expect-Rejected { Confirm-RiidoRegistrationUnchanged $bytes }
+    }
+    $current = $null
+    Expect-Rejected { Confirm-RiidoRegistrationUnchanged $bytes }
+}
 foreach ($arch in 'amd64','arm64') {
     $release=@{Arch=$arch;Version='v0.0.0-ci';Revision=$rev;CliSha256=$cli;HelperSha256=$helper}
     Confirm-RiidoRecord $parsed $release $arch 'v0.0.0-ci' $rev

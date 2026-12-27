@@ -36,12 +36,8 @@ $before = (Get-FileHash -LiteralPath $Manifest -Algorithm SHA256).Hash
 Confirm-Publisher $Manifest
 $release = Import-PowerShellDataFile -LiteralPath $Manifest
 if ((Get-FileHash -LiteralPath $Manifest -Algorithm SHA256).Hash -ne $before) { throw 'Manifest changed' }
-$key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Riido\CLI Custody\v1',$false)
-if ($null -eq $key) { throw 'No machine registration' }
-try {
-    if ($key.GetValueKind('Directory') -ne [Microsoft.Win32.RegistryValueKind]::Binary) { throw 'Unexpected registration type' }
-    $record = Read-RiidoRecord $key.GetValue('Directory')
-} finally { $key.Dispose() }
+$snapshot = Get-RiidoMachineRegistration
+$record = Read-RiidoRecord $snapshot
 Confirm-RiidoRecord $record $release $Arch $Version $Revision
 $root = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
 $dir = [IO.Path]::GetFullPath($record.Directory)
@@ -58,5 +54,6 @@ $resolved = Get-Command riido -ErrorAction Stop
 if ($resolved.CommandType -ne 'Application' -or $resolved.Source -ne (Join-Path $dir 'riido.exe')) {
     throw 'Shell command differs from the registered CLI. No PATH changes applied.'
 }
+Confirm-RiidoRegistrationUnchanged $snapshot
 [ordered]@{arch=$Arch;version=$Version;revision=$Revision;nonElevated=$true;publisherAndHashes=$true;
     commandResolution=$true;executed=$false;authenticated=$false} | ConvertTo-Json -Compress

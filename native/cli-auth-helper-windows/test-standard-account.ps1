@@ -112,23 +112,43 @@ function Test-StandardPhase($Account,[string]$Cli,[string]$Phase,[hashtable]$Pin
     Write-Host "Standard user on $Arch passed $Phase with browser and Desktop identities without interactive input."
 }
 
+. "$PSScriptRoot/WindowsEvidence.ps1"
+function Assert-RetiredRegistration([byte[]]$Snapshot) {
+    try { Confirm-RiidoRegistrationUnchanged $Snapshot } catch {
+        if ($_.Exception.Message -cne 'CLI registration changed. Check again after the update finishes.') { throw }
+        return
+    }
+    throw 'Accepted a retired registration during preflight.'
+}
+
 $original = $null
 $candidate = $null
 $restored = $null
 $passed = $false
 try {
     Assert-TestPair $Installed $RollbackPins
+    $firstRecord = Get-RiidoMachineRegistration
     $original = New-StandardProfile
     Test-StandardPhase $original $Installed 'first' $RollbackPins
+    Confirm-RiidoRegistrationUnchanged $firstRecord
     $candidate = & $UpgradeScript @UpgradePins
+    Assert-RetiredRegistration $firstRecord
+    $upgradeRecord = Get-RiidoMachineRegistration
     $second = New-StandardProfile
     try {
         if ($original.User.SID.Value -eq $second.User.SID.Value) { throw 'Expected two distinct accounts.' }
         Test-StandardPhase $second $candidate 'isolated' $UpgradePins
     } finally { Remove-StandardProfile $second }
     Test-StandardPhase $original $candidate 'upgrade' $UpgradePins
+    Confirm-RiidoRegistrationUnchanged $upgradeRecord
     $restored = & $RollbackScript @RollbackPins
+    Assert-RetiredRegistration $upgradeRecord
+    # The restored pair has the original pins but a different registration path.
+    Assert-RetiredRegistration $firstRecord
+    $restoredRecord = Get-RiidoMachineRegistration
     Test-StandardPhase $original $restored 'rollback' $RollbackPins
+    Confirm-RiidoRegistrationUnchanged $restoredRecord
+    Write-Host "Registration checks on $Arch accepted three stable snapshots and rejected three stale snapshots across upgrade and rollback."
     $passed = $true
 } finally {
     if ($original) { Remove-StandardProfile $original }
