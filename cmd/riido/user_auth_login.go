@@ -68,7 +68,7 @@ func (c contextIO) runAuthLogin(raw []string) error {
 		result, err = session.ResumeBrowserLogin(ctx)
 	}
 	if err == nil && !result.Reused {
-		c.loginNotice(args.JSON, "이 기기 확인 창(Touch ID 또는 암호)이 뜨면 승인해 주세요")
+		c.loginNotice(args.JSON, loginDeviceNotice(currentDaemonHostOS()))
 		result, err = session.Login(ctx)
 	}
 	if err != nil {
@@ -88,4 +88,11 @@ func checkUserOptions(args contextcli.Args) *contextcli.CLIError {
 		return contextcli.Fail(contextcli.CodeUnsupported, "현재 사용자 조회에는 --workspace 또는 --cursor를 지정할 수 없습니다", "로그인 시 승인한 범위에서 작업 ID와 --team-id를 사용하세요")
 	}
 	return nil
+}
+
+func loginDeviceNotice(goos string) string {
+	if goos == "windows" {
+		return "Windows 확인 창이 뜨면 그곳에서 본인 확인을 진행하세요. 터미널에 암호를 입력하지 마세요."
+	}
+	return "이 기기 확인 창(Touch ID 또는 암호)이 뜨면 승인해 주세요"
 }
