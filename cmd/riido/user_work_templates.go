@@ -120,9 +120,9 @@ func writeWorkTemplateInfo(w io.Writer, item userapi.WorkTemplate) {
 	}
 	fmt.Fprintf(w, "%s  (%s)\n", oneLine(item.Name), oneLine(item.ID))
 	fmt.Fprintf(w, "  카테고리  %s (%s)  순서 %d\n", category, oneLine(item.CategoryID), item.CategoryOrder)
-	fmt.Fprintf(w, "  카테고리 생성일  %s  수정일  %s\n", oneLine(item.CategoryCreatedAt), oneLine(item.CategoryUpdatedAt))
-	fmt.Fprintf(w, "  생성자  %s  생성일  %s\n", person(item.CreatedBy, item.CreatedByID), oneLine(item.CreatedAt))
-	fmt.Fprintf(w, "  수정자  %s  수정일  %s\n", person(item.LastUpdatedBy, item.LastUpdatedByID), oneLine(item.UpdatedAt))
+	fmt.Fprintf(w, "  카테고리 생성일  %s  수정일  %s\n", localStamp(item.CategoryCreatedAt), localStamp(item.CategoryUpdatedAt))
+	fmt.Fprintf(w, "  생성자  %s  생성일  %s\n", person(item.CreatedBy, item.CreatedByID), localStamp(item.CreatedAt))
+	fmt.Fprintf(w, "  수정자  %s  수정일  %s\n", person(item.LastUpdatedBy, item.LastUpdatedByID), localStamp(item.UpdatedAt))
 	fmt.Fprintf(w, "  문서 ID  %s  템플릿 순서 %d\n", value(item.DocumentID), item.TemplateOrder)
 	if item.TemplateContext != "" {
 		fmt.Fprintln(w, "  설명  "+oneLine(item.TemplateContext))

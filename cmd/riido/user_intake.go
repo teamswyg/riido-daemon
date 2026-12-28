@@ -140,7 +140,7 @@ func runIntake(c contextIO, raw []string) error {
 			fmt.Fprintf(w, "긴급도  %s\n", cliui.Safe(*item.Urgent))
 		}
 		if item.EndDate != nil {
-			fmt.Fprintf(w, "기한  %s\n", cliui.Safe(*item.EndDate))
+			fmt.Fprintf(w, "기한  %s\n", viewDate(*item.EndDate, false))
 		}
 		if item.Document != nil {
 			writeViewSection(w, humanTerminal(w), "본문", cliui.HTMLText(*item.Document.Content))
