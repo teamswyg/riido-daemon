@@ -170,6 +170,16 @@ jobs:
           Invoke-NativeGoTest ./internal/userauth '^(TestWindowsConcurrentRead401|TestWindowsReadRetrySwitch|TestWindowsRead401Boundary|TestWindowsRead401Revoked|TestWindowsReadDenial|TestOrdinaryPOSTAndForbiddenReadAreNotRetried)$' -Required TestWindowsConcurrentRead401,TestWindowsReadRetrySwitch,TestWindowsRead401Boundary,TestWindowsRead401Revoked,TestWindowsReadDenial,TestOrdinaryPOSTAndForbiddenReadAreNotRetried
           Invoke-NativeGoTest ./internal/userauth 'TestRolling|TestRejectedWrite|TestLogoutClearsAccessCache|TestWorkspaceUpgradeAndWarmCommands|TestUserPresenceRefusal' -Required TestRollingConcurrentRenewalCycles,TestRollingRejectsCrossScopeAndLogin,TestRejectedWriteWaitsForExplicitRetryAndSharesOneRefresh,TestLogoutClearsAccessCache,TestWorkspaceUpgradeAndWarmCommandsReuseAccessWithoutProtectedReads,TestUserPresenceRefusalPreventsNetworkRequest
           Invoke-NativeGoTest ./cmd/riido 'TestUserSessionPlatformPaths|TestUserAuthorizationLauncher|TestUserDesktopLauncher|TestWindowsAuthorization|TestWindowsDoctorUnregistered|TestWindowsStorageFailureGuidance' -Required TestWindowsAuthorizationNativeAvailabilityWithoutLaunching,TestWindowsDoctorUnregistered,TestWindowsStorageFailureGuidance
+      - name: Check Windows renewal preview without installing a service
+        env:
+          GOFLAGS: -tags=riido_windows_renewal
+        run: |
+          . ./native/cli-auth-helper-windows/native-checks.ps1
+          go build ./cmd/riido ./cmd/riido-windows-custody
+          if ($LASTEXITCODE -ne 0) { throw 'Windows renewal build failed.' }
+          Invoke-NativeGoTest ./internal/securecredential '^TestWindowsRenewal' -Required TestWindowsRenewalIsolation,TestWindowsRenewalSchema,TestWindowsRenewalPipe,TestWindowsRenewalInterruptedRotation
+          Invoke-NativeGoTest ./internal/standalonecli '^TestWindowsRenewal' -Required TestWindowsRenewalOrphanLogout
+          Invoke-NativeGoTest ./internal/userauth '^TestRolling' -Required TestRollingConcurrentRenewalCycles,TestRollingReadFailureDoesNotOpenAnotherPrompt,TestRollingRejectsCrossScopeAndLogin,TestRollingLostReplyAndStorageFailure,TestRollingServerRollback
       - name: Verify 32-bit credential and launcher boundaries on x64
         if: matrix.arch == 'amd64'
         run: |

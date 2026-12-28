@@ -15,7 +15,7 @@ const sessionRenewalGrant = "urn:riido:params:oauth:grant-type:session-renewal"
 // helper. An older server ignores negotiation and returns no enrollment.
 var rollingClient string
 
-func RollingClient() bool { return rollingClient == "mac-v1" }
+func RollingClient() bool { return rollingClient == "mac-v1" || windowsRenewalPreview }
 
 type Renewal struct {
 	Version   int                `json:"version"`

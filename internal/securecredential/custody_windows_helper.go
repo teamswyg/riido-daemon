@@ -45,7 +45,7 @@ func windowsCleanupFailure(operation string, data *any, err *error) {
 		return
 	}
 	switch operation {
-	case "save", "delete", "access-save", "access-delete", "installation-key":
+	case "save", "delete", "access-save", "access-delete", "session-save", "session-delete", "installation-key":
 		return
 	}
 	*data, *err = nil, ErrUnavailable
@@ -86,6 +86,8 @@ func windowsRequest(input []byte) (any, error) {
 		return nil, ErrUnavailable
 	}
 	switch req.Operation {
+	case "session-load", "session-save", "session-delete":
+		return windowsRenewalRequest(req, value)
 	case "status", "load", "delete", "confirm", "access-load", "access-delete":
 		if len(value) != 0 {
 			return nil, ErrUnavailable
