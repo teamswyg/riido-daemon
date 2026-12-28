@@ -62,6 +62,10 @@ func (p *Plane) readAssignmentNotifications(ctx context.Context) (received, unsu
 				p.acceptAssignmentNotification(ctx, event)
 				if !received {
 					logAssignmentStreamConnected()
+					if response.Header.Get("X-Riido-Runtime-Presence") == "v1" {
+						p.setPresenceStream(ctx, true)
+						defer p.setPresenceStream(context.WithoutCancel(ctx), false)
+					}
 					received = true
 				}
 			}
