@@ -3,87 +3,154 @@
 package securecredential
 
 import (
-	"net"
+	"context"
 	"os"
 	"syscall"
-
-	"github.com/Microsoft/go-winio"
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/svc"
+	"unsafe"
 )
 
-type renewalHandler struct{ sid string }
+const (
+	renewalOwnProcess  = 0x10
+	renewalStopped     = 1
+	renewalStopPending = 3
+	renewalRunning     = 4
+)
 
-// RunWindowsRenewalService is only linked into the isolated validation build.
-// The service cannot run as LocalSystem, an interactive user or a shared account.
+type renewalServiceStatus struct {
+	kind, state, accept, exit, specific, checkpoint, hint uint32
+}
+
+func renewalCurrentSID() (string, error) {
+	token, err := syscall.OpenCurrentProcessToken()
+	if err != nil {
+		return "", ErrUnavailable
+	}
+	defer token.Close()
+	return renewalTokenSID(token)
+}
+
+func renewalTokenSID(token syscall.Token) (string, error) {
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return "", ErrUnavailable
+	}
+	sid, err := user.User.Sid.String()
+	if err != nil || sid == "" {
+		return "", ErrUnavailable
+	}
+	return sid, nil
+}
+
+// Query status only. A client cannot start or install a service.
+func serviceOwnsPipe(c *renewalConn) bool {
+	pid := peerPID(c, "GetNamedPipeServerProcessId")
+	api, err := custodySystemDLL("advapi32.dll")
+	if pid == 0 || err != nil || api.Load() != nil {
+		return false
+	}
+	manager, _, _ := api.NewProc("OpenSCManagerW").Call(0, 0, 1)
+	if manager == 0 {
+		return false
+	}
+	closeHandle := api.NewProc("CloseServiceHandle")
+	defer func() { _, _, _ = closeHandle.Call(manager) }()
+	service, _, _ := api.NewProc("OpenServiceW").Call(manager, uintptr(unsafe.Pointer(wideString(renewalService))), 4)
+	if service == 0 {
+		return false
+	}
+	defer func() { _, _, _ = closeHandle.Call(service) }()
+	var result struct {
+		status     renewalServiceStatus
+		pid, flags uint32
+	}
+	var required uint32
+	ok, _, _ := api.NewProc("QueryServiceStatusEx").Call(service, 0, uintptr(unsafe.Pointer(&result)), unsafe.Sizeof(result), uintptr(unsafe.Pointer(&required)))
+	return ok != 0 && result.status.kind == renewalOwnProcess && result.status.state == renewalRunning && result.pid == pid
+}
+
+// RunWindowsRenewalService is linked only into validation builds. Require
+// both the dedicated virtual service account and a real SCM dispatcher.
 func RunWindowsRenewalService() error {
 	self, err := os.Executable()
 	if err != nil || installedWindowsImage(self, "riido-cli-auth-helper.exe") != nil {
 		return ErrUnavailable
 	}
-	active, err := svc.IsWindowsService()
-	if err != nil || !active {
-		return ErrUnavailable
-	}
-	identity, _, _, err := windows.LookupSID("", `NT SERVICE\`+renewalService)
+	identity, _, _, err := syscall.LookupSID("", `NT SERVICE\`+renewalService)
 	if err != nil {
 		return ErrUnavailable
 	}
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
-	if err != nil || !identity.Equals(user.User.Sid) {
+	want, err := identity.String()
+	if err != nil {
 		return ErrUnavailable
 	}
-	return svc.Run(renewalService, renewalHandler{identity.String()})
-}
-
-func renewalListener(path, sid string) (net.Listener, error) {
-	// Authenticated users can read and write data, but cannot create pipe instances.
-	return winio.ListenPipe(path, &winio.PipeConfig{
-		SecurityDescriptor: "D:P(A;;GA;;;" + sid + ")(A;;0x12008b;;;AU)",
+	sid, err := renewalCurrentSID()
+	if err != nil || sid != want {
+		return ErrUnavailable
+	}
+	api, err := custodySystemDLL("advapi32.dll")
+	if err != nil || api.Load() != nil {
+		return ErrUnavailable
+	}
+	var table [2]struct {
+		name *uint16
+		main uintptr
+	}
+	table[0].name = wideString(renewalService)
+	table[0].main = syscall.NewCallback(func(_, _ uintptr) uintptr {
+		runRenewalDispatcher(api, sid)
+		return 0
 	})
+	ok, _, _ := api.NewProc("StartServiceCtrlDispatcherW").Call(uintptr(unsafe.Pointer(&table[0])))
+	if ok == 0 {
+		return ErrUnavailable
+	}
+	return nil
 }
 
-func (s renewalHandler) Execute(_ []string, changes <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
-	status <- svc.Status{State: svc.StartPending}
-	l, err := renewalListener(renewalEndpoint, s.sid)
-	if err != nil {
-		return false, 1
+func runRenewalDispatcher(api *syscall.LazyDLL, sid string) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	control := syscall.NewCallback(func(command, _, _, _ uintptr) uintptr {
+		switch command {
+		case 1, 5:
+			cancel() // stop, shutdown
+		case 4: // interrogate
+		default:
+			return 120
+		}
+		return 0
+	})
+	h, _, _ := api.NewProc("RegisterServiceCtrlHandlerExW").Call(uintptr(unsafe.Pointer(wideString(renewalService))), control, 0)
+	if h == 0 {
+		return
 	}
-	defer func() { _ = l.Close() }()
-	ready := svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
-	status <- ready
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for {
-			c, e := l.Accept()
-			if e != nil {
+	report := func(status renewalServiceStatus) bool {
+		status.kind = renewalOwnProcess
+		ok, _, _ := api.NewProc("SetServiceStatus").Call(h, uintptr(unsafe.Pointer(&status)))
+		return ok != 0
+	}
+	if !report(renewalServiceStatus{state: renewalRunning, accept: 1 | 4}) {
+		return
+	}
+	for ctx.Err() == nil {
+		c, e := acceptRenewal(ctx, renewalEndpoint, sid)
+		if e != nil {
+			if ctx.Err() == nil {
+				report(renewalServiceStatus{state: renewalStopped, exit: 1})
 				return
 			}
-			serveRenewalPeer(c, s.sid)
+			break
 		}
-	}()
-	for {
-		select {
-		case <-done:
-			return false, 1
-		case change, ok := <-changes:
-			if !ok || change.Cmd == svc.Stop || change.Cmd == svc.Shutdown {
-				status <- svc.Status{State: svc.StopPending}
-				return false, 0
-			}
-			if change.Cmd == svc.Interrogate {
-				status <- ready
-			}
-		}
+		serveRenewalPeer(c, sid)
 	}
+	report(renewalServiceStatus{state: renewalStopPending, checkpoint: 1, hint: 1000})
+	report(renewalServiceStatus{state: renewalStopped})
 }
 
-func serveRenewalPeer(c net.Conn, serviceSID string) {
+func serveRenewalPeer(c *renewalConn, serviceSID string) {
 	defer func() { _ = c.Close() }()
-	h, err := renewalPipeHandle(c)
-	var pid uint32
-	if err != nil || windows.GetNamedPipeClientProcessId(h, &pid) != nil || pid == 0 {
+	pid := peerPID(c, "GetNamedPipeClientProcessId")
+	if pid == 0 {
 		return
 	}
 	// Keep the process handle open across the complete exchange. Its primary
@@ -93,17 +160,13 @@ func serveRenewalPeer(c net.Conn, serviceSID string) {
 		return
 	}
 	defer func() { _ = syscall.CloseHandle(process) }()
-	var token windows.Token
-	if windows.OpenProcessToken(windows.Handle(process), windows.TOKEN_QUERY, &token) != nil {
+	var token syscall.Token
+	if syscall.OpenProcessToken(process, syscall.TOKEN_QUERY, &token) != nil {
 		return
 	}
-	defer func() { _ = token.Close() }()
-	user, err := token.GetTokenUser()
-	if err != nil || windowsProcessAlive(process) != nil {
-		return
-	}
-	sid := user.User.Sid.String()
-	if sid == "" || sid == serviceSID {
+	defer token.Close()
+	sid, err := renewalTokenSID(token)
+	if err != nil || sid == serviceSID || windowsProcessAlive(process) != nil {
 		return
 	}
 	handleRenewal(c, sid)

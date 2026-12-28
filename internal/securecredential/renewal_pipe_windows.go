@@ -8,12 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
-	"net"
 	"time"
-	"unsafe"
-
-	"github.com/Microsoft/go-winio"
-	"golang.org/x/sys/windows"
 )
 
 const (
@@ -21,39 +16,6 @@ const (
 	renewalEndpoint = `\\.\pipe\RiidoCLIRenewal-v1`
 	renewalTimeout  = 5 * time.Second
 )
-
-func renewalPipeHandle(c net.Conn) (windows.Handle, error) {
-	f, ok := c.(interface{ Fd() uintptr })
-	if !ok {
-		return 0, ErrUnavailable
-	}
-	return windows.Handle(f.Fd()), nil
-}
-
-// Query status only. Never start, install or reconfigure the service.
-func serviceOwnsPipe(c net.Conn) bool {
-	h, err := renewalPipeHandle(c)
-	var pid uint32
-	if err != nil || windows.GetNamedPipeServerProcessId(h, &pid) != nil || pid == 0 {
-		return false
-	}
-	manager, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = windows.CloseServiceHandle(manager) }()
-	service, err := windows.OpenService(manager, windows.StringToUTF16Ptr(renewalService), windows.SERVICE_QUERY_STATUS)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = windows.CloseServiceHandle(service) }()
-	var s windows.SERVICE_STATUS_PROCESS
-	var required uint32
-	if windows.QueryServiceStatusEx(service, windows.SC_STATUS_PROCESS_INFO, (*byte)(unsafe.Pointer(&s)), uint32(unsafe.Sizeof(s)), &required) != nil {
-		return false
-	}
-	return s.ServiceType == windows.SERVICE_WIN32_OWN_PROCESS && s.CurrentState == windows.SERVICE_RUNNING && s.ProcessId == pid
-}
 
 func writeRenewalFrame(w io.Writer, body []byte) error {
 	if len(body) == 0 || len(body) > maxMessageBytes {
@@ -95,7 +57,7 @@ func windowsRenewalRequest(req request, value []byte) (any, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), renewalTimeout)
 	defer cancel()
 	// Exclude FILE_CREATE_PIPE_INSTANCE and prevent server impersonation.
-	c, err := winio.DialPipeAccess(ctx, renewalEndpoint, windows.GENERIC_READ|windows.FILE_WRITE_DATA)
+	c, err := dialRenewal(ctx, renewalEndpoint)
 	if err != nil {
 		return nil, ErrUnavailable
 	}
@@ -106,7 +68,7 @@ func windowsRenewalRequest(req request, value []byte) (any, error) {
 	return exchangeRenewal(c, req)
 }
 
-func exchangeRenewal(c net.Conn, req request) (any, error) {
+func exchangeRenewal(c *renewalConn, req request) (any, error) {
 	if c.SetDeadline(time.Now().Add(renewalTimeout)) != nil {
 		return nil, ErrUnavailable
 	}
@@ -137,7 +99,7 @@ func exchangeRenewal(c net.Conn, req request) (any, error) {
 	return reply.Data, nil
 }
 
-func handleRenewal(c net.Conn, sid string) {
+func handleRenewal(c *renewalConn, sid string) {
 	if c.SetDeadline(time.Now().Add(renewalTimeout)) != nil {
 		return
 	}

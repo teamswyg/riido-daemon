@@ -4,6 +4,7 @@ package securecredential
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -13,9 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Microsoft/go-winio"
 	"github.com/teamswyg/riido-daemon/internal/userauth"
-	"golang.org/x/sys/windows"
 )
 
 func previewGrant() userauth.Renewal {
@@ -129,26 +128,22 @@ func TestWindowsRenewalIsolation(t *testing.T) {
 // A real user-mode pipe and synthetic records. No service or user credential
 // is created. The ordinary test executable must fail both peer checks.
 func TestWindowsRenewalPipe(t *testing.T) {
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	sid, err := renewalCurrentSID()
 	if err != nil {
 		t.Fatal(err)
 	}
-	sid := user.User.Sid.String()
 	endpoint := renewalEndpoint + "-test-" + rand.Text()
-	listener, err := renewalListener(endpoint, sid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = listener.Close() }()
+	ctx, cancel := context.WithTimeout(t.Context(), renewalTimeout)
+	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		c, e := listener.Accept()
+		c, e := acceptRenewal(ctx, endpoint, sid)
 		if e != nil {
 			return
 		}
 		serveRenewalPeer(c, sid)
-		c, e = listener.Accept()
+		c, e = acceptRenewal(ctx, endpoint, sid)
 		if e != nil {
 			return
 		}
@@ -156,7 +151,7 @@ func TestWindowsRenewalPipe(t *testing.T) {
 		handleRenewal(c, "test-"+rand.Text())
 	}()
 	for i := range 2 {
-		c, e := winio.DialPipeAccess(t.Context(), endpoint, windows.GENERIC_READ|windows.FILE_WRITE_DATA)
+		c, e := dialRenewal(ctx, endpoint)
 		if e != nil {
 			t.Fatal(e)
 		}
