@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/teamswyg/riido-daemon/internal/securecredential"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 // LogoutIfAbsentLocked clears only the selected origin's orphaned DPAPI
@@ -32,5 +33,11 @@ func (s *ProtectedStore) LogoutIfAbsentLocked(ctx context.Context) (bool, error)
 	} else if err := s.ClearLocalRequestsOnLogout(ctx); err != nil {
 		return false, err
 	}
-	return true, s.clearAccess(ctx)
+	if err := s.clearAccess(ctx); err != nil {
+		return true, err
+	}
+	if userauth.RollingClient() {
+		return true, s.DeleteRenewal(ctx)
+	}
+	return true, nil
 }
