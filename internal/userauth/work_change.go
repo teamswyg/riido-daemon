@@ -252,6 +252,11 @@ func changeResult(raw []byte, status int, err error, field string, expectedID *s
 		if field == "applyCLIWorkChange" && ext.Code == "not_found" {
 			return "", failure("WORK_CHANGE_NOT_FOUND")
 		}
+		// The server rolled the whole request back. Any other unavailable reply
+		// leaves the outcome unknown.
+		if len(out.Errors) == 1 && ext.Code == "service_unavailable" && ext.Reason == "document_provider_replacing" {
+			return "", ErrDocumentServerReplacing
+		}
 		switch ext.Code {
 		case "rate_limited":
 			return "", failure("WORK_CHANGE_RATE_LIMITED")
