@@ -19,7 +19,7 @@ type intakeCommand struct {
 }
 
 var intakeWrites = []intakeCommand{
-	{"create", "새 대기 요청을 접수합니다.", "--title <제목> [--content <본문>] [--urgent low|medium|high|critical] [--label-ids <IDs>] [--attributes JSON]", []string{"--title", "--content", "--urgent", "--label-ids", "--attributes"}},
+	{"create", "새 대기 요청을 접수합니다.", "--title <제목> [--content <Markdown 본문>] [--urgent low|medium|high|critical] [--label-ids <IDs>] [--attributes JSON]", []string{"--title", "--content", "--urgent", "--label-ids", "--attributes"}},
 	{"update", "열린 대기 요청의 속성을 수정합니다.", "<ID> [--title <제목>] [--attributes JSON]", []string{"--title", "--attributes"}},
 	{"review-unlink", "현재 검토 연결을 해제합니다.", "<ID> --review-id <UUID>", []string{"--review-id"}},
 	{"approve", "요청을 승인하고 연결된 작업 또는 백로그 ID를 반환합니다.", "<ID> --to task|backlog [--status-id <ID>] [--section-id <ID>] [--attributes JSON]", []string{"--to", "--status-id", "--section-id", "--attributes"}},
