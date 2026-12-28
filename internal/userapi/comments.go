@@ -40,6 +40,7 @@ type Comment struct {
 	DiscordMessageURL      *string                `json:"discordMessageUrl"`
 }
 
+// Comments written by the CLI before RIID-9683 end with a source line.
 // Keep the server HTML intact. Only split the canonical escaped CLI template.
 // The footer can also be typed by a person and must never be trusted as proof.
 func (c Comment) MarshalJSON() ([]byte, error) {
