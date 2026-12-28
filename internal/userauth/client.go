@@ -42,7 +42,9 @@ func NewClient(config Config) (*Client, error) {
 		}
 	}
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{config: config, http: &hc, resource: resource}, nil
+	client := &Client{config: config, http: &hc, resource: resource}
+	hc.Transport = identifiedTransport{client: client, next: hc.Transport}
+	return client, nil
 }
 
 func safeURL(raw string) (*url.URL, error) {

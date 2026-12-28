@@ -6,9 +6,11 @@ import (
 	"os"
 
 	"github.com/teamswyg/riido-daemon/internal/cliconfig"
+	"github.com/teamswyg/riido-daemon/internal/userauth"
 )
 
 func main() {
+	userauth.SetClientVersion(binaryVersion)
 	if runAuthorizationChild(os.Args[1:]) {
 		return
 	}
