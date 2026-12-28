@@ -167,3 +167,66 @@ func TestWindowsRenewalPipe(t *testing.T) {
 	}
 	<-done
 }
+
+// Simulate an interrupted rotation under one logical key. Only synthetic
+// records in test-specific slots are written, never an installed login.
+func TestWindowsRenewalInterruptedRotation(t *testing.T) {
+	key := sha256.Sum256([]byte(rand.Text()))
+	req := request{Version: 1, Key: hex.EncodeToString(key[:])}
+	owner, other := "test-"+rand.Text(), "test-"+rand.Text()
+	for _, sid := range []string{owner, other} {
+		slot := renewalSlot(sid, req.Key)
+		t.Cleanup(func() {
+			if setRegistryBinary(slot, nil) != nil {
+				t.Error("failed to clear test slot")
+			}
+		})
+	}
+	encode := func(v any) []byte {
+		t.Helper()
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	run := func(sid, operation string, value []byte, want error) any {
+		t.Helper()
+		r := req
+		r.Operation = operation
+		r.Value = base64.StdEncoding.EncodeToString(value)
+		got, err := renewalRecord(sid, encode(r))
+		if !errors.Is(err, want) {
+			t.Fatalf("%s: got %v, want %v", operation, err, want)
+		}
+		return got
+	}
+	check := func(sid string, want []byte) {
+		t.Helper()
+		record, ok := run(sid, "session-load", nil, nil).(map[string]any)
+		if !ok || record["present"] != true || record["value"] != base64.StdEncoding.EncodeToString(want) {
+			t.Fatal("unexpected renewal record")
+		}
+	}
+	item := previewGrant()
+	second := encode(item)
+	run(other, "session-save", second, nil)
+	item.Token = "synthetic-current"
+	item.Pending = base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	pending := encode(item)
+	run(owner, "session-save", pending, nil)
+
+	item.Pending = "invalid"
+	run(owner, "session-save", encode(item), ErrUnavailable)
+	run(owner, "session-delete", pending, ErrUnavailable)
+	check(owner, pending)
+	check(other, second)
+
+	item.Token, item.Pending = "synthetic-next", ""
+	rotated := encode(item)
+	run(owner, "session-save", rotated, nil)
+	check(owner, rotated)
+	run(owner, "session-delete", nil, nil)
+	run(owner, "session-load", nil, ErrNotFound)
+	check(other, second)
+}

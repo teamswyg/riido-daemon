@@ -177,7 +177,7 @@ jobs:
           . ./native/cli-auth-helper-windows/native-checks.ps1
           go build ./cmd/riido ./cmd/riido-windows-custody
           if ($LASTEXITCODE -ne 0) { throw 'Windows renewal build failed.' }
-          Invoke-NativeGoTest ./internal/securecredential '^TestWindowsRenewal' -Required TestWindowsRenewalIsolation,TestWindowsRenewalSchema,TestWindowsRenewalPipe
+          Invoke-NativeGoTest ./internal/securecredential '^TestWindowsRenewal' -Required TestWindowsRenewalIsolation,TestWindowsRenewalSchema,TestWindowsRenewalPipe,TestWindowsRenewalInterruptedRotation
           Invoke-NativeGoTest ./internal/standalonecli '^TestWindowsRenewal' -Required TestWindowsRenewalOrphanLogout
           Invoke-NativeGoTest ./internal/userauth '^TestRolling' -Required TestRollingConcurrentRenewalCycles,TestRollingReadFailureDoesNotOpenAnotherPrompt,TestRollingRejectsCrossScopeAndLogin,TestRollingLostReplyAndStorageFailure,TestRollingServerRollback
       - name: Verify 32-bit credential and launcher boundaries on x64
