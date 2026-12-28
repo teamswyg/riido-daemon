@@ -114,7 +114,7 @@ func collectWorkRelationResults(out map[string]any, steps []workEditStep) {
 		out["results"] = rows
 	}
 	if incomplete {
-		out["relationDataWarning"] = "일부 단계에서 참여자 또는 라벨의 저장 결과를 확인할 수 없습니다."
+		out["relationDataWarning"] = "일부 단계에서 참여자 또는 태그의 저장 결과를 확인할 수 없습니다."
 	}
 	if !success || (!incomplete && len(rows) > 0) {
 		out["success"] = success

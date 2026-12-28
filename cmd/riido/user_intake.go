@@ -92,7 +92,7 @@ func runIntake(c contextIO, raw []string) error {
 	from, fromOK := parse(filters.Start)
 	until, untilOK := parse(filters.End)
 	if !ok || !validReadView(args) || !fromOK || !untilOK || filters.End != "" && filters.Start != "" && from.After(until) {
-		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 라벨과 작성자 ID를 확인하세요", usage))
+		return c.fail(args.JSON, requestID, contextcli.Fail(contextcli.CodeUsage, "상태, 긴급도, 태그와 작성자 ID를 확인하세요", usage))
 	}
 	closed := args.Bool("--closed") || (len(filters.Statuses) > 0 && !slices.Contains(filters.Statuses, "open"))
 	session, err := c.openUserSession(args)
@@ -140,7 +140,7 @@ func runIntake(c contextIO, raw []string) error {
 			fmt.Fprintf(w, "긴급도  %s\n", cliui.Safe(*item.Urgent))
 		}
 		if item.EndDate != nil {
-			fmt.Fprintf(w, "기한  %s\n", cliui.Safe(*item.EndDate))
+			fmt.Fprintf(w, "기한  %s\n", viewDate(*item.EndDate, false))
 		}
 		if item.Document != nil {
 			writeViewSection(w, humanTerminal(w), "본문", cliui.HTMLText(*item.Document.Content))

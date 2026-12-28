@@ -75,7 +75,7 @@ func runRepo(c contextIO, raw []string) error {
 func printRepoUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido repo list --work <ID> --team-id <TEAM-ID> [--json]   (user stored repositories and PRs; local Git/GitHub/SSH authentication is not used or checked)")
 	fmt.Fprintln(w, "  riido repo list --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (configured scope defaults supported; both scopes intersect)")
-	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported, exit 8.")
+	fmt.Fprintln(w, "    User mode only; original-version metadata paging is automatic up to 16 MiB, then use work body --part metadata. Agent mode: unsupported.")
 }
 
 func renderRepositories(w io.Writer, r *userapi.RepositoryList) {

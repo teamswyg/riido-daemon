@@ -2,7 +2,7 @@ package userauth
 
 import "slices"
 
-const relationDataWarning = "변경은 저장됐지만 참여자 또는 라벨의 ID별 결과를 확인할 수 없습니다."
+const relationDataWarning = "변경은 저장됐지만 참여자 또는 태그의 ID별 결과를 확인할 수 없습니다."
 
 type relationID struct {
 	Action   string `json:"action"`
@@ -155,14 +155,14 @@ func (q relationRequest) addConfirmed(out map[string]any, saved []relationResult
 			row["label_id"], row["changed"] = v.LabelID, status != 0
 			switch {
 			case status == 0 && v.Action == "remove":
-				row["success"], row["error"] = false, "연결되지 않은 라벨입니다."
+				row["success"], row["error"] = false, "연결되지 않은 태그입니다."
 				success = false
 			case status == 0:
-				row["message"] = "이미 연결된 라벨입니다."
+				row["message"] = "이미 연결된 태그입니다."
 			case v.Action == "add":
-				row["message"] = "라벨을 추가했습니다."
+				row["message"] = "태그를 추가했습니다."
 			default:
-				row["message"] = "라벨을 제거했습니다."
+				row["message"] = "태그를 제거했습니다."
 			}
 		}
 		rows = append(rows, row)

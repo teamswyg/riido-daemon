@@ -203,7 +203,9 @@ profile_file() {
     *) echo "$HOME/.profile" ;;
   esac
 }
+# cmd/riido/doctor_path_setup.go shows the same PATH command.
 print_next_steps() {
+  next_title="다음 단계:"
   case ":${PATH:-}:" in
     *":$path_dir:"*)
       found="$(command -v "$command_name" 2>/dev/null || true)"
@@ -216,15 +218,16 @@ print_next_steps() {
     *)
       rc="$(profile_file)"
       echo ""
-      echo "터미널에서 ${command_name}를 바로 쓰려면 PATH에 추가하세요:"
+      echo "먼저 아래 명령을 실행해야 ${command_name}를 쓸 수 있어요:"
       case "$rc" in
         *config.fish) echo "  fish_add_path $path_dir" ;;
         *) echo "  echo 'export PATH=\"$path_dir:\$PATH\"' >> $rc && . $rc" ;;
       esac
+      next_title="그다음 같은 터미널에서 실행하세요:"
       ;;
   esac
   echo ""
-  echo "다음 단계:"
+  echo "$next_title"
   echo "  $command_name doctor       설치 상태 확인"
   if [ -d "$install_dir/$helper_bundle" ] || [ -n "$linux_system_cli" ]; then
     echo "  $command_name auth login   브라우저로 로그인"
