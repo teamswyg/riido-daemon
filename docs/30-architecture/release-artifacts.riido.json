@@ -99,6 +99,7 @@
     {"name": "install-channel-cdn", "file": "scripts/install-riido-daemon.sh", "contains": "base_url=\"$cdn_base/$(cdn_prefix \"$channel\")/ai-agent\""},
     {"name": "install-channel-active-feeds", "file": "scripts/install-riido-daemon.sh", "contains": "staging) echo \"staging-safe\" ;;"},
     {"name": "install-staging-separate-command", "file": "scripts/install-riido-daemon.sh", "contains": "ln -s \"$install_dir/riido\" \"$link_dir/$command_name\""},
+    {"name": "install-path-command-before-next-steps", "file": "scripts/install-riido-daemon.sh", "contains": "먼저 아래 명령을 실행해야"},
     {"name": "install-helper-pair", "file": "scripts/install-riido-daemon.sh", "contains": "package has an incomplete $helper_bundle"},
     {"name": "install-helper-pair-test", "file": "scripts/install_riido_daemon_package_test.go", "contains": "TestInstallRiidoDaemonRejectsIncompleteHelperBeforeTouchingBinary"},
     {"name": "build-package-binary-version-ldflags", "file": "scripts/build-release-package.sh", "contains": "-X main.binaryVersion=$version"},

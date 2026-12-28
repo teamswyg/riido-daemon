@@ -61,3 +61,60 @@ func TestDoctorPathUsesInstalledCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestDoctorPathMissingCommandGuidance(t *testing.T) {
+	home := t.TempDir()
+	install := func(parts ...string) string {
+		t.Helper()
+		exe := filepath.Join(append([]string{home}, parts...)...)
+		if err := os.MkdirAll(filepath.Dir(exe), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(exe, nil, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		return exe
+	}
+	production := install(".riido", "bin", "riido")
+	staging := install(".riido-staging", "libexec", "riido")
+	link := filepath.Join(home, ".riido-staging", "bin", "riido-staging")
+	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(staging, link); err != nil {
+		t.Skip(err)
+	}
+	custom := install("tools", "riido")
+	export := func(dir, profile string) string {
+		file := filepath.Join(home, profile)
+		return `echo 'export PATH="` + dir + `:$PATH"' >> ` + file + " && . " + file
+	}
+	desktop := "Riido Desktop 설정에서 터미널 연결을 켜세요"
+	for _, tc := range []struct {
+		name, goos, shell, exe, command, want string
+	}{
+		{"zsh", "darwin", "/bin/zsh", production, "riido", export(filepath.Dir(production), ".zshrc")},
+		{"mac bash", "darwin", "/bin/bash", production, "riido", export(filepath.Dir(production), ".bash_profile")},
+		{"linux bash", "linux", "/usr/bin/bash", production, "riido", export(filepath.Dir(production), ".bashrc")},
+		{"other shell", "linux", "", production, "riido", export(filepath.Dir(production), ".profile")},
+		{"fish", "darwin", "/opt/homebrew/bin/fish", production, "riido", "fish_add_path " + filepath.Dir(production)},
+		{"windows", "windows", "", production, "riido", "$env:Path = '" + filepath.Dir(production) + ";' + $env:Path"},
+		{"staging package", "darwin", "/bin/zsh", staging, "riido-staging", export(filepath.Dir(link), ".zshrc")},
+		{"staging link", "darwin", "/bin/zsh", link, "riido-staging", export(filepath.Dir(link), ".zshrc")},
+		{"custom folder", "darwin", "/bin/zsh", custom, "riido", export(filepath.Dir(custom), ".zshrc")},
+		{"unknown", "darwin", "/bin/zsh", "", "riido", "설치 스크립트를 다시 실행"},
+		{"desktop bundle", "darwin", "/bin/zsh", install("Riido.app", "Contents", "Resources", "riido"), "riido", desktop},
+		{"desktop package", "darwin", "/bin/zsh", install("riido-desktop", "ai-agent-daemon-riido-v2", "bin", "riido"), "riido", desktop},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := contextIO{getenv: func(name string) string { return map[string]string{"HOME": home, "SHELL": tc.shell}[name] }}
+			got := c.missingPathDetail(tc.goos, tc.exe, tc.command)
+			if !strings.Contains(got, tc.command+"를 찾지 못했습니다") || !strings.HasSuffix(got, tc.want) && tc.name != "unknown" || !strings.Contains(got, tc.want) {
+				t.Fatalf("detail = %q; want %q", got, tc.want)
+			}
+			if tc.want != desktop && strings.Contains(got, "Desktop") {
+				t.Fatalf("installer copy points at Desktop: %q", got)
+			}
+		})
+	}
+}
