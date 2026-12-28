@@ -90,12 +90,12 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"convert", workConvert.summary, workConvert.usage(), nil, ""},
 			{"priorities", "작업별 우선순위 점수", inspectUsage["priorities"], nil, ""},
 			{"changes", "팀의 일정 변경·삭제 이력", inspectUsage["changes"], nil, ""},
-			{"batch", "여러 작업의 참여자·라벨·우선순위를 변경하거나 시작·완료·보관·복구합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
+			{"batch", "여러 작업의 참여자·태그·우선순위를 변경하거나 시작·완료·보관·복구합니다.", workBatchUsage, nil, "riido work batch archive --workspace <ID> --team-id <ID> --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run"},
 			{"receipt", "요청 키로 작업 저장 결과를 다시 확인합니다.", workReceiptUsage, nil, "riido work receipt --workspace <ID> --team-id <ID> --idempotency-key review-01"},
 			{"templates", "팀의 문서 템플릿 목록을 봅니다.", workTemplatesUsage, nil, ""},
 			{"template get", "선택한 템플릿의 본문을 미리 봅니다.", workTemplateGetUsage, nil, ""},
 			{"create", "워크스페이스의 팀에 작업을 만듭니다.", workChangeUsage[workCommandCreate], nil, "riido work create --workspace <ID> --team-id <ID> --title '리뷰'"},
-			{"update", "작업의 제목, 상태, 본문, 참여자, 라벨, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
+			{"update", "작업의 제목, 상태, 본문, 참여자, 태그, 우선순위, 추정치를 변경합니다.", workChangeUsage[workCommandUpdate], nil, "riido work update RD-22 --workspace <ID> --team-id <ID> --title '검토 요청'"},
 			{"delete", "미리 본 휴지통 항목의 영구 삭제를 브라우저에서 승인합니다.", deletionConfirmationUsage, nil, ""},
 			{"delete-preview", "영구 삭제에 포함되는 항목과 휴지통 밖 항목 수를 봅니다.", deletionPreviewUsage, pageFlags, ""},
 			{"trash", "하위 작업을 포함하여 휴지통으로 옮깁니다.", workChangeUsage[workCommandTrash], nil, ""},
@@ -104,7 +104,7 @@ var commandHelpCatalog = map[string]commandHelp{
 			{"start", "작업을 팀의 진행 상태로 전환합니다.", workChangeUsage[workCommandStart], nil, "riido work start RD-22 --workspace <ID> --team-id <ID>"},
 			{"done", "작업을 팀의 완료 상태로 전환합니다.", workChangeUsage[workCommandDone], nil, "riido work done RD-22 --workspace <ID> --team-id <ID>"},
 			{"list", "팀의 작업과 하위 작업을 봅니다.", "riido work list --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work list --team-id <ID>"},
-			{"options", "팀·프로젝트·목표는 워크스페이스에서 조회합니다. 참여자·상태·라벨·우선순위·추정 방식은 팀 ID가 필요합니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates|task-templates> [--view full|compact] --workspace <ID> [--team-id <ID>]", pageFlags, "riido work options teams [--view full|compact] --workspace <ID>"},
+			{"options", "팀·프로젝트·목표는 워크스페이스에서 조회합니다. 참여자·상태·태그·우선순위·추정 방식은 팀 ID가 필요합니다.", "riido work options <teams|projects|milestones|members|statuses|labels|priorities|estimates|task-templates> [--view full|compact] --workspace <ID> [--team-id <ID>]", pageFlags, "riido work options teams [--view full|compact] --workspace <ID>"},
 			{"mine", "팀에서 내가 참여한 작업을 봅니다.", "riido work mine --workspace <ID> --team-id <ID>", teamWorkListHelp, "riido work mine --team-id <ID>"},
 			{"branch", "작업의 Git 브랜치명을 출력합니다.", "riido work branch <RIID-1234|ID|URL>", nil, "riido work branch RIID-1234"},
 			{"search", "제목·키·본문으로 작업을 찾습니다.", "riido work search --query <TEXT>", []helpEntry{{"--query <TEXT>", "검색어"}, {"--limit <N>", "결과 개수"}, {"--cursor <C>", "다음 페이지"}}, "riido work search --query \"로그인\""},
@@ -264,4 +264,4 @@ var commandHelpCatalog = map[string]commandHelp{
 	},
 }
 
-var teamWorkListHelp = []helpEntry{{"--status-id <ID>", "상태 필터"}, {"--member-id <ID>", "참여자 필터"}, {"--label-id <ID>", "라벨 필터"}, {"--limit <N>", "페이지 크기 (1~100)"}, {"--cursor <C>", "다음 페이지"}}
+var teamWorkListHelp = []helpEntry{{"--status-id <ID>", "상태 필터"}, {"--member-id <ID>", "참여자 필터"}, {"--label-id <ID>", "태그 필터"}, {"--limit <N>", "페이지 크기 (1~100)"}, {"--cursor <C>", "다음 페이지"}}

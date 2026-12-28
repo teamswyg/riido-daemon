@@ -27,7 +27,7 @@ FEATURES = {
     "AI 도구 확인 · `setup --check`": ["setup --check"],
     "작업 관계 · `work relations add`, `remove`": [
         "work relations add --type", "work relations remove --type"],
-    "참여자·라벨 변경 · `work update`": [
+    "참여자·태그 변경 · `work update`": [
         "work update --add-member --remove-member --add-label --remove-label"],
     "상위 작업 설정 · `--parent`": ["work create --parent", "work update --parent"],
     "날짜 지정·해제 · `--start-date`, `--end-date`": [

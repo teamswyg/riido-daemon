@@ -72,7 +72,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido work tree <ID> --team-id <TEAM-ID> [--json]   (user live one-hop hierarchy; up to 10 selected children; no pagination)")
 	fmt.Fprintln(w, "  riido work <get|list|mine|options|branch|body|tree|relations|comments|replies|activity|search> ...")
 	fmt.Fprintln(w, "    riido work get|tree|relations <RIID-1234|ID> [--json]")
-	fmt.Fprintln(w, "    riido work get <ID> --team-id <TEAM-ID> [--json [--fields id,title,canEdit | --view compact] [--digest] [--known-digest HASH]] (standalone user API)")
+	fmt.Fprintln(w, "    riido work get <RIID-1234|ID> --team-id <TEAM-ID> [--json [--fields id,title,canEdit | --view compact] [--digest] [--known-digest HASH]] (standalone user API)")
 	fmt.Fprintln(w, "    riido work relations <ID> --team-id <TEAM-ID> [--json]   (user live direct relations; no pagination; agent keeps snapshot reads)")
 	fmt.Fprintln(w, "    "+workRelationChangeUsage)
 	fmt.Fprintln(w, "    연관 작업 등록 예시   riido work relations add RIID-101 RIID-102 --type related-to --workspace <ID> --team-id <ID> --dry-run")
@@ -90,7 +90,7 @@ func printWorkUsage(w io.Writer) {
 	fmt.Fprintln(w, "    riido work activity <ID> --team-id <TEAM-ID> [--page N] [--limit N] [--json]   (live activity; defaults 1/20, limit <= 100; agent mode omits --team-id and uses the active run)")
 	fmt.Fprintln(w, "    User component keys: replace <ID> with <RIID-1234>; use --workspace <WORKSPACE-ID> and/or --team-id <TEAM-ID> (configured defaults supported). Both scopes intersect; ID calls still require --team-id.")
 	fmt.Fprintln(w, "    Backlog, intake, meeting, team and comment references require IDs.")
-	fmt.Fprintln(w, "    riido work search --query TEXT   (user workspace search; agents: riido context get for assigned material, exit 8 on search)")
+	fmt.Fprintln(w, "    riido work search --query TEXT   (user workspace search; agents: riido context get for assigned material; search is unsupported)")
 }
 
 func printContextGroupUsage(w io.Writer) {
@@ -100,7 +100,7 @@ func printContextGroupUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido context get --work <RIID-1234> --workspace <WORKSPACE-ID> [--team-id <TEAM-ID>] [--json]   (user key lookup; configured scope defaults supported)")
 	fmt.Fprintln(w, "  riido context get --work <KEY|ID> --workspace <WORKSPACE-ID> --locator-version 2 [--json]   (native workspace locator; keep version 2 and workspace on continuations)")
 	fmt.Fprintln(w, "  riido context part <SOURCE-ID> --cursor <CURSOR> [--budget CHARS] [--json]   (agent snapshot; one call returns consecutive captured pages of the part, about 48 KiB by default; continue with next_cursor)")
-	fmt.Fprintln(w, "  riido context changes --since SNAPSHOT [--budget CHARS] [--json]   (agent captured metadata; needs server support; user mode exit 8; partial/expired: context get recovery; budget overflow exit 9)")
+	fmt.Fprintln(w, "  riido context changes --since SNAPSHOT [--budget CHARS] [--json]   (agent captured metadata; unsupported in user mode; partial/expired: context get recovery; budget overflow exit 9)")
 }
 
 func printAgentsUsage(w io.Writer) {
@@ -108,7 +108,7 @@ func printAgentsUsage(w io.Writer) {
 	fmt.Fprintln(w, "  riido agents list --work <ID> --workspace <WORKSPACE-ID> [--cursor C] [--json]   (user mode)")
 	fmt.Fprintln(w, "  riido agents show <AGENT-ID> --work <ID> --workspace <WORKSPACE-ID> [--json]   (user mode)")
 	fmt.Fprintln(w, "    User work keys: --work <RIID-1234> with --workspace <WORKSPACE-ID> and/or --team-id <TEAM-ID>; configured scope defaults supported. Both scopes intersect. ID calls require workspace and ignore configured team.")
-	fmt.Fprintln(w, "    Current visible public agents; 50 per page. Runtime availability is not permission to mention or execute. Requires dedicated server reader activation.")
+	fmt.Fprintln(w, "    Current visible public agents; 50 per page. Runtime availability is not permission to mention or execute.")
 	fmt.Fprintln(w, "  riido agents list [--cursor C] [--json]   (live: agents the run's requester can see, with work status and connection)")
 	fmt.Fprintln(w, "  riido agents show <AGENT-ID> [--json]")
 }
@@ -124,7 +124,7 @@ func printAuthUsage(w io.Writer) {
 	fmt.Fprintln(w, "    riido auth repair --restart  (explicit new consent after a terminal request; active requests are preserved)")
 	fmt.Fprintln(w, "    riido auth repair --no-input (existing receipt recovery only; OS protection still applies)")
 	fmt.Fprintln(w, "    riido auth transfer [--repair] [--restart] [--no-input] (resume the current device transfer or reconcile its receipt after logout)")
-	fmt.Fprintln(w, "    --desktop requires compatible Riido Desktop login; --with-token is unsupported (exit 8)")
+	fmt.Fprintln(w, "    --desktop requires compatible Riido Desktop login; --with-token is unsupported")
 	fmt.Fprintln(w, "    secrets are never accepted as arguments; browser login remains independent of Desktop")
 }
 

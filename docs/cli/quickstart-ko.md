@@ -17,7 +17,7 @@
 | 작업 검색 · `work search` | 지원 | 지원 |
 | AI 도구 확인 · `setup --check` | 지원 | 지원 |
 | 작업 관계 · `work relations add`, `remove` | 지원 | 지원 |
-| 참여자·라벨 변경 · `work update` | 지원 | 지원 |
+| 참여자·태그 변경 · `work update` | 지원 | 지원 |
 | 상위 작업 설정 · `--parent` | 지원 | 지원 |
 | 날짜 지정·해제 · `--start-date`, `--end-date` | 지원 | 지원 |
 | 기간 필터 · `work list`, `work mine` | 지원 | 지원 |
@@ -322,9 +322,9 @@ riido work relations add RD-12 RD-13 --type blocking --workspace "$WORKSPACE_ID"
 riido work relations remove RD-13 RD-12 --type blocked-by --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
 ```
 
-## 개발 빌드 · 이름으로 작업 참여자와 라벨 바꾸기
+## 개발 빌드 · 이름으로 작업 참여자와 태그 바꾸기
 
-`work update`에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 라벨은 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
+`work update`에서 --add-member, --remove-member, --add-label, --remove-label에 팀에 표시된 이름을 입력합니다. 나머지 참여자와 태그는 유지됩니다. 같은 이름이 여러 개면 work options members 또는 work options labels로 팀 목록을 조회하고 id:<ID>를 지정하세요. 이름 자체가 id:나 name:으로 시작하면 name: 뒤에 원래 이름을 쓰세요. --member-ids와 --label-ids는 각각 전체 목록을 교체합니다.
 
 ```sh
 riido work update "$WORK_ID" --add-member "김유래" --remove-label "검토 필요" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --dry-run --profile staging
@@ -680,7 +680,7 @@ riido work receipt --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --idempotenc
 
 ## 개발 빌드 · 여러 작업을 확인한 뒤 한 번에 변경하기
 
-work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)하거나 참여자·라벨·우선순위를 변경(update)합니다. work batch update에서 --add-member, --remove-member, --add-label, --remove-label은 이름 또는 id:ID를 받습니다. 여러 개를 지정할 때는 같은 옵션을 반복하세요. 예를 들어 --add-label QA --add-label 디자인은 각 작업의 기존 라벨을 유지하면서 두 라벨을 추가합니다. 같은 대상의 중복 지정과 추가·제거 충돌은 저장 전에 거부합니다. 이름과 ID로 같은 항목을 두 번 지정하면 USAGE 오류가 표시됩니다. work options members 또는 work options labels로 ID를 확인한 뒤 한 번만 지정하세요. --member-ids와 --label-ids는 해당 목록 전체를 교체합니다. --priority-id와 --priority-score(0~5)는 함께 씁니다. 같은 팀의 각 작업에 동일한 변경을 적용합니다. 변경 내용을 바꾸면 새 요청 키로 다시 미리보기를 실행하세요. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
+work batch는 같은 워크스페이스와 팀의 작업·하위 작업을 한 번에 최대 25개까지 시작(start), 완료(done), 보관(archive), 복구(restore)하거나 참여자·태그·우선순위를 변경(update)합니다. work batch update에서 --add-member, --remove-member, --add-label, --remove-label은 이름 또는 id:ID를 받습니다. 여러 개를 지정할 때는 같은 옵션을 반복하세요. 예를 들어 --add-label QA --add-label 디자인은 각 작업의 기존 태그를 유지하면서 두 태그를 추가합니다. 같은 대상의 중복 지정과 추가·제거 충돌은 저장 전에 거부합니다. 이름과 ID로 같은 항목을 두 번 지정하면 USAGE 오류가 표시됩니다. work options members 또는 work options labels로 ID를 확인한 뒤 한 번만 지정하세요. --member-ids와 --label-ids는 해당 목록 전체를 교체합니다. --priority-id와 --priority-score(0~5)는 함께 씁니다. 같은 팀의 각 작업에 동일한 변경을 적용합니다. 변경 내용을 바꾸면 새 요청 키로 다시 미리보기를 실행하세요. --targets에는 작업 키 또는 ID를 쉼표로 구분해 입력하세요. --dry-run은 대상을 조회해 건수와 확인 값을 보여 줍니다. 여기서 멈추면 취소됩니다. 실행 전 각 대상의 상태와 저장 결과 확인에 쓸 키를 확인하세요. 이미 원하는 상태인 항목은 건너뜁니다. 백로그 등 변경할 수 없는 항목이 있으면 실행을 중단합니다.
 
 ```sh
 riido work batch archive --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --targets RD-22,RD-23 --idempotency-key archive-01 --dry-run --json --profile staging
@@ -832,7 +832,7 @@ work receipt는 일반 작업 저장에 사용한 키를 받습니다. 일괄 �
 
 현재 스프린트의 진행률은 같은 스프린트 상세에서 확인합니다. sprint create --dry-run에서 예정 기간을 확인하세요. work list --sprint-id로 연결된 작업을, --archived로 보관한 작업만 조회합니다. work options에서 teams, projects, milestones를 조회할 때는 --team-id를 빼세요. members, statuses, labels, priorities, estimates는 팀 ID가 필요합니다. --query로 작업 번호 또는 제목을 검색합니다. 다음 페이지에서도 같은 필터를 유지하세요.
 
-work update에서 --urgent와 --importance로 긴급도와 중요도를 변경합니다. --add-label 또는 --remove-label을 반복해 라벨을 여러 개 선택할 수 있습니다. 제목·기간·추정치와 프로젝트 또는 목표를 함께 변경하면 필요한 권한을 모두 확인한 뒤 한 번에 저장합니다. --project-id 또는 --milestone-id로 옮길 곳을 지정하세요. --clear-milestone은 목표만 해제하고 --clear-project는 프로젝트와 목표를 함께 해제합니다. 상위 작업을 지정하거나 해제하려면 --parent 또는 --clear-parent를 사용하세요. 제목과 일정도 함께 변경할 수 있습니다. 참여자나 라벨의 추가·삭제 옵션을 반복한 경우에는 단계별 저장 결과와 키를 확인하세요. 본문은 읽었던 버전으로 따로 저장하세요.
+work update에서 --urgent와 --importance로 긴급도와 중요도를 변경합니다. --add-label 또는 --remove-label을 반복해 태그를 여러 개 선택할 수 있습니다. 제목·기간·추정치와 프로젝트 또는 목표를 함께 변경하면 필요한 권한을 모두 확인한 뒤 한 번에 저장합니다. --project-id 또는 --milestone-id로 옮길 곳을 지정하세요. --clear-milestone은 목표만 해제하고 --clear-project는 프로젝트와 목표를 함께 해제합니다. 상위 작업을 지정하거나 해제하려면 --parent 또는 --clear-parent를 사용하세요. 제목과 일정도 함께 변경할 수 있습니다. 참여자나 태그의 추가·삭제 옵션을 반복한 경우에는 단계별 저장 결과와 키를 확인하세요. 본문은 읽었던 버전으로 따로 저장하세요.
 
 자동화에서는 AUTH_REQUIRED 오류와 함께 warnings의 코드를 확인하세요. LOGIN_REQUIRED는 로그인, REAUTH_REQUIRED는 재인증, WRITE_CONSENT_REQUIRED는 현재 워크스페이스의 쓰기 승인, DEVICE_CONFIRMATION_REQUIRED는 기기 확인이 필요합니다. 일반 조회에서 대기 시간이 없는 502·503·504 응답은 남은 시간이 충분하면 한 차례만 다시 조회합니다. 쓰기 요청은 자동으로 반복하지 않습니다.
 
@@ -863,7 +863,7 @@ riido meeting edit "$ID" --workspace "$WS" --team-id "$TEAM" --expected-updated-
 
 ## 백로그와 대기
 
-`work convert <ID> --to backlog|intake`는 작업 ID를 유지합니다. 백로그로 이동할 때만 `--section-id`를 선택할 수 있습니다. `intake review-unlink <ID> --review-id <UUID>`는 지정한 현재 검토와의 연결만 해제합니다. 백로그 라벨을 추가하거나 뺄 때는 `--add-label-ids`와 `--remove-label-ids`에 쉼표로 구분한 ID를 전달하세요. `--label-ids`는 전체를 교체합니다.
+`work convert <ID> --to backlog|intake`는 작업 ID를 유지합니다. 백로그로 이동할 때만 `--section-id`를 선택할 수 있습니다. `intake review-unlink <ID> --review-id <UUID>`는 지정한 현재 검토와의 연결만 해제합니다. 백로그 태그를 추가하거나 뺄 때는 `--add-label-ids`와 `--remove-label-ids`에 쉼표로 구분한 ID를 전달하세요. `--label-ids`는 전체를 교체합니다.
 
 ```sh
 riido work convert "$ID" --workspace "$WS" --team-id "$TEAM" --to backlog --section-id "$SECTION" --dry-run --profile staging
@@ -939,8 +939,8 @@ riido meeting links "$MEETING_ID" --workspace "$WS" --team-id "$TEAM" --link-id 
 
 ## 목록과 상세 조회
 
-- `work options`에서 팀과 참여자를 함께 보려면 `teams --include-members`를, 여러 종류를 보려면 `--kinds labels,statuses`를 사용합니다. `labels --is-removed true`로 제거된 라벨을 확인합니다.
-- `work browse --view full`은 상위 항목과 참여자, 라벨 정보를 제공합니다. 백로그에는 `--urgent`와 `--importance` 필터를 지정할 수 있습니다.
+- `work options`에서 팀과 참여자를 함께 보려면 `teams --include-members`를, 여러 종류를 보려면 `--kinds labels,statuses`를 사용합니다. `labels --is-removed true`로 제거된 태그를 확인합니다.
+- `work browse --view full`은 상위 항목과 참여자, 태그 정보를 제공합니다. 백로그에는 `--urgent`와 `--importance` 필터를 지정할 수 있습니다.
 - `thread list`와 `thread show`의 사용자 모드에서 `--limit`와 응답의 `nextCursor`를 `--cursor`에 지정해 보관된 내용을 이어 읽습니다. 작업과 대화가 바뀌거나 앞쪽 내용이 변경되면 첫 페이지부터 조회합니다.
 - `sprint list`는 생성 시각과 현재 여부를 포함합니다. `sprint get`은 릴리스 노트 순서와 문서 참조도 반환합니다.
 
@@ -976,7 +976,7 @@ riido work update "$TASK" --workspace "$WS" --team-id "$TEAM" --status-id "$CANC
 
 `--start-date`와 `--end-date`는 달력 날짜 또는 ISO 날짜·시각을 받는다. 달력 날짜는 기존처럼 `--timezone` 또는 기기의 시간대를 사용한다. `2026-12-15T10:15:00+09:00`처럼 지정한 시각은 UTC 밀리초로 변환한다. 시간대가 없는 날짜·시각은 UTC로 해석한다.
 
-참여자나 라벨을 여러 개 붙이거나 떼려면 `--add-member`, `--remove-member`, `--add-label`, `--remove-label`을 반복한다. 단일 작업(work update)에서는 참여자와 라벨을 합쳐 25개 넘게 변경할 수 있다. 25개 제한은 work batch의 대상 작업 수에만 적용된다. 작업은 단계별 결과와 요청 키를 반환하며 앞 단계가 저장된 뒤 이후 단계가 실패할 수 있다. 프로젝트와 목표는 한 번에 저장한다. 같은 대상의 전체 목록 교체와 개별 변경을 섞을 수 없다.
+참여자나 태그를 여러 개 붙이거나 떼려면 `--add-member`, `--remove-member`, `--add-label`, `--remove-label`을 반복한다. 단일 작업(work update)에서는 참여자와 태그를 합쳐 25개 넘게 변경할 수 있다. 25개 제한은 work batch의 대상 작업 수에만 적용된다. 작업은 단계별 결과와 요청 키를 반환하며 앞 단계가 저장된 뒤 이후 단계가 실패할 수 있다. 프로젝트와 목표는 한 번에 저장한다. 같은 대상의 전체 목록 교체와 개별 변경을 섞을 수 없다.
 
 설명 속성 변경과 사유가 포함된 취소는 기존 상세 편집 권한 `work:manage`를 사용한다. 취소 사유를 지정하지 않는 일반 상태 변경에는 기존 `work:write`를 사용한다.
 
@@ -1013,9 +1013,9 @@ riido meeting create --workspace "$WS" --team-id "$TEAM" --dry-run --profile sta
 
 `work replies`는 원 댓글과 동일하게 작성자의 워크스페이스 프로필을 `workspaceAuthor`에 포함한다. 서버에서 확인할 수 없는 작성자 정보는 생략된다.
 
-## 멤버와 라벨의 상세 정보
+## 멤버와 태그의 상세 정보
 
-작업 옵션을 상세 보기로 조회하면 정지된 멤버도 이전 배정 기록과 대조할 수 있습니다. 배정할 때는 활성 멤버를 선택하세요. 워크스페이스의 팀 목록은 가입하지 않은 공개 팀도 보여 줍니다. 라벨 목록 첫 페이지의 `labelGroups`에는 라벨이 없는 그룹도 포함됩니다. 삭제된 라벨은 `--is-removed true`로 따로 조회하세요. 워크스페이스에서 팀과 멤버를 동시에 조회하려면 `work options`에 `--kinds members,teams`를 지정하세요.
+작업 옵션을 상세 보기로 조회하면 정지된 멤버도 이전 배정 기록과 대조할 수 있습니다. 배정할 때는 활성 멤버를 선택하세요. 워크스페이스의 팀 목록은 가입하지 않은 공개 팀도 보여 줍니다. 태그 목록 첫 페이지의 `labelGroups`에는 태그가 없는 그룹도 포함됩니다. 삭제된 태그는 `--is-removed true`로 따로 조회하세요. 워크스페이스에서 팀과 멤버를 동시에 조회하려면 `work options`에 `--kinds members,teams`를 지정하세요.
 
 ```sh
 riido work options teams --workspace "$WS" --include-members --view full --json --profile staging
@@ -1026,7 +1026,7 @@ riido work options labels --workspace "$WS" --team-id "$TEAM" --view full --json
 
 ## 작업 한 건의 속성을 함께 변경하기
 
-`work update`는 제목, 상태, 설명 속성, 정렬, 일정, 긴급도, 중요도, 추정값, 프로젝트 또는 목표를 한 요청에 담습니다. 목적지는 하나만 지정합니다. `--clear-milestone`은 프로젝트를 유지하고, `--clear-project`는 프로젝트와 목표를 함께 해제합니다. 프로젝트를 지정하면 기존 목표에서 빠지고, 목표를 지정하면 그 목표의 프로젝트를 따릅니다. `--parent` 또는 `--clear-parent`도 제목과 계획·일정에 함께 적용할 수 있습니다. 상위 작업 변경과 프로젝트·목표 직접 지정은 함께 요청하지 않습니다. 본문 편집은 따로 요청합니다. 기존 `work move`와 여러 참여자·라벨을 반복해 추가하거나 제거하는 명령은 그대로 동작합니다.
+`work update`는 제목, 상태, 설명 속성, 정렬, 일정, 긴급도, 중요도, 추정값, 프로젝트 또는 목표를 한 요청에 담습니다. 목적지는 하나만 지정합니다. `--clear-milestone`은 프로젝트를 유지하고, `--clear-project`는 프로젝트와 목표를 함께 해제합니다. 프로젝트를 지정하면 기존 목표에서 빠지고, 목표를 지정하면 그 목표의 프로젝트를 따릅니다. `--parent` 또는 `--clear-parent`도 제목과 계획·일정에 함께 적용할 수 있습니다. 상위 작업 변경과 프로젝트·목표 직접 지정은 함께 요청하지 않습니다. 본문 편집은 따로 요청합니다. 기존 `work move`와 여러 참여자·태그를 반복해 추가하거나 제거하는 명령은 그대로 동작합니다.
 
 ```sh
 riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --project-id "$PROJECT_ID" --title "시안 검토" --importance 2 --estimate 3 --end-date 2027-01-31 --idempotency-key review-22 --dry-run --profile staging
@@ -1045,7 +1045,7 @@ riido work update "$WORK_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" --
 - `backlog section-rename`, `backlog section-move`, `backlog update`, `intake update`, `meeting edit`의 `updated_fields`는 서버가 수락한 입력 필드를 이름순으로 표시합니다. 명시적인 해제, 빈 목록, false도 포함합니다. 이전 값과 동일한 입력도 표시될 수 있습니다. 섹션, 백로그, 대기의 수정 결과에는 대상 ID와 서버의 `status_code`도 표시됩니다.
 - `backlog create`와 `backlog convert`의 `url`은 해당 환경의 백로그 또는 전환된 작업을 엽니다. 워크스페이스, 팀 경로와 공식 서버를 확인할 수 있을 때만 링크를 제공합니다.
 - `work convert`는 원본 `component_id`, `stage`, `backlogId` 또는 `intakeId`, 저장 당시의 `title`을 제공합니다.
-- `backlog update --remove-label-ids … --add-label-ids …`는 쉼표로 나눈 ID를 받아 제거 후 추가 순서로 `results`에 `action`, `label_id`, `success`, `changed`를 표시합니다. 실제 추가와 제거에는 저장 결과의 `status_code`도 표시합니다. 연결되지 않은 라벨의 제거는 해당 항목에 `success: false`와 오류를 표시하며 다른 항목이 저장될 수 있으므로 `results`를 확인하세요. 257개 이상도 입력할 수 있습니다. 같은 ID를 반복하거나 추가와 제거에 동시에 넣을 수 없습니다. 변경은 하나의 트랜잭션으로 처리하며 저장이 확인되지 않으면 성공 목록을 출력하지 않습니다.
+- `backlog update --remove-label-ids … --add-label-ids …`는 쉼표로 나눈 ID를 받아 제거 후 추가 순서로 `results`에 `action`, `label_id`, `success`, `changed`를 표시합니다. 실제 추가와 제거에는 저장 결과의 `status_code`도 표시합니다. 연결되지 않은 태그의 제거는 해당 항목에 `success: false`와 오류를 표시하며 다른 항목이 저장될 수 있으므로 `results`를 확인하세요. 257개 이상도 입력할 수 있습니다. 같은 ID를 반복하거나 추가와 제거에 동시에 넣을 수 없습니다. 변경은 하나의 트랜잭션으로 처리하며 저장이 확인되지 않으면 성공 목록을 출력하지 않습니다.
 - `intake review-unlink`는 기존 항목과 검토 이력을 보존합니다. `review_unlinked`는 해당 연결을 해제했으면 1, 같은 검토가 이미 해제됐으면 0입니다. `review_id`, `intake_id`, `team_id`, `item_preserved`도 확인할 수 있습니다. 다른 항목의 검토나 현재 검토와 충돌하는 요청은 거부됩니다.
 
 전환과 검토 해제는 같은 입력과 같은 중복 방지 키로 재시도하면 처음 저장한 결과를 돌려줍니다. 구버전 서버나 과거 저장 건에서 부가 정보를 확인할 수 없으면 기존 성공 ID와 `planningDataWarning`을 확인하세요. 링크와 저장 당시 값은 추측해서 채우지 않습니다.
@@ -1076,16 +1076,16 @@ riido work get "$TEMPLATE_ID" --workspace "$WORKSPACE_ID" --team-id "$TEAM_ID" -
 - 미리보기를 확인한 다음 `--dry-run`을 `--idempotency-key <KEY>`로 바꿔 저장하세요. 같은 요청을 다시 시도할 때는 같은 키를 사용하세요.
 - `dueOffsetDays`는 0~999일입니다. 0은 적용 당일이며 null로 해제합니다.
 - `templateParticipantPreset`은 적용자 `applying_member`, 프로젝트 생성자 `project_creator`, 동적 참여자 없음(null) 중에서 고르세요. `templateParticipantIds`에는 고정 참여자의 팀 멤버 ID를 배열로 전달하세요. 항상 두 필드를 함께 지정합니다.
-- 참여자 설정을 모두 해제하려면 `{"templateParticipantPreset":null,"templateParticipantIds":[]}`를 전달하세요. 생략한 설정은 유지됩니다. 본문과 일반 참여자·라벨·우선순위는 따로 변경하세요.
+- 참여자 설정을 모두 해제하려면 `{"templateParticipantPreset":null,"templateParticipantIds":[]}`를 전달하세요. 생략한 설정은 유지됩니다. 본문과 일반 참여자·태그·우선순위는 따로 변경하세요.
 - 작업·하위 작업 템플릿을 수정하거나 휴지통에 보낼 때는 해당 팀과 워크스페이스에서 템플릿 ID를 직접 지정하세요. 휴지통으로 옮기기 전에 `work trash`의 `--dry-run`으로 대상을 확인하세요. 템플릿은 시작·완료하거나 보관·복원할 수 없습니다.
 
 ## JSON으로 목록을 읽고 변경 결과 확인하기
 
-- `work options teams`의 `memberCount`와 `activeMemberCount`는 같은 디렉터리에서 집계한 전체 인원과 활성 인원입니다. `work options --kinds statuses,labels,members,priorities`의 `data.counts`는 종류별 개수입니다. 라벨 그룹은 한 번만 세고, `data.labels`의 그룹에는 현재 페이지의 라벨만 담습니다.
+- `work options teams`의 `memberCount`와 `activeMemberCount`는 같은 디렉터리에서 집계한 전체 인원과 활성 인원입니다. `work options --kinds statuses,labels,members,priorities`의 `data.counts`는 종류별 개수입니다. 태그 그룹은 한 번만 세고, `data.labels`의 그룹에는 현재 페이지의 태그만 담습니다.
 - `work browse --type hierarchy`의 `page_info.complete`가 true이면 마지막 페이지입니다. 다음 페이지 정보가 없으면 null입니다. `--view full`로 서버가 허용한 전체 행을 읽을 수 있습니다.
 - `work search`에서 같은 키가 여러 건이면 `exact_key_matches`와 `ambiguity_note`를 확인하고 팀과 ID로 구분하세요.
 - `document get --representation readonly_markdown`은 `readonly_content`, `editable`, `edit_note`와 원본 길이 `source_html_chars`를 제공합니다. 미팅의 `content_same_as_HTMLContent`는 온전한 두 본문을 비교할 수 있을 때만 표시합니다. 댓글·답글에서 `author.type`으로 팀과 워크스페이스 작성자를 구분하세요.
-- 참여자·라벨 변경의 `results`에는 서버에서 확인한 ID별 결과를 담습니다. 일괄 수정은 작업별 `items[].results`를 확인하세요. 이미 저장된 요청의 키만 확인한 경우 결과를 다시 만들지 않습니다.
+- 참여자·태그 변경의 `results`에는 서버에서 확인한 ID별 결과를 담습니다. 일괄 수정은 작업별 `items[].results`를 확인하세요. 이미 저장된 요청의 키만 확인한 경우 결과를 다시 만들지 않습니다.
 - 대기 승인과 미팅 보드 전환 시 생성된 항목의 ID와 제목, 해당하는 경우 작업 키와 브랜치 이름을 확인할 수 있습니다. `agents start --via-comment`는 실행 요청에 사용한 댓글의 ID와 저장 상태를 반환합니다.
 
 ## 프로젝트·목표의 보드 순서와 템플릿 참여자
@@ -1108,7 +1108,7 @@ work update에서는 --component-priority-id로 작업 점수 행을 지정하�
 
 meeting list --query는 512바이트를 넘는 검색어를 받습니다. meeting get에 --workspace와 --team-id를 함께 지정하면 기본 보기에서도 소속을 확인합니다. intake list --status open,rejected는 기본적으로 열린 항목, --closed와 함께 쓰면 종료된 항목 중에서 조회합니다. 종료 상태만 지정하면 이전처럼 종료 목록을 선택합니다.
 
-## 여러 참여자와 라벨 변경
+## 여러 참여자와 태그 변경
 
 목록의 256개 제한을 없앴습니다. work batch update는 한 번에 작업 25개까지 처리합니다. ID 중복과 권한을 확인하며 기존 요청 크기와 본문별 검증을 따릅니다. --dry-run으로 변경 범위를 확인하고 실제 변경 뒤 대상별 결과를 다시 읽으세요.
 

@@ -56,7 +56,7 @@ func (cmd intakeCommand) run(c contextIO, raw []string) error {
 	if cmd.name == "create" {
 		filters, ok := intakeFilters(args)
 		if !ok {
-			return invalid("긴급도와 쉼표로 구분한 라벨 ID를 확인하세요")
+			return invalid("긴급도와 쉼표로 구분한 태그 ID를 확인하세요")
 		}
 		change.Urgent = args.Value("--urgent")
 		change.LabelIDs = filters.LabelIDs

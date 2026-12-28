@@ -275,7 +275,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 			return fail("상위 작업, 프로젝트, 목표 중 변경할 소속을 하나만 지정하세요")
 		}
 		if plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil {
-			return fail("상위 작업 변경과 본문·참여자·라벨·우선순위 변경은 따로 요청하세요")
+			return fail("상위 작업 변경과 본문·참여자·태그·우선순위 변경은 따로 요청하세요")
 		}
 	}
 	if args.HasValue("--parent") {
@@ -295,10 +295,10 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		return fail("변경할 값을 지정하세요")
 	}
 	if edit && plan.Changes.HasPlanning() && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
-		return fail("일정·추정치 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
+		return fail("일정·추정치 변경과 본문·참여자·태그·우선순위 변경은 별도로 요청하세요")
 	}
 	if edit && (plan.Changes.MetadataDescription != nil || plan.Changes.ClearMetadataDescription || plan.Changes.Title != nil || plan.Changes.StatusID != nil) && (plan.Changes.Description != nil || plan.Changes.HasAssignments() || plan.Changes.PriorityID != nil) {
-		return fail("제목·상태·설명 속성 변경과 본문·참여자·라벨·우선순위 변경은 별도로 요청하세요")
+		return fail("제목·상태·설명 속성 변경과 본문·참여자·태그·우선순위 변경은 별도로 요청하세요")
 	}
 	key := id
 	if args.HasValue("--idempotency-key") {
@@ -309,7 +309,7 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 	}
 	if edit && repeatedDelta(args) {
 		if plan.Changes != (userauth.WorkFields{AddMember: plan.Changes.AddMember, RemoveMember: plan.Changes.RemoveMember, AddLabel: plan.Changes.AddLabel, RemoveLabel: plan.Changes.RemoveLabel}) {
-			return fail("참여자와 라벨을 여러 개 변경할 때는 다른 항목을 따로 요청하세요")
+			return fail("참여자와 태그를 여러 개 변경할 때는 다른 항목을 따로 요청하세요")
 		}
 		steps := []workEditStep{}
 		for _, kind := range []string{"member", "label"} {
@@ -356,9 +356,27 @@ func (c contextIO) runUserWorkChange(action workCommand, raw []string) error {
 		if plan.Parent != "" {
 			fmt.Fprintf(w, " · 상위 작업 %s", cliui.Safe(plan.Parent))
 		}
-		body, _ := json.MarshalIndent(plan.Changes, "", "  ")
-		fmt.Fprintf(w, "\n%s\n", cliui.Safe(string(body)))
+		fmt.Fprintln(w)
+		writeWorkFields(w, plan.Changes)
 	})
+}
+
+// writeWorkFields previews the request with real line breaks. The body is shown
+// as its own section because JSON would print its line breaks as \n.
+func writeWorkFields(w io.Writer, fields userauth.WorkFields) {
+	description := fields.Description
+	fields.Description = nil
+	body, err := json.MarshalIndent(fields, "", "  ")
+	if err != nil {
+		fmt.Fprintln(w, "변경 내용을 표시할 수 없습니다.")
+		return
+	}
+	for line := range strings.SplitSeq(string(body), "\n") {
+		fmt.Fprintln(w, cliui.Safe(line))
+	}
+	if description != nil {
+		writeViewSection(w, humanTerminal(w), "본문", *description)
+	}
 }
 
 func (c contextIO) submitWorkChange(id string, args contextcli.Args, plan workChangePreview, key string) error {
@@ -527,7 +545,7 @@ func applyTemplateTaskSettings(args contextcli.Args, fields *userauth.WorkFields
 		return "작업 템플릿의 dueOffsetDays 또는 templateParticipantPreset·templateParticipantIds 쌍을 JSON으로 지정하세요"
 	}
 	if fields.Description != nil || fields.HasAssignments() || fields.PriorityID != nil {
-		return "템플릿 설정과 본문·참여자·라벨·우선순위 변경은 따로 요청하세요"
+		return "템플릿 설정과 본문·참여자·태그·우선순위 변경은 따로 요청하세요"
 	}
 	fields.Attributes = &attrs
 	return ""

@@ -345,7 +345,7 @@ func (item *WorkBatchItem) addSavedFields(write userauth.WorkChange, fields map[
 		if success, ok := fields["success"].(bool); ok {
 			item.Success = &success
 		} else {
-			item.RelationDataWarning = "변경은 저장됐지만 참여자 또는 라벨의 ID별 결과를 확인할 수 없습니다."
+			item.RelationDataWarning = "변경은 저장됐지만 참여자 또는 태그의 ID별 결과를 확인할 수 없습니다."
 		}
 	}
 	if write.PriorityID != nil {
